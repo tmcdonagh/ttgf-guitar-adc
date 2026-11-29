@@ -82,7 +82,7 @@ the per-side swing). See (f).
                    │ adc_fb (codec_core) ────────────┴──────▲───────┘
    VREFP 2.85 / VCM 1.65 / VREFN 0.45 V: 100 uA ppolyf ladder from VDPWR,
    10 pF VREFP-VREFN + 10 pF VCM MOS decap; VCM ─500 Ω─▶ ua[2] (≥ 1 uF on the board)
-   beta-multiplier bias (10 uA) ─▶ OTA1 60 uA tail, OTA2 15 uA, inbuf, probebuf
+   beta-multiplier bias (10 uA) ─▶ OTA1 120 uA tail, OTA2 30 uA, inbuf, probebuf
    mod_clk ─▶ clock generator (std cells) ─▶ φ1, φ1 early, φ2, φ2 early, cmp_clk
    x1p ─▶ probebuf (ui[6]) ─▶ ua[3]
 ```
@@ -145,17 +145,20 @@ What OTA1 needs to settle to 0.1 % in 66 ns (checked by
   (`ota1.gm_half_bias_frac`, an assumption). At gm/ID ≈ 12 the devices
   are in moderate inversion, where gm ∝ I^0.75, worse than the
   strong-inversion √I (0.71×). Sizing for it:
-  - SR = 60 V/µs nominal (`ota1.slew_vus_min`), so 30 V/µs at half bias:
-    13.5 ns of slew.
-  - That leaves 57.5 ns for 6.9 τ, so τ ≤ 8.3 ns at half bias. Then
-    GBW ≥ 1/(2π · 8.3 ns · 0.65 · 0.6) = 49 MHz nominal. Spec:
-    **`ota1.gbw_mhz_min` = 50 MHz at 1.3 pF.**
-  - Check: 8.2 ns × 6.9 + 13.5 = 70 ns ≤ 71 (`test_specs.py`).
+  - Each output of the FD folded cascode slews at I_tail/2 / CL (ruling
+    R12). With the 120 µA tail of Task 6 that is 46 V/µs nominal, and
+    23 V/µs at half bias, which is 17.6 ns of slew. `ota1.slew_vus_min`
+    = 30 V/µs is the worst nominal corner. It is reported only.
+  - That leaves 53.4 ns for 6.9 τ, so τ ≤ 7.7 ns at half bias. Then
+    GBW ≥ 1/(2π · 7.7 ns · 0.65 · 0.6) = 53 MHz nominal. Spec:
+    **`ota1.gbw_mhz_min` = 55 MHz at 1.3 pF** (it was 50 before R12;
+    measured 65–100 MHz).
+  - Check: 7.4 ns × 6.9 + 17.6 = 69 ns ≤ 71 (`test_specs.py`).
 - At nominal bias the same OTA settles in 40.6 ns (τ 4.9 ns, 6.7 ns of
   slew), well inside the 66 ns window. gm = 2π · 50 MHz · 1.3 pF ≈
-  410 µS per side, about 34 µA per input device at gm/ID ≈ 12. The slew
-  rate needs I ≥ 60 V/µs × 1.3 pF = 78 µA, so the tail is **80 µA**
-  (`ota1.i_tail_ua`).
+  410 µS per side, about 34 µA per input device at gm/ID ≈ 12. The
+  Task 3 estimate put the tail at 80 µA. Task 6 measured that this is
+  too little; see the update below.
 - The study's m = 4 point used a reference OTA with gm/ID ≈ 2 (31 µS at
   15 µA). Its "m = 4" means "enough gm". A properly sized folded cascode
   gets the same gm from much less current.
@@ -169,19 +172,19 @@ What OTA1 needs to settle to 0.1 % in 66 ns (checked by
   −50 % bias it settled in ~88 ns, which misses the 71 ns window. The OTA
   therefore mirrors `ibn_ota1` (80 µA) into a **120 µA tail**
   (`ota1.tail_mirror_ratio` = 1.5, `ota1.i_tail_ua` = 120). OTA1 now draws
-  about 370 µA instead of ~200 µA. The second limit is the in-band noise.
-  The pair's W·L is capped by its input capacitance (`ota1.cin_ff_max`,
-  which is its share of `loop.cp_ff`), and that cap alone leaves the pair
-  at ~6 µV rms of 1/f noise. `ota1.noise_uvrms_max` = 6 is not reachable
-  with `loop.cp_ff` = 200 fF; the measured value is 7.8–10.2 µV. That is
-  an open ruling, recorded in the Task 6 report.
+  about 374 µA instead of ~200 µA (OTA2 ~94 µA). The second limit is
+  the in-band noise. The pair's W·L is capped by its input capacitance
+  (`ota1.cin_ff_max`, which is its share of `loop.cp_ff`), and that cap
+  alone leaves the pair at ~6 µV rms of 1/f noise. The measured value is
+  7.7–10.2 µV. Ruling R11 therefore set `ota1.noise_uvrms_max` = 11
+  (it was 6).
 
 OTA2 (`ota2.scale` = 0.25, so every W and the bias are ×1/4, the same
 current density, sharing OTA1's bias voltages) sees a 0.3 pF load with
 β ≈ 0.69. It needs only 1 % settling, because int2's errors are shaped by
 int1's gain: τ = 7.7 ns at 30 MHz GBW, so 1 % takes 35 ns of the 66,
 and about 59 ns at half bias (gm 0.6×) of the 71. Its step is small, so
-it barely slews. Tail: 20 µA (`bias.i_ota2_ua`).
+it barely slews. Tail: 30 µA (1.5 × `bias.i_ota2_ua` = 20 µA, R12).
 
 ## Noise budget (−6 dBFS, 1 kHz, 20 Hz–15 kHz)
 
@@ -194,7 +197,7 @@ referred to the input (in-band rms):
 | quantization + 16-bit word (noiseless loop) | 18.3 | study: 90.8 dB noiseless ceiling |
 | kT/C, both sides, Cs + Cdac | 16.8 | 4kT(1 + Cdac/Cs)/Cs per sample, 1/205 of it in band |
 | OTA1 thermal, sampled (folded) | 16.5 | 2 · g² (8/3) kT β/CL, g = (Cs + Cdac + Cp)/Cs = 2.15 |
-| OTA1 in-band (incl. 1/f) at spec, × g | 12.9 | `ota1.noise_uvrms_max` = 6 µV |
+| OTA1 in-band (incl. 1/f) at spec, × g | 23.7 (18.9 measured, typical) | `ota1.noise_uvrms_max` = 11 µV (R11; was 6 µV → 12.9) |
 | input buffer at spec | 12 | `inbuf.noise_uvrms_max` |
 | VCM (ladder thermal + 100 µV rms in-band VDPWR), with the 1 µF on ua[2] | ≤ 3 (≈ 1.7) | `refs.vcm_noise_uvrms_max`; **50 µV without the cap** |
 | reference ladder (ratiometric, multiplies the signal) | < 0.01 effective | ~1.4 µV on a 2.4 V spread is −125 dB re signal |
@@ -205,12 +208,23 @@ decimator) gives:
 | included | SNR −6 dBFS | DR |
 |---|---|---|
 | kT/C only (the Task 8 test: `loop.sndr_db_typ_min` = 84) | 88.0 dB | 94.0 dB |
-| + OTA1 at spec | 85.5 dB | 91.6 dB |
+| + OTA1 at spec (6 µV, Task 3) | 85.5 dB | 91.6 dB |
 | + input buffer at spec | 85.0 dB | 90.9 dB |
 | all at 125 °C (corner target 80) | 84.3 dB | 90.1 dB |
 
-The Task 8 loop test has 4 dB of margin. The whole chain, with every
-block at its spec limit, still clears 84 dB at 27 °C. Against the study's
+Ruling R11 (Task 6) raised the OTA1 noise limit from 6 to 11 µV. The
+table above was not re-run through the model. A quadrature estimate from
+it gives these SNR values at −6 dBFS:
+
+| case | SNR −6 dBFS |
+|---|---|
+| OTA1 at its measured typical noise (8.8 µV), with the input buffer at spec | ~84.4 dB |
+| OTA1 at the 11 µV limit | ~83.8 dB |
+| 125 °C (OTA1 measured 10.2 µV) | ~83.5 dB |
+
+The Task 8 loop test is kT/C only, so it keeps its 4 dB of margin. With
+every block at its spec limit, the whole chain lands just under 84 dB at
+27 °C. The corner target of 80 dB still holds. Against the study's
 87.3 dB (its single-ended, shared-cap model with OTA noise), the
 architecture's 85.5 dB is 1.8 dB lower. Most of that, 1.5 dB, is
 decision (b)'s price.
@@ -521,9 +535,10 @@ riskiest analog block.
   fast cross corners at 125 °C (power, headroom, compliance) and ~0.6× at
   the slow ones at −40 °C (slew). The NMOS sink outputs hold their current
   down to ~0.3 V at the output node (76 µA of 80 at 0.2 V).
-- Total supply current is about 0.55 mA without the probe (OTA1 ~200,
-  OTA2 ~50, inbuf 100, ladder 100, bias branches ~60, clock generator
-  ~30 µA), about 1.8 mW.
+- Total supply current is about 0.77 mA without the probe (OTA1 ~374
+  incl. its 80 µA bias diode, OTA2 ~94, inbuf 100, ladder 100, bias
+  branches ~60, clock generator ~30 µA; Task 6 R12: 120 µA tail), about
+  2.5 mW.
 
 **Cost if wrong:** a startup failure leaves the whole on-chip loop dead
 at that corner. The external-loop fallback (`ui[4]`) still makes a
@@ -576,7 +591,7 @@ digital's routing margin). Moving Cs to 750 fF (+9k) or doubling OTA1
 | block | headline limits |
 |---|---|
 | loop | fs 6.144 MHz; Cs/Ci/Cdac 500/2000/375 fF; Cs2/Ci2/Cdac2 125/500/46.9 fF; VREFP/VCM/VREFN 2.85/1.65/0.45 V; FS 1.8 V pk diff; SNDR ≥ 84 typ, ≥ 80 corners |
-| ota1 | ≥ 60 dB over ±0.8 V/side; GBW ≥ 50 MHz at 1.3 pF; PM ≥ 60°; SR ≥ 60 V/µs; 0.1 % in ≤ 66 ns (and in ≤ 71 ns at −50 % bias); ≤ 6 µV rms in band; tail 80 µA |
+| ota1 | ≥ 60 dB over ±0.8 V/side; GBW ≥ 55 MHz at 1.3 pF; PM ≥ 60°; SR ≥ 30 V/µs per output (I_tail/2/CL); 0.1 % in ≤ 66 ns (and in ≤ 71 ns at −50 % bias); ≤ 11 µV rms in band (R11); tail 120 µA (1.5 × ibn_ota1) |
 | ota2 | scale 0.25 (20 µA tail); ≥ 50 dB; GBW ≥ 30 MHz at 0.3 pF; 1 % in ≤ 66 ns |
 | cmfb | 200 mV CM step: monotonic (≤ 5 % overshoot), 1 % in ≤ 3 µs; CM within ±20 mV |
 | comparator | ±100 µV in ≤ 5 ns; hysteresis ≤ 1 mV; offset ≤ 20 mV |
@@ -601,10 +616,12 @@ gain error and is not counted.
   `nfet_06v0_nvt`. Watch it first in Task 9.
 - The external VCM cap on `ua[2]` is part of the noise budget (c). Put
   it in the board BOM and the docs/info.md pin notes (Plan 3).
-- The OTA1 noise spec of 6 µV rms in band matches what the prior art
-  reached (5.5-6.5 µV) with a large NMOS pair. Its 1/f is unvalidated
-  until Task 4's flicker data. At 8 µV, the all-in SNR is 85.0 dB. A PMOS
-  input pair or chopping are the levers.
+- OTA1 noise. The Task 3 spec was 6 µV rms in band, which the prior art
+  reached (5.5–6.5 µV) with a large NMOS pair. Task 6 measured
+  7.7–10.2 µV with a PMOS pair whose area is capped by its input-cap
+  allowance, and R11 set the spec to 11 µV, about 84 dB all-in. Chopping,
+  or a larger pair with a larger `loop.cp_ff`, are the levers if Task 8
+  falls short.
 - TT supply noise in band (c) is unknown. Ratiometric references make it
   a gain modulation.
 - The MOM density sets a third of the area (f).

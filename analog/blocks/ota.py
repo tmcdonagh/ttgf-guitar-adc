@@ -28,7 +28,7 @@ bias block's gm-replica geometry (bias.fom_*: W 56.5 / L 0.5 um, bulk = source);
 60 uA (gm/ID ~10.8, not the replica's 40 uA / 12.5), so test_ota.py::test_pair_gm_spread
 re-checks the R9 spread on the real pair. Its W x L is capped by the input cap
 (ota1.cin_ff_max, the OTA's share of loop.cp_ff), which also caps its 1/f noise: the pair
-alone gives ~6 uV rms in band, so ota1.noise_uvrms_max = 6 is not reachable (XFAIL).
+alone gives ~6 uV rms in band (ruling R11: ota1.noise_uvrms_max 6 -> 11).
 
 Topology (scale 1, typical; currents in 2.5 uA units of XPD)
 ------------------------------------------------------------

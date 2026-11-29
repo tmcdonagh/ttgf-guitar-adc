@@ -132,15 +132,15 @@ def test_ota1_load_and_settling_consistent(s):
     fs = s["loop.fs_vpk_diff"]
     step = (fs * 10 ** (s["loop.overload_dbfs"] / 20) + fs) / 4
     assert s["ota1.step_vpk_diff"] >= step - 0.01
-    # the slew current fits the tail
-    assert s["ota1.slew_vus_min"] * s["ota1.cl_pf"] <= s["ota1.i_tail_ua"]
+    # the slew current fits the tail: each output gets I_tail/2 (R12)
+    assert s["ota1.slew_vus_min"] * s["ota1.cl_pf"] <= s["ota1.i_tail_ua"] / 2
 
 
 def test_ota1_half_bias_settling_consistent(s):
     """Review focus 4: at -50 % bias OTA1 still settles to
     settle_half_bias_pct inside the real phi2 window (half period minus the
-    worst non-overlap and advance), slewing at half the slew rate with gm
-    at gm_half_bias_frac."""
+    worst non-overlap and advance), slewing at I_tail/2 / 2 / CL per output
+    (R12) with gm at gm_half_bias_frac."""
     t_half = 0.5 / s["loop.fs_hz"] * 1e9
     assert s["ota1.settle_half_bias_ns_max"] <= (
         t_half - s["clockgen.nonoverlap_ns_max"] - s["clockgen.advance_ns_max"])
@@ -149,7 +149,8 @@ def test_ota1_half_bias_settling_consistent(s):
     beta = ci / (ci + cs + cd + cp)
     tau_ns = 1e3 / (2 * math.pi * s["ota1.gbw_mhz_min"]
                     * s["ota1.gm_half_bias_frac"] * beta)
-    t_slew = s["ota1.step_vpk_diff"] / 2 / (s["ota1.slew_vus_min"] / 2) * 1e3
+    sr_half = s["ota1.i_tail_ua"] / 4 / s["ota1.cl_pf"]          # V/us
+    t_slew = s["ota1.step_vpk_diff"] / 2 / sr_half * 1e3
     t = tau_ns * math.log(100 / s["ota1.settle_half_bias_pct"]) + t_slew
     assert t <= s["ota1.settle_half_bias_ns_max"]
 

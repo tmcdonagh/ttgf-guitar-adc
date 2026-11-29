@@ -5,10 +5,14 @@
     from cmfb import netlist, PORTS
     txt = netlist(200, 100)    # ".subckt sc_cmfb outp outn vcm vbias_ref ctl phi1 phi2 phi1b phi2b vdd vss"
 
-Port order (fixed): outp outn vcm vbias_ref ctl phi1 phi2 phi1b phi2b vdd vss
-(the plan's seven ports first; phi1b/phi2b are the complementary phases from clkgen, vdd/vss
-are the transmission-gate bulks: CMOS switches are needed because the outputs swing
-0.7-2.3 V and ctl/vbias_ref sit near VDD - 1 V).
+Port order (fixed, ruling R13): outp outn vcm vbias_ref ctl phi1 phi2 phi1b phi2b vdd vss
+(the plan's seven ports first, then four extra ones: CMOS switches are needed because the
+outputs swing 0.7-2.3 V and ctl/vbias_ref sit near VDD - 1 V).
+- phi1/phi2 and phi1b/phi2b MUST come from the Task 7 clock generator (clkgen p1/p2 and
+  their complements p1b/p2b), so each TG's two gates switch together.
+- vbias_ref MUST be tied to the served OTA's `ibias` node (ota_fc port), the gate of the
+  fixed top-source units: that is the balance point of cmfb_ctl.
+- vdd/vss: the TG bulks (VDPWR/VGND).
 
     Cc_p: outp - ctl, Cc_n: outn - ctl              (c_cm_ff each, always connected)
     phi1: Cs_p across Cc_p, Cs_n across Cc_n         (charge sharing: outputs <-> ctl)

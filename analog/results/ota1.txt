@@ -23,10 +23,10 @@ sf          27         72.6    78.2      83.1     81.1        36.0      52.7    
 sf         125         66.2    78.7      82.5     81.2        33.0      67.4      66.8       0.624       375          9.72    2110/0.0/3.4    2110/0.0/3.5
 
 # gain over |vod| <= 1.6 V at VDD 3.0 V (full cross): 63.0 .. 73.9 dB (ota1.gain_db_min 60)
-# GBW 65.2 .. 100.4 MHz (>= 50), PM 80.8 .. 81.9 deg (>= 60); open loop at 1180 fF + own output cap
+# GBW 65.2 .. 100.4 MHz (>= 55), PM 80.8 .. 81.9 deg (>= 60); open loop at 1180 fF + own output cap
 # settle 0.1 % of the 0.81 V step: 28.0 .. 49.1 ns (<= 66); slew per output 32.6 .. 84.8 V/us
 # half bias (ideal 40 uA sink): settle 56.6 .. 69.3 ns (<= 71); slew per output 25.4 .. 26.1 V/us; gm at half bias / gm at nominal (ideal sinks) 0.622 .. 0.655 (ota1.gm_half_bias_frac ASSUMED 0.6)
-# noise 20 Hz-15 kHz input-referred: 7.70 .. 10.22 uV rms (ota1.noise_uvrms_max 6: XFAIL, see test_ota.py)
+# noise 20 Hz-15 kHz input-referred: 7.70 .. 10.22 uV rms (ota1.noise_uvrms_max 11, ruling R11)
 # CMFB +-200 mV: settle 2110 .. 2110 ns, overshoot 0.00 .. 0.00 %, CM error 0.2 .. 3.9 mV
 # own caps at ff: Cin 110 .. 112 fF (ota1.cin_ff_max 120), Cout 103 .. 112 fF (ota1.cout_ff_max 120)
 # input pair gm (real bias, full cross x temps x VDD 3.0-3.6): -19.2% .. +27.4% (bias.spread_pct_max 30)

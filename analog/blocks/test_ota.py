@@ -39,8 +39,8 @@ Testbenches
   steps by +-cmfb.step_mv. Output CM sampled at the end of each period.
 - test_pair_gm_spread: rulings R6/R9 re-checked on the real input device XP1 (fed by the
   real bias) over the full cross x temps x VDD 3.0-3.6.
-- test_noise_inband is xfail(strict): ota1.noise_uvrms_max is not reachable with the pair's
-  input-cap allowance (ota.py docstring, Task 6 report).
+- test_noise_inband: ota1.noise_uvrms_max = 11 (ruling R11: the pair's 1/f x input-cap
+  limit, ota.py docstring).
 """
 import functools
 import os
@@ -433,10 +433,6 @@ def test_settle_half_bias():
     assert not bad, bad
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ota1.noise_uvrms_max = 6 is infeasible with ota1.cin_ff_max (the pair's share of "
-    "loop.cp_ff = 200 fF): pair 1/f x Cin is fixed, the pair alone gives ~6 uV; measured "
-    "7.8-10.2 uV over corners (Task 6 report: ruling requested)"))
 def test_noise_inband():
     lim = S["ota1.noise_uvrms_max"] * 1e-6
     bad = {p: r["vrms"] * 1e6 for p, r in grid("noise").items() if r["vrms"] > lim}
@@ -548,7 +544,7 @@ def write_results(path=os.path.join(ANALOG, "results", "ota1.txt"),
           f"(ota1.gm_half_bias_frac ASSUMED {S['ota1.gm_half_bias_frac']})",
           f"# noise 20 Hz-15 kHz input-referred: "
           f"{_rng((r['vrms'] * 1e6 for r in noise.values()), '{:.2f}')} uV rms "
-          f"(ota1.noise_uvrms_max {S['ota1.noise_uvrms_max']:.0f}: XFAIL, see test_ota.py)",
+          f"(ota1.noise_uvrms_max {S['ota1.noise_uvrms_max']:.0f}, ruling R11)",
           f"# CMFB +-{S['cmfb.step_mv']:.0f} mV: settle "
           f"{_rng((r['t_settle'] * 1e9 for r in (*cmu.values(), *cmd.values())), '{:.0f}')} ns,"
           f" overshoot {_rng((r['overshoot'] * 100 for r in (*cmu.values(), *cmd.values())), '{:.2f}')}"
