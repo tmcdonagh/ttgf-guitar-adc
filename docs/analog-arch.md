@@ -481,6 +481,17 @@ riskiest analog block.
   temperatures (`bias.startup_us_max`). The mirrored outputs are OTA1
   80 µA, OTA2 20 µA, inbuf 100 µA, and probebuf 300 µA (on only while
   `ui[6]` = 1).
+- Ruling R6 (Task 5): `bias.spread_pct_max` = 30 % applies to **gm** of the
+  core reference NMOS (gm/ID ≈ 13, the OTA input-pair region), not to raw
+  current, because SC settling and GBW scale with gm/C, which a beta
+  multiplier holds. Measured: −21 % / +29 %. The raw current is T/R
+  (weak/moderate inversion) on a ±20 % poly sheet, so it spreads −41 % /
+  +98 % over corners × −40/27/125 °C × 3.0–3.6 V. It is bounded by
+  `bias.i_spread_lo_pct_max` / `i_spread_hi_pct_max` (45 / 100).
+- **Design inputs for Tasks 6/9:** output currents are ~2× nominal at
+  ff/res_ff/125 °C (power, headroom, compliance) and ~0.6× at ss/res_ss/
+  −40 °C (slew). The NMOS sink outputs hold their current down to ~0.3 V
+  at the output node (76 µA of 80 at 0.2 V).
 - Total supply current is about 0.55 mA without the probe (OTA1 ~200,
   OTA2 ~50, inbuf 100, ladder 100, bias branches ~60, clock generator
   ~30 µA), about 1.8 mW.

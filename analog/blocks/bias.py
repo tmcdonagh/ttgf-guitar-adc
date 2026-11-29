@@ -58,8 +58,11 @@ Measured (analog/results/bias.txt). Output current spread over 5 corners (matche
 resistor corner, spice.RES_CORNER) x -40/27/125 C x 3.0-3.6 V: -40.7 % / +98.0 % -- the
 spread a gm-holding bias must have (I ~ n UT ln K / R ~ T/R, the poly sheet is +-20 % and
 falls with T). MOS corners move it < 3 %, VDD +-1.2 %; the resistor corner and temperature
-are everything. bias.spread_pct_max = 30 is NOT met (test_bias_spread is xfail, ruling
-requested in the Task 5 report). Core gm spread at matched corners: -21 % / +29 %.
+are everything. Ruling R6: bias.spread_pct_max (30 %) applies to the constant-gm figure of
+merit, gm of the core NMOS XN1 (gm/ID ~ 13, carrying the iref every output mirrors): measured
+-21 % / +29 % (PASS). The raw current spread is held to bias.i_spread_lo_pct_max /
+i_spread_hi_pct_max (-45 / +100 %); Tasks 6/9 must design slew and headroom for the low end
+(-41 %) and power and compliance for the high end (~2x at ff/res_ff/125 C).
 Supply current 31 uA at 3.3 V (core 2 x 10, leg 10, startup 0.7) plus the outputs.
 
 Area estimate (bias.area_um2_max = 3000): gate area sum(W L m) = core 20x2x5 + 16x4x3 +

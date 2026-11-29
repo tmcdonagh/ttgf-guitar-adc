@@ -49,8 +49,8 @@ sf        res_ss         27   -19.8%.. -17.5%   -19.8%.. -17.5%   -19.8%.. -17.5
 sf        res_typical*  125   +45.4%.. +48.2%   +45.4%.. +48.2%   +45.4%.. +48.2%   +45.4%.. +48.2%       135.9      44.9
 sf        res_ff        125  +100.1%..+103.5%  +100.1%..+103.5%  +100.1%..+103.5%  +100.1%..+103.5%       164.6      61.7
 sf        res_ss        125   +13.4%.. +15.8%   +13.4%.. +15.8%   +13.4%.. +15.8%   +13.4%.. +15.8%       116.2      35.1
-# * = matched resistor corner. Matched-corner output spread -40.7% .. +98.0% (limit +-30 %: FAIL)
-# core gm (XN1) spread at matched corners -21.4% .. +29.3% (the quantity a constant-gm bias holds)
+# * = matched resistor corner. Matched-corner output current spread -40.7% .. +98.0% (ruling R6 limits -45 / +100 %: PASS)
+# core gm (XN1) spread at matched corners -21.4% .. +29.3% (bias.spread_pct_max +-30 %, ruling R6: PASS)
 
 ## startup: VDD 0 -> 3.3 V in 10 us; t to within +-5 % of the DC value (worst output), DC ibn_ota1
 # corner   T[C]  t_settle[us]  ibn_ota1_dc[uA]

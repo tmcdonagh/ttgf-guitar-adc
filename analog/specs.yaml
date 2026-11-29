@@ -97,7 +97,17 @@ clockgen:                # non-overlapping phases from mod_clk, std cells
 
 bias:                    # beta multiplier (constant-gm) + startup
   iref_ua: 10            # core current, mirrored out
-  spread_pct_max: 30     # output current vs nominal, corners x temp x VDD
+  spread_pct_max: 30     # ruling R6: constant-gm figure of merit -- gm of the
+                         # core reference NMOS (XN1, gm/ID ~ 13, carrying the
+                         # iref every output mirrors) vs typical 27 C 3.3 V,
+                         # over corners x -40/27/125 C x VDD 3.0-3.6. SC
+                         # settling / GBW scale with gm/C, which is what a
+                         # beta multiplier holds; raw current is NOT held
+  i_spread_lo_pct_max: 45  # ruling R6: raw output current vs spec, same grid
+  i_spread_hi_pct_max: 100 # (measured -41 / +98 %: T/R and the +-20 % poly
+                         # sheet). Tasks 6/9 must design slew and headroom for
+                         # the low end (-41 %) and power and compliance for the
+                         # high end (+98 %, ~2x at ff/res_ff/125 C)
   startup_us_max: 50     # within +-5 % after a 10 us VDD ramp
   startup_tol_pct: 5     # ...the +-5 % band (vs that PVT point's DC value)
   vdd_ramp_us: 10        # ...the 0 -> 3.3 V VDD ramp of test_bias_startup

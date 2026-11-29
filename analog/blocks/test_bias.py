@@ -122,18 +122,29 @@ def test_bias_startup(startup):
             assert ts <= S["bias.startup_us_max"] * 1e-6, (c, temp, o, ts)
 
 
-@pytest.mark.xfail(strict=True, reason="bias.spread_pct_max = 30 is not reachable by a "
-                   "gm-holding beta multiplier over -40..125 C and the +-20 % poly sheet "
-                   "(measured ~ -41/+94 %); controller ruling requested, Task 5 report")
-def test_bias_spread():
-    """Every output within bias.spread_pct_max of its spec current over the 5 corners x
-    -40/27/125 C x VDD 3.0/3.3/3.6."""
+@pytest.fixture(scope="module")
+def grid():
+    return spread_grid()
+
+
+def test_bias_spread(grid):
+    """Ruling R6: the constant-gm figure of merit -- gm of the core reference NMOS XN1
+    (carries iref, which every output mirrors) -- within bias.spread_pct_max of its typical
+    27 C 3.3 V value over the 5 corners x -40/27/125 C x VDD 3.0/3.3/3.6."""
     lim = S["bias.spread_pct_max"] / 100
-    worst = 0.0
-    for pt, d in spread_grid().items():
+    g0 = grid[("typical", 27, None)]["gm_core_us"][VDDS.index(3.3)]
+    worst = max(float(np.max(np.abs(d["gm_core_us"] / g0 - 1))) for d in grid.values())
+    assert worst <= lim, f"worst gm spread {worst:.1%}"
+
+
+def test_bias_current_spread(grid):
+    """Ruling R6: raw output currents vs their spec value over the same grid, within
+    -bias.i_spread_lo_pct_max / +bias.i_spread_hi_pct_max."""
+    lo, hi = S["bias.i_spread_lo_pct_max"] / 100, S["bias.i_spread_hi_pct_max"] / 100
+    for pt, d in grid.items():
         for o in OUTS:
-            worst = max(worst, float(np.max(np.abs(d[o] / NOMINAL_UA[o] - 1))))
-    assert worst <= lim, f"worst spread {worst:.1%}"
+            r = d[o] / NOMINAL_UA[o] - 1
+            assert r.min() >= -lo and r.max() <= hi, (pt, o, r.min(), r.max())
 
 
 # ---------------------------------------------------------------- results
@@ -163,10 +174,14 @@ def write_results(path=os.path.join(ANALOG, "results", "bias.txt")):
             glo, ghi = min(glo, g.min() / gnom - 1), max(ghi, g.max() / gnom - 1)
         L.append(f"{c:8s}  {rc:11s}{'*' if matched else ' '} {t:4d}  " + "  ".join(cells)
                  + f"   {g[1]:9.1f}   {d['idd_ua'][1]:7.1f}")
-    L += [f"# * = matched resistor corner. Matched-corner output spread {lo:+.1%} .. {hi:+.1%} "
-          f"(limit +-{S['bias.spread_pct_max']:.0f} %: {'PASS' if max(-lo, hi) <= S['bias.spread_pct_max'] / 100 else 'FAIL'})",
+    ilo, ihi = S["bias.i_spread_lo_pct_max"], S["bias.i_spread_hi_pct_max"]
+    gl = S["bias.spread_pct_max"]
+    L += [f"# * = matched resistor corner. Matched-corner output current spread {lo:+.1%} .. "
+          f"{hi:+.1%} (ruling R6 limits -{ilo:.0f} / +{ihi:.0f} %: "
+          f"{'PASS' if -lo <= ilo / 100 and hi <= ihi / 100 else 'FAIL'})",
           f"# core gm (XN1) spread at matched corners {glo:+.1%} .. {ghi:+.1%} "
-          "(the quantity a constant-gm bias holds)"]
+          f"(bias.spread_pct_max +-{gl:.0f} %, ruling R6: "
+          f"{'PASS' if max(-glo, ghi) <= gl / 100 else 'FAIL'})"]
     L += ["", "## startup: VDD 0 -> 3.3 V in "
           f"{S['bias.vdd_ramp_us']:.0f} us; t to within +-{S['bias.startup_tol_pct']:.0f} % "
           "of the DC value (worst output), DC ibn_ota1",
