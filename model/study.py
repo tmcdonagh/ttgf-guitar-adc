@@ -45,19 +45,19 @@ FC_REF = 10e3              # ASSUMPTION: flicker corner of the m=1 OTA, CT.
 FC_PESSIMISTIC = 100e3     # sensitivity case (small GF180 devices)
 OTA_PAIR_WL_UM2 = 8.5 * 1.0 * 4
 
-# MIM: gf180mcuD magic tech (libs.tech/magic/gf180mcuD.tech:4176) extracts
-# the MiM layer as cap_mim_2f0_m4m5_noshield; its ngspice model
-# (libs.tech/ngspice/sm141064_mim.ngspice:252-254) gives c_cox = 1.99e-3 F/m^2
-# and c_capsw = 2.383e-10 F/m.  DRC (gf180mcuD.tech:3178-3196): top plate
-# min width 5 um (MIMTM.8a), spacing 0.6 um (MIMTM.6), bottom-plate overlap
-# 0.6 um (MIMTM.3), MiM to unrelated metal4 1.2 um (MIMTM.1).
+# Capacitors: MOM (metal finger) on Metal1-Metal4.  The gf180mcuD MIM cap
+# (cap_mim_2f0_m4m5_noshield) needs Via4/Metal5, which the TT GF analog
+# precheck forbids, so MIM is NOT available in a TT tile (found 2026-11-29
+# via robertliu4/501-delta-sigma-adc; matches docs/flow-notes.md "Metal5 is
+# forbidden").  The PDK has no MOM model: values come from extraction.
+# ASSUMPTION: 0.5 fF/um^2 (the low end of the 0.5-1 fF/um^2 prior-art
+# estimate), +30 % footprint for unit-cap dummies / guard / spacing,
+# smallest practical unit 10 fF.
 PDK = ("~/.ciel/ciel/gf180mcu/versions/54435919abffb937387ec956209f9cf5fd2dfbee"
        "/gf180mcuD/libs.tech")
-MIM_AREA_FF_UM2 = 1.99
-MIM_PERI_FF_UM = 0.2383
-MIM_MIN_SIDE = 5.0
-MIM_OVH_UM = 2.4           # per side length: 2 x 0.6 overlap + 1.2 spacing
-MIM_C_MIN = (MIM_AREA_FF_UM2 * 25 + MIM_PERI_FF_UM * 20) * 1e-15  # 54.5 fF
+MOM_FF_UM2 = 0.5
+MOM_OVH = 1.30
+MOM_C_MIN = 10e-15
 
 # Digital cell area (docs/area.md).  DIG_TASK4 / DIG_CENTRAL / DIG_HIGH are
 # the Task 4 early estimate (kept as the Task 5 record); DIG_CODEC_CORE is
@@ -126,12 +126,9 @@ def ota_area(m):
     return OTA_AREA * (OTA_FIXED_FRAC + (1 - OTA_FIXED_FRAC) * m)
 
 
-def mim_area(c):
-    """Footprint (um^2) of one MIM cap of value c (F), incl. DRC margins."""
-    cf = max(c, MIM_C_MIN) * 1e15
-    a, b = MIM_AREA_FF_UM2, 4 * MIM_PERI_FF_UM
-    s = max((-b + math.sqrt(b * b + 4 * a * cf)) / (2 * a), MIM_MIN_SIDE)
-    return (s + MIM_OVH_UM) ** 2
+def cap_footprint(c):
+    """Footprint (um^2) of one MOM cap of value c (F), incl. dummies/spacing."""
+    return max(c, MOM_C_MIN) * 1e15 / MOM_FF_UM2 * MOM_OVH
 
 
 @dataclass
@@ -146,7 +143,7 @@ class Design:
     # has unequal input/feedback gains (1/4, 1/8), so separate Cs2, Cdac2.
     @property
     def c2(self):
-        return max(self.c / 4, MIM_C_MIN)
+        return max(self.c / 4, MOM_C_MIN)
 
     @property
     def caps(self):
@@ -186,7 +183,7 @@ class Design:
 
     @property
     def cap_area(self):
-        return sum(mim_area(c) for c in self.caps)
+        return sum(cap_footprint(c) for c in self.caps)
 
     @property
     def mod_area(self):
@@ -492,16 +489,14 @@ def report(ideal, rows, path_md, png_name, sens=()):
       "TTGF0P3_LPCAS_FC_OTA.gds.gz, measured with gdstk (`measure_ota_gds`). "
       f"Active (COMP) layer is {OTA_COMP_FRAC:.0%} of the bbox; the 50/50 "
       "fixed/scaling split is an assumption. |")
-    w(f"| Capacitors | MIM {MIM_AREA_FF_UM2} fF/um^2 + {MIM_PERI_FF_UM} "
-      f"fF/um perimeter; square plate side s, footprint (s + "
-      f"{MIM_OVH_UM} um)^2; minimum 5 x 5 um = {MIM_C_MIN * 1e15:.1f} fF | "
-      f"`{PDK}/ngspice/sm141064_mim.ngspice` lines 252-254 "
-      "(cap_mim_2f0_m4m5_noshield: c_cox = 1.99e-3 F/m^2, c_capsw = "
-      "2.383e-10 F/m), the device the gf180mcuD magic tech extracts "
-      "(`magic/gf180mcuD.tech` line 4176); DRC MIMTM.8a/.6/.3/.1 in "
-      "`magic/gf180mcuD.tech` lines 3178-3196. |")
+    w(f"| Capacitors | MOM finger caps on Metal1-Metal4, ASSUMED "
+      f"{MOM_FF_UM2} fF/um^2, footprint x{MOM_OVH} for dummies/spacing, "
+      f"smallest unit {MOM_C_MIN * 1e15:.0f} fF | MIM (cap_mim_2f0_m4m5) "
+      "needs Via4/Metal5, forbidden in TT GF tiles; no PDK MOM model, so "
+      "values come from extraction (prior art: robertliu4/"
+      "501-delta-sigma-adc, 0.5-1 fF/um^2). |")
     w("| Cap inventory | int1: Cs = c (shared with the DAC, R14), Ci = 4c; "
-      "int2: Cs2 = c2 = max(c/4, min MIM), Cdac2 = c2/2, Ci2 = 4 c2 | the "
+      "int2: Cs2 = c2 = max(c/4, 10 fF), Cdac2 = c2/2, Ci2 = 4 c2 | the "
       "loop scaling in model/adc_behav.py (integrators peak < 1 V) |")
     w(f"| Comparator, switches, clocking | {COMP_SW_AREA:,.0f} um^2 "
       "(0.5 x OTA) | assumption |")
@@ -509,7 +504,7 @@ def report(ideal, rows, path_md, png_name, sens=()):
       "integrator's size, 2 x area(m1) | each must re-charge Cs every "
       "81 ns, so they need the same speed as the integrator (raised from "
       "the brief's initial 2 x OTA after review). A large off-chip-style "
-      "reference decap instead would be about +10k um^2 of MIM. |")
+      "reference decap instead would be MOS decap at ~4 fF/um^2 (~2.5k um^2 per 10 pF). |")
     w(f"| Output stage | 1 x OTA = {OTA_AREA:,.0f} um^2 | audio-rate, "
       "allowance |")
     w(f"| Routing | +{ROUTING:.0%} on all analog | brief allowance |")
@@ -517,10 +512,9 @@ def report(ideal, rows, path_md, png_name, sens=()):
       f"Task 4 estimate {DIG_TASK4:,} +-20 %, central ~145k) at "
       f"{DIG_UTIL:.0%} utilization | docs/area.md |")
     w("")
-    w("Caps sit on metal 4/5, so they could in principle stack over "
-      "transistors; this study assumes they don't (conservative). Caps "
-      "below 54.5 fF use the minimum MIM size (a MOM cap could be smaller, "
-      "but the area is negligible either way).\n")
+    w("MOM caps use Metal1-Metal4, so they cannot stack over transistors; "
+      "they take their own footprint. Caps below 10 fF use the 10 fF "
+      "unit.\n")
 
     w("## Noise model and assumptions\n")
     cl, beta = Design(500e-15, 4).load(1)
