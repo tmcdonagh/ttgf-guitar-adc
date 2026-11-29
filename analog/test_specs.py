@@ -18,7 +18,11 @@ BLOCKS = ("ota1", "ota2", "cmfb", "comparator", "switches", "clockgen",
 # Keys named in Plan 2 Tasks 5-13 test text (ruling R1) and the Task 3 brief.
 REQUIRED = """
 ota1.gain_db_min ota1.gbw_mhz_min ota1.settle_pct ota1.settle_ns_max
-ota1.noise_uvrms_max ota1.area_um2_max
+ota1.noise_uvrms_max ota1.area_um2_max ota1.cin_ff_max ota1.cout_ff_max
+ota1.i_tail_ua ota1.tail_mirror_ratio
+ota1.swing_vpk_diff ota1.step_vpk_diff ota1.cl_pf ota1.pm_deg_min
+ota1.settle_half_bias_pct ota1.settle_half_bias_ns_max ota2.cl_pf
+cmfb.cc_ff cmfb.cs_ff cmfb.settle_pct cmfb.cm_err_mv_max
 ota2.scale ota2.gain_db_min ota2.gbw_mhz_min ota2.settle_pct
 ota2.settle_ns_max ota2.area_um2_max
 cmfb.step_mv cmfb.settle_ns_max cmfb.overshoot_pct_max cmfb.area_um2_max
@@ -107,12 +111,12 @@ def test_guitar_peak_below_overload_at_low_supply(s):
 def _ota1_load_ff(s):
     """Per-side OTA1 load in phi2 (fF): Ci in series with the summing-node
     caps, plus int2's sampling caps, the CMFB cap, the probe buffer input and
-    the assumed output parasitic (= loop.cp_ff / 2)."""
+    the OTA's own output cap (ota1.cout_ff_max, Task 6; was loop.cp_ff / 2)."""
     cs, cd, cp, ci = (s["loop.cs_ff"], s["loop.cdac_ff"], s["loop.cp_ff"],
                       s["loop.ci_ff"])
     series = ci * (cs + cd + cp) / (ci + cs + cd + cp)
     return (series + s["loop.cs2_ff"] + s["loop.cdac2_ff"] + s["cmfb.cc_ff"]
-            + s["probebuf.cin_on_ff_max"] + cp / 2)
+            + s["probebuf.cin_on_ff_max"] + s["ota1.cout_ff_max"])
 
 
 def test_ota1_load_and_settling_consistent(s):
@@ -168,4 +172,4 @@ def test_ota2_settling_consistent(s):
     assert tau_ns * math.log(100 / s["ota2.settle_pct"]) <= s["ota2.settle_ns_max"]
     assert s["bias.i_ota2_ua"] == pytest.approx(
         s["bias.i_ota1_ua"] * s["ota2.scale"])
-    assert s["bias.i_ota1_ua"] == s["ota1.i_tail_ua"]
+    assert s["bias.i_ota1_ua"] * s["ota1.tail_mirror_ratio"] == s["ota1.i_tail_ua"]

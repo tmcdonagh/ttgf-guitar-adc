@@ -49,7 +49,20 @@ ota1:                    # FD folded cascode + SC CMFB, int1
                          # gm ~ I^0.75; strong inversion would give 0.71)
   step_vpk_diff: 0.81    # worst-case update (|u| at -2 dBFS + FS) / 4
   noise_uvrms_max: 6     # input-referred, diff, 20 Hz-15 kHz, incl. 1/f
-  i_tail_ua: 80          # nominal tail (bias.* mirrors it); >= SR x CL
+  i_tail_ua: 120         # nominal tail; >= SR x CL. Task 6: the OTA mirrors bias.i_ota1_ua
+                         # (80 uA into its own PMOS diode) by tail_mirror_ratio: at 80 uA the
+                         # FD folded cascode slews each output at only I_tail/2 / CL, and
+                         # test_settle_half_bias missed the 71 ns window (~88 ns)
+  tail_mirror_ratio: 1.5 # Task 6: I_tail / bias.i_ota1_ua (OTA2 the same, x ota2.scale)
+  cin_ff_max: 120        # Task 6: OTA1's own input cap per side (pair Cgs + Miller Cgd),
+                         # at ff, all temps: its share of loop.cp_ff (200, ASSUMED); the
+                         # rest (80 fF) is the summing-node switches, MOM top-plate
+                         # parasitics and wiring (Tasks 10/11 extraction checks the total)
+  cout_ff_max: 120       # Task 6: OTA1's own output cap per side (cascode drains + Cgd,
+                         # at ff, all temps): its share of the cl_pf budget, in place of
+                         # the loop.cp_ff / 2 = 100 fF output parasitic that test_specs
+                         # _ota1_load_ff assumes (the 109 fF slack covers the extra 20;
+                         # the rest of the slack is output wiring). OTA2: both x ota2.scale
   area_um2_max: 6000
 
 ota2:                    # OTA1 scaled: every W and the bias x scale

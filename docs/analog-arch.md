@@ -163,6 +163,18 @@ What OTA1 needs to settle to 0.1 % in 66 ns (checked by
   bias comes out below 0.6×, the lever is the tail current (cheap), not
   the caps. The Task 8 corner runs (`loop.sndr_db_corner_min`) are the
   loop-level backstop.
+- **Task 6 update (measured, `analog/results/ota1.txt`):** a fully
+  differential folded cascode slews each output at I_tail/2 / CL, not
+  I_tail / CL. At an 80 µA tail it slews at ~30 V/µs per output, and at
+  −50 % bias it settled in ~88 ns, which misses the 71 ns window. The OTA
+  therefore mirrors `ibn_ota1` (80 µA) into a **120 µA tail**
+  (`ota1.tail_mirror_ratio` = 1.5, `ota1.i_tail_ua` = 120). OTA1 now draws
+  about 370 µA instead of ~200 µA. The second limit is the in-band noise.
+  The pair's W·L is capped by its input capacitance (`ota1.cin_ff_max`,
+  which is its share of `loop.cp_ff`), and that cap alone leaves the pair
+  at ~6 µV rms of 1/f noise. `ota1.noise_uvrms_max` = 6 is not reachable
+  with `loop.cp_ff` = 200 fF; the measured value is 7.8–10.2 µV. That is
+  an open ruling, recorded in the Task 6 report.
 
 OTA2 (`ota2.scale` = 0.25, so every W and the bias are ×1/4, the same
 current density, sharing OTA1's bias voltages) sees a 0.3 pF load with
