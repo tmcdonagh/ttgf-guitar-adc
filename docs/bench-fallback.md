@@ -1,11 +1,22 @@
 # Fallback bench: guitar through B7 on two FPGAs (Task 10)
 
 This bench proves the codec's fallback paths before silicon: the external
-op-amp ADC loop (FR-7) and the external DAC filter (FR-10), with the
+op-amp ADC loop (FR-7) (and, in the later DAC project, the external DAC
+filter, FR-10), with the
 codec's digital logic on one TT FPGA kit and the B7 pedal on the other.
 B7 is the I2S master, as it will be on the real pedal.
 
-- Codec image: `build/tt_um_tmcdonagh_codec.bin`, sha256 `d7d45b3f…8056`
+> **Spec Revision 1 (Plan 2 Task 2): the codec is ADC only.** `ui[2]` and
+> `uo[2]` are spares (`uo[2]` driven 0), there is no `dac_bit`, and the
+> current FPGA image has no DAC. Build and measure the **ADC fallback loop
+> only**. The DAC parts of this bench (U2's second flip-flop D2/Q2, JP1, the
+> DAC filter U1D/R0/C0/R1/R2/C1f/C2f/C_out, measurement steps 4 and the DAC
+> half of 5, the DAC result rows) belong to the later DAC project; they are
+> kept below, marked, for that project. The ADC loop, clock, power, wiring
+> of the I2S/ADC signals and measurement steps 1-3 are unchanged.
+
+- Codec image: `build/tt_um_tmcdonagh_codec.bin`, sha256 `c299d13a…acfe`
+  (ADC-only; the earlier image with the DAC was `d7d45b3f…8056`)
   (rebuild with `fpga/build.sh`; pins in [docs/fpga.md](fpga.md)).
 - B7 image: `rev-b7a2.bin` (sha `92cdae61…`) on the existing B7 board, set up
   as in the sister bench doc
@@ -18,8 +29,8 @@ B7 is the I2S master, as it will be on the real pedal.
   **20 Hz to 10 kHz** (the chip's 15 kHz at 48 kHz, scaled; the decimator's
   guaranteed-flat passband here is 7.6 kHz, so 7.6 to 10 kHz is in its
   transition band).
-- Pass mark (global constraints): **dynamic range ≥ 85 dB, ADC and DAC
-  each**, no A-weighting.
+- Pass mark (global constraints): **dynamic range ≥ 85 dB for the ADC**
+  (the DAC's own ≥ 85 dB moves to the later DAC project), no A-weighting.
 
 > **DECISION NEEDED (Thomas): build NRZ first, or add the QRZ code first?**
 >
@@ -32,8 +43,8 @@ B7 is the I2S master, as it will be on the real pedal.
 >   mismatch) in one session. Cost: if it misses, you rework the loop values
 >   (QRZ column) and wait for (b) anyway.
 > - **(b) Add the QRZ feedback code first.** RTL: the codec drives
->   coded copies of `adc_fb` and `dac_bit` on the spare `uo[6]`/`uo[7]` (one
->   LUT each, from the clk/4 divider and the bit). The stub, cocotb tests
+>   a coded copy of `adc_fb` on a spare (`uo[6]`; one LUT from the clk/4
+>   divider and the bit; ADC only since Revision 1, so no `dac_bit` copy). The stub, cocotb tests
 >   and FPGA image need redoing (about one plan task). Hardware: a 12.5 MHz
 >   crystal oscillator for both kits' `clk` (QRZ needs ≤ ~20 ps rms jitter),
 >   plus the QRZ values below. Model: immune to edge mismatch; at 3.125 MHz about 85 dB
@@ -121,12 +132,12 @@ So my recommendation:
    times the edges at half the swing (20 ps → 86.7 dB ADC DR at 3.125 MHz, 83 dB at
    6.144 MHz). So it wants the **crystal oscillator clock** below, not a
    PLL-made clock. This needs a small RTL addition (the codec emits the
-   coded feedback and DAC streams on the spare `uo[6]`/`uo[7]`; one LUT
-   each from `div` and the bit). That is a follow-up for Thomas and the
+   coded feedback on a spare `uo[6]`, one LUT from `div` and the bit; the
+   coded DAC stream only comes back with the later DAC project). That is a follow-up for Thomas and the
    plan, **not done in Task 10**. QRZ component values are listed so the
    board can take either code.
 4. Power the 74HC74 from an **RC-filtered, low-impedance clean rail**
-   (1 Ω / 2200 µF), and keep the DAC filter's first resistor at 10 kΩ.
+   (1 Ω / 2200 µF), and (DAC project) keep the DAC filter's first resistor at 10 kΩ.
    Any noise on the high level lands in band at half amplitude (DAC:
    1 µV/√Hz costs 9 dB DR). Any signal-correlated load current on that rail
    modulates the level (HD2). See Power.
@@ -136,25 +147,28 @@ not from fetched datasheets: verify each before ordering** (marked "verify").
 
 ## Block diagram
 
+ADC only (Revision 1):
+
 ```
   MCLK 12.5 MHz (B7 uio[0], or one external XO) --+--> B7 clk (if XO)
                                                   +--> codec kit clk
-                                                  +--> 74HC74 CLK1, CLK2
+                                                  +--> 74HC74 CLK1
                                                   +--> PCM1808 SCKI
 
   +-------------+  BCLK uio[6], LRCLK uo[4]  +--------------+
   |  B7 kit     |--------------------------->| codec kit    |
-  |  rev-b7a2   |  DAC data uo[3]  --------->| ui[0..2]     |
+  |  rev-b7a2   |                            | ui[0..1]     |  (ui[2], uo[2]: spares)
   |  I2S master |<---------------------------| uo[0]        |
   |             |  ADC data uio[1]           |              |
   +------+------+                            | uo[1] fb ----+--> 74HC74 D1 --> Q1, /Q1 --+
-         |                                   | uo[2] dac ---+--> 74HC74 D2 --> Q2 --+    |
-   PCM5102 (ref DAC, unchanged)              | ui[3] <------+-- Vo2                 |    |
-   PCM1808 (ref ADC, for the DAC test)       +--------------+     ^                 |    |
-                                                                  |                 v    v
-   guitar / sound card --> U1A buffer --> U1B int1 --> U1C int2 --+   U1D DAC filter -> out
-                                         (Rf1 from /Q1)  (Rf2 from Q1)   (JP1: Q2 or uo[2])
+         |                                   | ui[3] <------+-- Vo2                      |
+   PCM5102 (ref DAC, B7 output, unchanged)   +--------------+     ^                      |
+   PCM1808 (ref ADC, bench floor)                                 |                      |
+   guitar / sound card --> U1A buffer --> U1B int1 --> U1C int2 --+  <--- Rf1 (/Q1), Rf2 (Q1)
 ```
+
+Later DAC project only: `uo[2]` DAC stream -> 74HC74 D2 -> Q2 -> JP1 ->
+U1D DAC filter -> out, with B7 `uo[3]` (DAC data) -> codec `ui[2]`.
 
 ## Clock: shared MCLK, and the open question
 
@@ -222,7 +236,7 @@ unused. Not done here.
     is 0.14 mV, about −87 dB re 3.3 V, so roughly HD2 −90 dB at full scale
     and far less at 1 kHz (0.07 Ω). An estimate: the ADC kernel does not
     model it.
-  - DAC (when JP1 = reclocked, U2 Q2 drives the filter): the first resistor
+  - DAC (later DAC project only; when JP1 = reclocked, U2 Q2 drives the filter): the first resistor
     R0 draws (3.3 V − node)/R0 while Q2 is high. That is ~1.65 mA,
     signal-correlated, with the R0 = 1 kΩ this doc first had: 10× the ADC's
     load. **R0 is now 10 kΩ** (and the Sallen-Key is rescaled to 47 kΩ), so
@@ -230,7 +244,7 @@ unused. Not done here.
     -1 dBFS): R0 = 1 kΩ on the old 10 Ω / 470 µF rail (3.2 Ω at 100 Hz)
     gives SINAD **71 dB** against 89.8 dB clean, which looks just like the
     ISI signature. R0 = 10 kΩ on a 1 Ω rail gives 89.5 dB.
-  - If you still see DAC level in the ADC output (DAC→ADC crosstalk), the
+  - (DAC project) If you still see DAC level in the ADC output (DAC→ADC crosstalk), the
     next step is a second 74HC74 for the DAC on its own 1 Ω / 2200 µF rail.
 - **Mid-rail (VMID, 1.65 V):** 10 kΩ / 10 kΩ from R3V3 to GND, 10 µF + 100 nF
   at the midpoint. It only feeds op-amp + inputs and the 1 MΩ bias, so no
@@ -261,8 +275,8 @@ BIDIR = uio. All logic is 3.3 V and **not 5 V tolerant**.
 | MCLK 12.5 MHz | `uio[0]` (BIDIR 1) | → | `clk` (FPGA pin 20 net) and 74HC74 pin 3 + pin 11 | star from B7 pin, 33 Ω series at B7 end, < 10 cm each; also stays on PCM1808 SCKI. Or the XO, see Clock |
 | BCLK | `uio[6]` (BIDIR 9) | → | `ui[0]` (IN 1) | also stays on PCM5102 BCK (and PCM1808 BCK) |
 | LRCLK | `uo[4]` (OUT 7) | → | `ui[1]` (IN 2) | also stays on PCM5102 LCK (and PCM1808 LRCK) |
-| DAC data | `uo[3]` (OUT 4) | → | `ui[2]` (IN 3) | also stays on PCM5102 DIN (reference DAC) |
-| ADC data | `uio[1]` (BIDIR 2) | ← | `uo[0]` (OUT 1) | **replaces** PCM1808 DOUT (keep that wire to move back for the DAC test) |
+| DAC data | `uo[3]` (OUT 4) | – | not wired (`ui[2]` is a spare) | stays on PCM5102 DIN (B7's output). Later DAC project: → `ui[2]` |
+| ADC data | `uio[1]` (BIDIR 2) | ← | `uo[0]` (OUT 1) | **replaces** PCM1808 DOUT (keep that wire to move back for the bench-floor check) |
 | GND | Pmod 5/11 | — | Pmod 5/11 | plus the common ground point |
 
 ### Codec kit ↔ analog board
@@ -273,7 +287,7 @@ BIDIR = uio. All logic is 3.3 V and **not 5 V tolerant**.
 | `ui[4]` (IN 7) | in | 3V3 (DIP 5 on) | cfg: external loop. On the FPGA stub the on-chip input is also `ui[3]`, so this is cosmetic, but set it as on the chip |
 | `ui[5..7]` (IN 8–10) | in | DIP off | |
 | `uo[1]` (OUT 2) | out | 74HC74 pin 2 (1D) via 100 Ω | ADC feedback bit |
-| `uo[2]` (OUT 3) | out | 74HC74 pin 12 (2D) via 100 Ω, **and** JP1 "direct" | DAC 1-bit stream |
+| `uo[2]` (OUT 3) | out | not connected (spare, driven 0) | later DAC project: DAC 1-bit stream to 74HC74 pin 12 (2D) and JP1. Until then tie U2 pin 12 (D2) to GND so the unused flip-flop does not float |
 | `uo[3]` (OUT 4) | out | test point | raw modulator bits (same as `uo[1]`) |
 | `uo[4]` (OUT 7) | out | LED + 1 kΩ to GND | clip |
 | `uo[5]` (OUT 8) | out | test point | mod_clk 3.125 MHz, scope trigger |
@@ -374,7 +388,7 @@ hold time met, and takes the new one 80 ns later. Check with a scope:
 U2 Q1 must change 1 clk after uo[1], never on the same edge. If the margin
 looks thin, add a little series R/C delay on the D lines, never on CLK.
 
-## DAC filter: schematic
+## DAC filter: schematic (**later DAC project, not with the ADC-only codec (spec Revision 1)**)
 
 ```
  JP1 (direct = codec uo[2] | reclocked = U2 Q2 pin 9; U2 D2 = uo[2], CLK2 = MCLK)
@@ -430,31 +444,31 @@ datasheet and stock before ordering**.
 | 2 | | 14-pin DIP sockets | | |
 | 1 | C1 | 680 pF C0G 5 % (330 pF for the chip rate) | radial MLCC | |
 | 1 | C2 | 68 pF C0G 5 % (33 pF) | radial MLCC | |
-| 1 | C0 | 470 pF C0G (220 pF for the chip rate) | | DAC pre-pole |
-| 1 | C1f | 470 pF C0G | | |
-| 1 | C2f | 220 pF C0G | | |
+| 1 | C0 | 470 pF C0G (220 pF for the chip rate) | | DAC pre-pole (DAC project only) |
+| 1 | C1f | 470 pF C0G | | DAC project only |
+| 1 | C2f | 220 pF C0G | | DAC project only |
 | 1 | C_in | 47 nF film | | input coupling |
-| 1 | C_out | 10 µF film or bipolar electrolytic | | output coupling |
+| 1 | C_out | 10 µF film or bipolar electrolytic | | output coupling (DAC project only) |
 | 1 | | 2200 µF 6.3 V+ electrolytic | | R3V3 |
 | 3 | | 10 µF electrolytic | | A3V3 out, MCP6024 VDD, VMID |
 | 1 | | 1 µF | | LDO input |
 | 5 | | 100 nF X7R | | LDO output, U1 pin 4, U2 pin 14 (= R3V3), VMID, X1 VDD |
 | 2 | Rin, Rf1 | 10 kΩ 1 % metal film | | |
-| 2 | DAC R1, R2 | 47 kΩ 1 % (22 kΩ for the chip rate) | | Sallen-Key |
+| 2 | DAC R1, R2 | 47 kΩ 1 % (22 kΩ for the chip rate) | | Sallen-Key (DAC project only) |
 | 2 | | 10 kΩ 1 % | | VMID divider |
 | 1 | R2 | 4.7 kΩ 1 % | | |
 | 1 | Rz2 | 2.0 kΩ 1 % (2.7 kΩ for the chip rate) | | |
 | 1 | Rf2 | 68 kΩ 1 % | | |
 | 1 | | 1 MΩ | | input bias to VMID |
-| 1 | R0 | 10 kΩ 1 % | | DAC pre-pole (not 1 kΩ: rail load, see Power) |
-| 1 | | 47 kΩ | | output load |
+| 1 | R0 | 10 kΩ 1 % | | DAC pre-pole (not 1 kΩ: rail load, see Power; DAC project only) |
+| 1 | | 47 kΩ | | output load (DAC project only) |
 | 1 | | 1 Ω | | A3V3 → R3V3 |
-| 3 | | 100 Ω | | `ui[3]`, U2 D1, U2 D2 series |
+| 3 | | 100 Ω | | `ui[3]`, U2 D1 series (U2 D2: DAC project only) |
 | 1 | | 33 Ω | | MCLK series at B7 |
 | 1 | | 330 Ω | | clk release test (temporary) |
 | 1 | | 1 kΩ + LED | | clip LED on `uo[4]` |
-| 1 | JP1 | 3-pin header + jumper | | DAC direct / reclocked |
-| 2 | | 1/4" mono jacks | | in, out |
+| 1 | JP1 | 3-pin header + jumper | | DAC direct / reclocked (DAC project only) |
+| 2 | | 1/4" mono jacks | | in, out (out: DAC project only) |
 | 1 | | perfboard ~70 × 90 mm (or stripboard) | | |
 | 2 | | 2×6 right-angle Pmod headers (male) + jumper wires | | to the kits' IN/OUT Pmods; short leads |
 | 1 | | 2-pin header or screw terminal | | battery rail in |
@@ -495,13 +509,14 @@ sound card output with a DMM or scope at 1 kHz.
 3. **ADC.** Sine 1 kHz (any frequency; it need not be on a bin) at -6 dBFS
    into the input jack → codec ADC → I2S → B7 clean → PCM5102 → sound card.
    Record `adc_m6.wav`. Then at -60 dBFS: `adc_m60.wav`.
-4. **DAC.** Move B7 `uio[1]` back to PCM1808 DOUT. Sine → PCM1808 → B7 clean
+4. **DAC (**later DAC project, not with the ADC-only codec (spec Revision 1)**).** Move B7 `uio[1]` back to PCM1808 DOUT. Sine → PCM1808 → B7 clean
    → codec DAC (`ui[2]`) → DAC filter → sound card. Record `dac_m6.wav` and
    `dac_m60.wav`, first with JP1 = reclocked, then direct. For a quick
    audible check without the PCM1808, B7's DIP 8 test tone (94 Hz triangle)
    works, but a triangle is not a measurement signal.
 5. **Guitar.** Restore `uio[1]` to the codec. Guitar → codec ADC → B7 (any
-   effects) → codec DAC → amp. Compare against the PCM1808/PCM5102 chain by
+   effects) → PCM5102 → amp (the codec DAC in this chain is the later DAC
+   project). Compare against the PCM1808/PCM5102 chain by
    ear and on hard strums. The clip LED should only flicker on the hardest
    picking.
 
@@ -512,11 +527,11 @@ Reading the numbers:
 .venv/bin/python scripts/measure.py adc_m60.wav --band 20 10000 --f0 1000 --fullscale-dbfs <L6+6>
 ```
 
-Same for the DAC files. `--f0 1000` keeps the -60 dBFS tone from being
+Same for the DAC files (later DAC project). `--f0 1000` keeps the -60 dBFS tone from being
 mistaken for hum or an idle tone. `<L6+6>` is the "tone ... dBFS" level that `adc_m6.wav` reported, + 6 dB: the
 recorded level of a codec full-scale sine. The second command prints
 **"DR AES17"** = THD+N at -60 dBFS + 60 dB re codec full scale. **Pass:
-DR AES17 ≥ 85 dB for the ADC and for the DAC.** Also note SINAD (THD+N) and
+DR AES17 ≥ 85 dB for the ADC** (and, in the later DAC project, for the DAC). Also note SINAD (THD+N) and
 THD at -6 dBFS. THD close to the SINAD figure, with HD2 dominant, is the
 ISI signature.
 
@@ -529,7 +544,7 @@ ISI signature.
 | SINAD fine at -20 dBFS, bad at -3 dBFS | overload: integrator clipping, input above full scale | lower the input; check the Vo1/Vo2 peaks (expect ±0.2 / ±0.55 V) |
 | strong HD2, noise rising with level; DAC and ADC both affected | flip-flop edge mismatch (ISI), see model table | swap the 74HC74 for a 74AC74/74AHC74 (or another HC74 batch), shorten Q/Q̄ wiring, equal loads on Q and Q̄; then ask for the QRZ RTL option |
 | flat noise floor too high, no HD2 | clock jitter (RP2350-derived MCLK), rail noise, ground loop through the sound card | external XO on both `clk`; check the R3V3 RC filter; run the sound card from a laptop on battery |
-| DAC direct much worse than reclocked | FPGA VCCIO noise on the `uo[2]` high level (the spec's risk) | use reclocked (the spec's accepted fix) |
+| (DAC project) DAC direct much worse than reclocked | FPGA VCCIO noise on the `uo[2]` high level (the spec's risk) | use reclocked (the spec's accepted fix) |
 | whistles / idle tones at -60 dBFS | 2nd-order 1-bit idle tones (no dither on the bench) | note them; a small DC offset at the input (e.g. 10 MΩ from Vo1's summing node to R3V3) moves them out of band |
 | codec silent, or ADC data garbage at B7 | clocks not shared (codec on its own RP2350 clock), BCLK/LRCLK swapped, codec not reset after MCLK started | redo the clock procedure; reset the codec |
 | everything glitchy only on USB power | battery rail off on USB (sister doc lesson) | run on the battery rail |
@@ -561,8 +576,8 @@ All read 80 ± 1 dB (measured 79.8–80.1).
 | | bench floor: loopback | | | | | | | | |
 | | bench floor: PCM1808 → B7 → PCM5102 | | | | | | | | |
 | | codec ADC (ext loop) | | | | | | | | |
-| | codec DAC | | | reclocked | | | | | |
-| | codec DAC | | | direct | | | | | |
+| | codec DAC (later DAC project) | | | reclocked | | | | | |
+| | codec DAC (later DAC project) | | | direct | | | | | |
 | | guitar through B7 | | | | (by ear) | | | | |
 
 Open question answered? (RP2350 `clk` high-Z: yes / no / how): ______

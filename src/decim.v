@@ -179,9 +179,6 @@ module decim (
   reg               h1par;            // parity of the next HB1 output
   reg               clip_pend;
   reg signed [31:0] acc;              // no reset (loaded at job start)
-`ifndef SYNTHESIS
-  integer           err_cnt = 0;      // scheduler self-check failures
-`endif
 
   wire        centre = (opn == 4'd0);
   wire        cond   = !centre || (stage ? e2_rdy : e1_rdy);
@@ -327,23 +324,33 @@ module decim (
       endcase
       if (cs2 && cic_sat) clip_pend <= 1'b1;
 
-`ifndef SYNTHESIS
-      // scheduler self-checks; err_cnt is asserted 0 by test_dsp
-      if (o1_ins && pend1) begin
-        err_cnt = err_cnt + 1; $display("ERROR decim: HB1 job overrun at %t", $time); end
-      if (cs2 && (req_e1 || req_o1)) begin
-        err_cnt = err_cnt + 1; $display("ERROR decim: CIC ring insert overrun at %t", $time); end
-      if (o2_ins && pend2) begin
-        err_cnt = err_cnt + 1; $display("ERROR decim: HB2 job overrun at %t", $time); end
-      // an even-ring insert must not land between a job's request and its
-      // centre-tap op (the centre reads the oldest even word)
-      if (e1_ins && (pend1 || (st == S_RUN && !stage && centre))) begin
-        err_cnt = err_cnt + 1; $display("ERROR decim: HB1 even insert before the centre op at %t", $time); end
-      if (e2_ins && pend2) begin
-        err_cnt = err_cnt + 1; $display("ERROR decim: HB2 even insert before the centre op at %t", $time); end
-`endif
     end
   end
+
+`ifndef SYNTHESIS
+  // ---------------- scheduler self-checks (simulation only) ----------------
+  // err_cnt counts clk cycles with at least one violation over the whole
+  // simulation (never reset); test_dsp asserts it stays 0. No rst_n gate:
+  // every term is a flop held at 0 in reset (and a gate would make lint
+  // flag rst_n as both sync and async).
+  integer err_cnt;
+  initial err_cnt = 0;
+  wire chk_o1 = o1_ins && pend1;                         // HB1 job overrun
+  wire chk_ci = cs2 && (req_e1 || req_o1);               // CIC ring insert overrun
+  wire chk_o2 = o2_ins && pend2;                         // HB2 job overrun
+  // an even-ring insert must not land between a job's request and its
+  // centre-tap op (the centre reads the oldest even word)
+  wire chk_e1 = e1_ins && (pend1 || (st == S_RUN && !stage && centre));
+  wire chk_e2 = e2_ins && pend2;
+  always @(posedge clk) begin
+    if (chk_o1 | chk_ci | chk_o2 | chk_e1 | chk_e2) err_cnt <= err_cnt + 1;
+    if (chk_o1) $display("ERROR decim: HB1 job overrun at %t", $time);
+    if (chk_ci) $display("ERROR decim: CIC ring insert overrun at %t", $time);
+    if (chk_o2) $display("ERROR decim: HB2 job overrun at %t", $time);
+    if (chk_e1) $display("ERROR decim: HB1 even insert before the centre op at %t", $time);
+    if (chk_e2) $display("ERROR decim: HB2 even insert before the centre op at %t", $time);
+  end
+`endif
 
 endmodule
 

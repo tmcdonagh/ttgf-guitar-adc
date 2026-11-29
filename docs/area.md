@@ -104,6 +104,8 @@ Region sweep (same netlist):
 
 So the binding limit is routing on three layers at ~165k um^2, not cell area. The study's "0.6 x (die - analog)" rule was pessimistic about density and optimistic about overhead; the two roughly cancel.
 
+> Superseded for the region and analog room by "ADC-only harden" below (137,253 um^2 region, ~94.1k um^2 left for analog); this section is the 80 ns, DAC-included trial.
+
 **2x2 verdict: GO.** With the 180k design point (about 8 % above the routing cliff), the 2x2 (231,396 um^2) leaves **~51.4k um^2** for analog, routing channels and guard rings, against 29.3k (m = 4, recommended) or 43.5k (m = 8). The real constraint moves to floorplan shape: a 596 x 302 um digital block leaves a ~115 um wide full-height strip (or an L) for the analog, which Plan 2/3 must check against the analog pin positions on the template.
 
 Residual sign-off items for the final harden (not blocking TT precheck): ~210 max-slew pins at the ss corner (worst ~3.7 ns vs 3.0 ns limit, down from 692 / 7.6 ns before slow-corner repair), 42 max-fanout on CTS leaf buffers (fanout limit 10), 1 max-cap on the clock root buffer. Tune CTS (`CTS_*` buffer/fanout settings) and `MAX_TRANSITION_CONSTRAINT` / repair margins in Plan 3.
