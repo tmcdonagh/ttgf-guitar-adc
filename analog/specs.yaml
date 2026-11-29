@@ -97,17 +97,21 @@ clockgen:                # non-overlapping phases from mod_clk, std cells
 
 bias:                    # beta multiplier (constant-gm) + startup
   iref_ua: 10            # core current, mirrored out
-  spread_pct_max: 30     # ruling R6: constant-gm figure of merit -- gm of the
-                         # core reference NMOS (XN1, gm/ID ~ 13, carrying the
-                         # iref every output mirrors) vs typical 27 C 3.3 V,
-                         # over corners x -40/27/125 C x VDD 3.0-3.6. SC
-                         # settling / GBW scale with gm/C, which is what a
-                         # beta multiplier holds; raw current is NOT held
-  i_spread_lo_pct_max: 45  # ruling R6: raw output current vs spec, same grid
-  i_spread_hi_pct_max: 100 # (measured -41 / +98 %: T/R and the +-20 % poly
-                         # sheet). Tasks 6/9 must design slew and headroom for
-                         # the low end (-41 %) and power and compliance for the
-                         # high end (+98 %, ~2x at ff/res_ff/125 C)
+  spread_pct_max: 30     # rulings R6/R9: constant-gm figure of merit -- gm of
+                         # a replica of the planned OTA1 input device (pfet_03v3
+                         # at fom_id_ua / fom_gm_id / fom_l_um, bulk = source),
+                         # biased from ibn_ota1 through a PMOS diode + PMOS tail
+                         # mirror (the folded-cascode tail path), vs typical
+                         # 27 C 3.3 V, over the full MOS x resistor corner cross
+                         # (R7) x -40/27/125 C x VDD 3.0-3.6. SC settling / GBW
+                         # scale with gm/C, which a beta multiplier holds
+  fom_id_ua: 40          # replica drain current (one device of the 80 uA pair)
+  fom_gm_id: 12.5        # replica gm/ID at typical (sized by devices.size_for)
+  fom_l_um: 0.5          # replica L
+  i_spread_lo_pct_max: 45  # rulings R6/R7: raw output current vs spec over the
+  i_spread_hi_pct_max: 110 # same full cross. Consumers (Tasks 6/9) design at the
+                         # cross worst case: slew/headroom at the low end, power
+                         # and compliance at the high end (see bias.txt)
   startup_us_max: 50     # within +-5 % after a 10 us VDD ramp
   startup_tol_pct: 5     # ...the +-5 % band (vs that PVT point's DC value)
   vdd_ramp_us: 10        # ...the 0 -> 3.3 V VDD ramp of test_bias_startup
@@ -134,6 +138,10 @@ refs:                    # ppolyf_u_1k ladder from VDPWR + MOS decap
   decap_diff_pf: 10      # VREFP-VREFN differential MOS decap
   decap_vcm_pf: 10       # on-chip VCM decap (plus external on ua[2])
   vcm_pad_r_ohm: 500     # series R between the VCM node and the ua[2] pad
+  pad_path_r_ohm: 500    # ruling R8, ASSUMED worst case: shared resistance between
+                         # the macro's ua[2] pin and the board cap (TT analog
+                         # routing/mux, ESD, bond wire, package); SKY130's
+                         # published analog-path limit until TT GF publishes
   vcm_ext_uf_min: 1      # board decoupling on ua[2]: MANDATORY. The
                          # guitar is AC-coupled to board ground, so VCM
                          # noise enters the input in full (Cs1n samples it)
@@ -147,7 +155,9 @@ refs:                    # ppolyf_u_1k ladder from VDPWR + MOS decap
                          # used by test_vcm_noise (TT supply noise unknown)
   kick_mismatch_pct: 1   # test_refs_recovery stimulus: Cdac P vs N side
                          # mismatch (MOM ~0.1 %; 1 % covers routing too)
-  area_um2_max: 7000
+  area_um2_max: 8500     # Task 5 review: 2 x 27 MOS-cap units at the GF180 rule
+                         # pitch (1.29x gate area incl. ring) + ladder + VCM
+                         # divider = 8.0k; +1.5k taken from the unallocated reserve
 
 inbuf:                   # guitar input buffer, ua[0] -> modulator +input
   guitar_vpk: 1.2        # hard-strummed humbucker peak at ua[0]

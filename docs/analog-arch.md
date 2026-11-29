@@ -333,18 +333,24 @@ HD3 with no fix after tapeout.
   node, and an external **≥ 1 µF** cap (`refs.vcm_ext_uf_min`) makes VCM
   quiet at audio frequencies. The model with this pad node gives HD3
   −103.5 dBc.
-- Task 5: the 500 Ω is a **Kelvin pair** (two 500 Ω resistors meeting at
-  the pad): the ladder mid tap feeds the pad through one, and the internal
-  VCM is taken from the pad through the other, which carries no DC
-  current. A single resistor between the internal node and the pad leaves
-  VCM on the divider 500 / (8.25k + 500): −31 dB flat above ~1 kHz,
-  whatever the external cap is (`analog/blocks/refs.py`).
+- Task 5 (review, ruling R8): VCM has **its own high-impedance divider**
+  (2 × 100 kΩ, Thevenin 50 kΩ, 16.5 µA), separate from the reference
+  ladder. It goes to the pad through a **Kelvin pair**: the divider mid
+  point feeds the pad through one 500 Ω, and the internal VCM is taken from
+  the pad through the other, which carries no DC current. The reason is
+  the shared resistance R_s between the macro pin and the board cap (TT
+  routing/mux, ESD, bond wire, package; `refs.pad_path_r_ohm` = 500 Ω
+  assumed). Above the RC pole the pin sits on the divider
+  R_s / (R_thevenin + R_s): −31 dB with the ladder's 8.25 kΩ mid tap,
+  whatever the cap is, but −46 dB (+6 dB from the /2) with 50 kΩ. The pole
+  is then ~3 Hz. Measured with R_s: ≥ 43 dB at 1 kHz, ~20 dB at 20 Hz,
+  ≤ 1 µV rms in band (`analog/results/refs.txt`).
 - **VCM noise enters the input in full. The external cap is mandatory.**
   The guitar is AC-coupled (FR-11), so above about 2 Hz `ua[0]` is the
   guitar measured against board ground. Cs1n samples the on-chip VCM.
   The sampled input is u = Vin − VCM, so VCM noise is signal
   (`ref_loading.simulate` models it this way).
-- VCM is VDPWR/2 through the ladder. With ≥ 1 µF on `ua[2]`, its
+- (Task 3 estimate, superseded by the Task 5 VCM divider above.) VCM is VDPWR/2 through the ladder. With ≥ 1 µF on `ua[2]`, its
   Thevenin of 8.25 kΩ + 500 Ω gives an 18 Hz pole. VDPWR → VCM is then
   ~41 dB down at 1 kHz (spec `refs.vcm_psrr_db_min` = 30). In-band VCM
   noise is ≈ 1.7 µV rms with 100 µV rms of in-band VDPWR noise, plus
@@ -377,9 +383,11 @@ ladder supply (a series R plus a few tens of pF, ~10k µm²), or a bandgap
 
 **Board notes:**
 - The demo board's 10 kΩ pull-down jumper on `ua[2]` **must be off**.
-  Against the 8.25 kΩ + 500 Ω Thevenin it drags VCM from 1.65 V to about
-  0.9 V, which shifts every input, CMFB and reference CM, and the loop
-  stops working.
+  Against the VCM divider's 50 kΩ + 500 Ω Thevenin it drags VCM from
+  1.65 V to about 0.27 V, which shifts every input, CMFB and reference CM,
+  and the loop stops working.
+- Leakage on `ua[2]` (pad ESD, board) moves VCM by 50 mV per µA through
+  the 50 kΩ Thevenin. `refs.tol_mv` = 15 allows about 300 nA in total.
 - The pull-down on `ua[0]` must be off too: it would load the 1 MΩ
   guitar node.
 - `ua[3]` (probe) is designed to drive the 10 kΩ.
@@ -481,17 +489,26 @@ riskiest analog block.
   temperatures (`bias.startup_us_max`). The mirrored outputs are OTA1
   80 µA, OTA2 20 µA, inbuf 100 µA, and probebuf 300 µA (on only while
   `ui[6]` = 1).
-- Ruling R6 (Task 5): `bias.spread_pct_max` = 30 % applies to **gm** of the
-  core reference NMOS (gm/ID ≈ 13, the OTA input-pair region), not to raw
-  current, because SC settling and GBW scale with gm/C, which a beta
-  multiplier holds. Measured: −21 % / +29 %. The raw current is T/R
-  (weak/moderate inversion) on a ±20 % poly sheet, so it spreads −41 % /
-  +98 % over corners × −40/27/125 °C × 3.0–3.6 V. It is bounded by
-  `bias.i_spread_lo_pct_max` / `i_spread_hi_pct_max` (45 / 100).
-- **Design inputs for Tasks 6/9:** output currents are ~2× nominal at
-  ff/res_ff/125 °C (power, headroom, compliance) and ~0.6× at ss/res_ss/
-  −40 °C (slew). The NMOS sink outputs hold their current down to ~0.3 V
-  at the output node (76 µA of 80 at 0.2 V).
+- Rulings R6/R9/R7 (Task 5): `bias.spread_pct_max` = 30 % applies to the
+  **gm of a replica of the planned OTA1 input device**, not raw current,
+  because SC settling and GBW scale with gm/C, which a beta multiplier
+  holds. Replica: pfet_03v3 (a PMOS pair: its flicker corner is ~9× lower
+  than NMOS, Task 4), 40 µA per device, gm/ID 12.5, L 0.5 µm
+  (`bias.fom_*`), bulk tied to source, fed from `ibn_ota1` through a PMOS
+  diode and a 1:1 PMOS tail mirror (the folded-cascode path). All bias and
+  refs limits hold over the full cross of 5 MOS × 3 resistor corners.
+  Measured: gm −19.3 % / +28.3 %. That needs a **TC-compensated core
+  resistor** (ppolyf_u_1k + pplus_u in series, zero net TC). With plain
+  poly the replica gm reached +32.7 %, because a constant-gm bias passes R's
+  own −0.1 %/K straight into gm. The raw current spreads −39 % / +90 %. It
+  is bounded by `bias.i_spread_lo_pct_max` / `i_spread_hi_pct_max`
+  (45 / 110).
+- **Design inputs for Task 6:** the OTA1 input pair is planned at the
+  replica's density and type (PMOS, 40 µA/device, gm/ID ≈ 12.5, L 0.5 µm,
+  W ≈ 56 µm). **Tasks 6/9:** output currents reach ~1.9× nominal at the
+  fast cross corners at 125 °C (power, headroom, compliance) and ~0.6× at
+  the slow ones at −40 °C (slew). The NMOS sink outputs hold their current
+  down to ~0.3 V at the output node (76 µA of 80 at 0.2 V).
 - Total supply current is about 0.55 mA without the probe (OTA1 ~200,
   OTA2 ~50, inbuf 100, ladder 100, bias branches ~60, clock generator
   ~30 µA), about 1.8 mW.
@@ -518,12 +535,12 @@ is a **ceiling per block** (`<block>.area_um2_max`). Layout tests (Tasks
 | `switches` (~40 TGs + DAC select logic) | 2,000 | 3,000 | |
 | `clockgen` (std cells) | 2,000 | 2,500 | ~40 cells incl. delay chains |
 | `bias` | 2,000 | 3,000 | beta multiplier + mirrors + startup |
-| `refs` (ladder + 20 pF MOS decap + 500 Ω) | 6,000 | 7,000 | 4 fF/µm² × 1.2 |
+| `refs` (ladder + 20 pF MOS decap + VCM divider + 2 × 500 Ω) | 8,000 | 8,500 | 54 × 100 µm² MOS-cap units at the GF180 rule pitch (1.29× incl. ring), Task 5 |
 | `inbuf` | 6,000 | 7,000 | low-1/f input pair (large W·L), two stages |
 | `probebuf` | 2,000 | 2,500 | class-A, 300 µA into 10 kΩ |
 | `decap` (analog VDPWR-VGND, 20 pF) | 5,000 | 5,000 | local supply decoupling next to the loop |
 | `routing` (guard rings, channels, pin straps) | 10,000 | 12,000 | ~15 % of the blocks |
-| **total** | **62,200** | **75,000** | budget 85,000; 10,000 unallocated |
+| **total** | **64,200** | **76,500** | budget 85,000; 8,500 unallocated |
 
 - Spare against the 85k budget: **27 % on the estimate** and 12 % on the
   allocation. The Step 6 "≥ 30 %" is met only on the study model (see

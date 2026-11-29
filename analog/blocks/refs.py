@@ -10,17 +10,25 @@ Port order (fixed):
     vdd vss vrefp vcm vrefn vcm_pad
 
 `vcm` is the internal VCM node (what Cs1n, the Cdac reset and the CMFBs use); `vcm_pad`
-goes to ua[2]. The refs.vcm_pad_r_ohm (500 ohm) series resistor between them is INSIDE
-the block, and it is a Kelvin arrangement: the ladder mid tap `lm` feeds the pad through
-one 500 ohm (XRPADL) and `vcm` is taken FROM the pad through a second 500 ohm (XRPADV)
-that carries no DC current. With a single R between the ladder tap/`vcm` and the pad,
-`vcm` would sit on the divider Rpad / (8.25 kohm + Rpad): VDPWR/2 x 500/8750 = -31 dB flat
-above ~1 kHz however big the external cap (measured 29.6-30.0 dB at 1 kHz, 3.4-3.5 uV rms
-in-band noise: fails refs.vcm_psrr_db_min and refs.vcm_noise_uvrms_max). Taken from the
-pad, `vcm` sees the full (8.25 k + 500) x 1 uF ~ 18 Hz pole. Pad/ESD/board kicks still
-reach `vcm` only through 500 ohm into its 10 pF decap, and without the external cap `vcm`
-still sits at VDD/2 through 1 kohm. The board must put >= refs.vcm_ext_uf_min (1 uF) on ua[2] and the demo board's
-10 kohm pull-down on ua[2] must be off (docs/analog-arch.md (c)).
+goes to ua[2]. The refs.vcm_pad_r_ohm (500 ohm) series resistance is INSIDE the block, as a
+Kelvin pair: the VCM divider mid point `dm` feeds the pad through one 500 ohm (XRPADL) and
+`vcm` is taken FROM the pad through a second 500 ohm (XRPADV) that carries no DC current.
+Board (docs/analog-arch.md (c)): >= refs.vcm_ext_uf_min (1 uF) on ua[2], the demo board's
+10 kohm pull-down on ua[2] OFF, and pad leakage <= ~300 nA: the divider Thevenin is
+50.5 kohm, so 1 uA of leakage moves VCM by 50 mV (refs.tol_mv = 15 allows ~300 nA).
+
+VCM (Task 5 review, ruling R8). VCM has its OWN high-impedance divider (2 x 100 kohm,
+4 + 4 units of ppolyf_u_1k 1 x 24.1 um, 16.5 uA), separate from the 33 kohm reference
+ladder. Why: between the macro's ua[2] pin and the 1 uF there is always shared resistance
+R_s (TT analog routing/mux, ESD, bond wire, package; refs.pad_path_r_ohm = 500 ASSUMED). The
+pin then sits on the divider R_s / (R_thevenin + 500 + R_s) above the RC pole, whatever
+the cap is. With the ladder's 8.25 kohm mid tap that is 0.5 x 500/9250 = -31 dB (fails
+refs.vcm_psrr_db_min and vcm_noise_uvrms_max). With a 50 kohm Thevenin it is -46 dB plus the
+/2, and the pole drops to ~3 Hz. Both dividers are pure 1/2 ratios of identical units, so
+(VREFP + VREFN)/2 - VCM stays ~0 (only mismatch moves it). The ladder mid tap `lm` is now an
+internal ladder node only.
+(Earlier revisions: a single 500 ohm from the ladder tap to the pad gave -31 dB at `vcm`
+even with an ideal cap; the Kelvin pair on the ladder tap fixed that but not R_s.)
 
 Topology (decision (c))
 -----------------------
@@ -44,10 +52,12 @@ tying VREFN to VDPWR. The VCM node's audio-band filtering comes from the externa
 m = 27 units (10.8 pF typical, 10.35 pF at ss / VDD 3.0; 26 units gave 9.97 pF at ss).
 The two pad resistors: ppolyf_u_1k W 2 um x L 0.82 um (~500 ohm) each.
 
-Area estimate (refs.area_um2_max = 7000), area_um2(): decap gate area (m_diff + m_vcm) x
-100 um^2 = 5400 um^2 x 1.15 (S/D contacts, spacing, shared ring) = 6210; ladder + 2 pad R
-24 x 2 um x (L + 2 x 2 um heads) x 2 (spacing, dummies) = 643 -> ~6850 um^2 (tight: 2 %
-under the allocation; the decap is 91 % of it).
+Area estimate (refs.area_um2_max = 8500, re-allocated in the Task 5 review), area_um2():
+each 27-unit cap array as 3 rows x 9 abutting 10 x 10 um fingers at the GF180 rule pitch
+(shared S/D strip 0.52 um, W overhead 0.99 um; constants below cite the DRC rules) inside
+a 1.3 um tap ring = 3480 um^2 each (1.29 x gate area); resistors (ladder 22 x 2 x 2.785,
+2 pad R, divider 8 x 1 x 24.1 um, + 2 um heads, x 2 for HRES spacing / dummies / RES_MK)
+1080 um^2 -> 8040 um^2.
 
 Kick results (test_refs.py): the bit-dependent part of VREFP - VREFN is ~0.2 LSB per 1 %
 of P/N Cdac mismatch (CM kick converted to differential by the asymmetric node caps: only
@@ -61,7 +71,9 @@ TAPS = (3, 8, 8, 3)              # units VDD-VREFP, VREFP-VCM, VCM-VREFN, VREFN-
 
 DEFAULTS = dict(
     r_w=2.0, r_l=2.785,          # unit ladder resistor ppolyf_u_1k, um (~1.5 kohm)
-    rpad_w=2.0, rpad_l=0.82,     # VCM -> vcm_pad series resistor, um (~500 ohm)
+    rpad_w=2.0, rpad_l=0.82,     # each of the two Kelvin pad resistors, um (~500 ohm)
+    vd_w=1.0, vd_l=24.1,         # VCM divider unit ppolyf_u_1k, um (~25 kohm; HRES.2 W >= 1)
+    vd_n=4,                      # units per divider half: 2 x 100 kohm, Thevenin 50 kohm
     cap_w=10.0, cap_l=10.0,      # MOS decap unit (nfet_03v3), um
     m_diff=27,                   # units VREFP-VREFN (>= refs.decap_diff_pf at every corner)
     m_vcm=27,                    # units VCM-VSS (>= refs.decap_vcm_pf)
@@ -90,8 +102,13 @@ def netlist(**params) -> str:
             nb = b if u == n_units - 1 else f"l{seg}_{u + 1}"
             L.append(f"XR{k} {na} {nb} vss ppolyf_u_1k r_length={p['r_l']}u r_width={p['r_w']}u")
             k += 1
+    # VCM divider: its own high-impedance pair (ruling R8), not the reference ladder
+    vd = f"ppolyf_u_1k r_length={p['vd_l']}u r_width={p['vd_w']}u"
+    chain = (["vdd"] + [f"d{i}" for i in range(1, p["vd_n"])] + ["dm"]
+             + [f"d{i}" for i in range(p["vd_n"] + 1, 2 * p["vd_n"])] + ["vss"])
+    L += [f"XD{i} {chain[i]} {chain[i + 1]} vss {vd}" for i in range(2 * p["vd_n"])]
     rp = f"ppolyf_u_1k r_length={p['rpad_l']}u r_width={p['rpad_w']}u"
-    L += [f"XRPADL lm vcm_pad vss {rp}",          # ladder mid tap -> pad (feeds the ext cap)
+    L += [f"XRPADL dm vcm_pad vss {rp}",          # divider mid -> pad (feeds the ext cap)
           f"XRPADV vcm vcm_pad vss {rp}",         # pad -> internal VCM (no DC current)
           "XCD vrefp vrefn vss refs_cdiff",
           "XCV vcm vss refs_cvcm",
@@ -99,14 +116,32 @@ def netlist(**params) -> str:
     return "\n".join(L) + "\n"
 
 
-CAP_FACTOR = 1.15        # MOS-cap array: S/D contacts, spacing, shared ring
-RES_PITCH_FACTOR = 2.0   # resistor array: spacing + dummies
+# Area model from the GF180MCU DRC deck (libs.tech/klayout/tech/drc/rule_decks):
+# MOS-cap fingers abut and share S/D strips: strip = contact CO.1 0.22 + 2 x CO.7 0.15
+# (contact to gate) = 0.52 um per finger in L. In W: poly end cap PL.4 0.22 on one side,
+# gate contact head CO.8 0.17 + CO.3 0.07 + CO.1 0.22 + 0.07 = 0.53 on the other, plus
+# poly space PL.3a 0.24 between rows. Each cap array gets a substrate-tap ring RING_UM wide
+# (tap COMP + CO.4 enclosures + DF.3a 0.28 spacing, rounded up to 1.3 um).
+SD_STRIP_UM = 0.22 + 2 * 0.15
+W_OVERHEAD_UM = 0.22 + 0.53 + 0.24
+RING_UM = 1.3
+CAP_ROWS = 3             # each 27-unit cap as 3 rows x 9 fingers
+RES_PITCH_FACTOR = 2.0   # resistor arrays: HRES.3 0.4 um spacing, dummies, RES_MK margin
 RES_HEAD_UM = 2.0        # contact head length per end
+
+
+def _cap_array_um2(m, w, l, rows=CAP_ROWS):
+    cols = -(-m // rows)
+    x = cols * (l + SD_STRIP_UM) + SD_STRIP_UM
+    y = rows * (w + W_OVERHEAD_UM)
+    return (x + 2 * RING_UM) * (y + 2 * RING_UM)
 
 
 def area_um2(**params) -> float:
     p = {**DEFAULTS, **params}
-    caps = (p["m_diff"] + p["m_vcm"]) * p["cap_w"] * p["cap_l"] * CAP_FACTOR
+    caps = (_cap_array_um2(p["m_diff"], p["cap_w"], p["cap_l"])
+            + _cap_array_um2(p["m_vcm"], p["cap_w"], p["cap_l"]))
     res = (sum(TAPS) * p["r_w"] * (p["r_l"] + 2 * RES_HEAD_UM)
-           + 2 * p["rpad_w"] * (p["rpad_l"] + 2 * RES_HEAD_UM)) * RES_PITCH_FACTOR
+           + 2 * p["rpad_w"] * (p["rpad_l"] + 2 * RES_HEAD_UM)
+           + 2 * p["vd_n"] * p["vd_w"] * (p["vd_l"] + 2 * RES_HEAD_UM)) * RES_PITCH_FACTOR
     return caps + res

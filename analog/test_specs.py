@@ -30,6 +30,7 @@ clockgen.advance_ns_min clockgen.advance_ns_max clockgen.setup_ns_min
 clockgen.area_um2_max
 bias.spread_pct_max bias.iref_ua bias.area_um2_max
 bias.i_spread_lo_pct_max bias.i_spread_hi_pct_max
+bias.fom_id_ua bias.fom_gm_id bias.fom_l_um
 refs.tol_mv refs.recovery_lsb_max refs.i_ladder_ua refs.area_um2_max
 inbuf.gain inbuf.gain_hi inbuf.noise_uvrms_max inbuf.thd_db_max
 inbuf.area_um2_max
