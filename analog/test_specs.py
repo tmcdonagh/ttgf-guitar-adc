@@ -130,6 +130,34 @@ def test_ota1_load_and_settling_consistent(s):
     assert s["ota1.slew_vus_min"] * s["ota1.cl_pf"] <= s["ota1.i_tail_ua"]
 
 
+def test_ota1_half_bias_settling_consistent(s):
+    """Review focus 4: at -50 % bias OTA1 still settles to
+    settle_half_bias_pct inside the real phi2 window (half period minus the
+    worst non-overlap and advance), slewing at half the slew rate with gm
+    at gm_half_bias_frac."""
+    t_half = 0.5 / s["loop.fs_hz"] * 1e9
+    assert s["ota1.settle_half_bias_ns_max"] <= (
+        t_half - s["clockgen.nonoverlap_ns_max"] - s["clockgen.advance_ns_max"])
+    cs, cd, cp, ci = (s["loop.cs_ff"], s["loop.cdac_ff"], s["loop.cp_ff"],
+                      s["loop.ci_ff"])
+    beta = ci / (ci + cs + cd + cp)
+    tau_ns = 1e3 / (2 * math.pi * s["ota1.gbw_mhz_min"]
+                    * s["ota1.gm_half_bias_frac"] * beta)
+    t_slew = s["ota1.step_vpk_diff"] / 2 / (s["ota1.slew_vus_min"] / 2) * 1e3
+    t = tau_ns * math.log(100 / s["ota1.settle_half_bias_pct"]) + t_slew
+    assert t <= s["ota1.settle_half_bias_ns_max"]
+
+
+def test_vcm_supply_rejection_consistent(s):
+    """VDPWR noise reaches VCM through the ladder (/2) and the RC formed by
+    the ladder Thevenin + pad R with the mandatory external cap."""
+    r_lad = s["loop.vdd_v"] / (s["refs.i_ladder_ua"] * 1e-6)
+    r = r_lad / 4 + s["refs.vcm_pad_r_ohm"]          # mid tap: R/2 || R/2
+    fp = 1 / (2 * math.pi * r * s["refs.vcm_ext_uf_min"] * 1e-6)
+    psrr = 20 * math.log10(2 * math.hypot(1, 1000 / fp))
+    assert psrr >= s["refs.vcm_psrr_db_min"]
+
+
 def test_ota2_settling_consistent(s):
     cs2, cd2, ci2 = s["loop.cs2_ff"], s["loop.cdac2_ff"], s["loop.ci2_ff"]
     cp2 = s["loop.cp_ff"] * s["ota2.scale"]

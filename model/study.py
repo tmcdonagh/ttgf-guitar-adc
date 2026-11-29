@@ -677,9 +677,14 @@ def report(ideal, rows, path_md, png_name, sens=(), arch=None):
       "model's 10 % routing.")
     w("- Mid-rail / VCM noise adds straight to the input in a "
       "single-ended design (VREF_NOISE here covers only the +-Vref "
-      "feedback). In the chosen design the guitar is sampled against VCM "
-      "and the input buffer is referenced to the same VCM, so VCM noise "
-      "cancels to first order; VCM also gets external decoupling on ua[2].")
+      "feedback). It does not cancel in the chosen design either: the "
+      "guitar is AC-coupled to board ground and sampled against the "
+      "on-chip VCM, so VCM noise enters in full. The external >= 1 uF on "
+      "ua[2] is therefore mandatory (18 Hz pole with the ladder; VDPWR -> "
+      "VCM ~41 dB down at 1 kHz, refs.vcm_noise_uvrms_max / "
+      "vcm_psrr_db_min in analog/specs.yaml). Without it, VDPWR/2 lands on "
+      "the input: 100 uV of supply noise gives 50 uV, more than the whole "
+      "loop budget (docs/analog-arch.md (c)).")
     w("- Input buffer and reference buffer must settle the Cs charge "
       "every 81 ns; their sizing above is an allowance, not a design.")
     w("- Slew rate of the first op-amp is not checked.")
