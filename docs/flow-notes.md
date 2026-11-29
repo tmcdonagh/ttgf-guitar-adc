@@ -310,7 +310,7 @@ Open rulings and decisions:
 - R21: `src/project.v` (the Task 1 spike top) and the digital stub
   `src/tt_um_tmcdonagh_codec.v` share the module name; Plan 3 renames or
   replaces the spike top.
-- R22(b): trial-harden `codec_core` (CTS, buffers, real utilization) before
+- R22(b): DONE 2026-11-29, 2x2 GO (docs/area.md "Trial harden"): codec_core routes in 180k um^2 (cliff ~165k), ~51k left for analog. Original note: trial-harden `codec_core` (CTS, buffers, real utilization) before
   committing to 2x2; the as-built 104.1k um^2 of cells leaves ~16 % digital
   margin at m = 4 and ~8 % at m = 8 before CTS/buffers (+5-15 %), and the
   m = 4 settling margin is thin (docs/area.md, docs/study.md).

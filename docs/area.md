@@ -76,4 +76,34 @@ Margin (digital margin = max cells for 2x2 at 60 % utilization / as-built - 1):
 
 Place-and-route buffers and the clock tree are not included and typically add 5-15 %, so at m = 8 the margin is about gone, and even at m = 4 it is modest. The m = 4 settling margin is itself thin (m = 4 is only ~19 % above the 3.35 settling minimum, linear settling only, slew unchecked, and the switch non-overlap gaps eat into the 81 ns half-period), so m = 8 is a real possibility. At +20 % digital (124.9k) the 2x2 fits at 60 % utilization only if the analog is below ~23.2k um^2.
 
-**Recommendation:** trial-harden `codec_core` (ruling R22b: real CTS, buffers and achievable utilization) before committing to 2x2; plan on the 2x2 with 3x2 as the fallback.
+**Recommendation (superseded):** see "Trial harden" below: 2x2 confirmed.
+
+## Trial harden of `codec_core` (R22b, 2026-11-29)
+
+`scripts/harden_macro.sh codec_core` (config `macro/codec_core/config.json`): LibreLane 3.0.14, gf180mcuD 7-track, clk period 80 ns (12.5 MHz), routing Metal1-Metal3 only (as the spike), repair at the slow corner (`DEFAULT_CORNER` nom_ss_125C_3v00) plus `RUN_POST_GRT_DESIGN_REPAIR`. Region height 301.84 um (77 rows); width swept.
+
+Post-route cell area (excluding fill), 180k region:
+
+| Class | um^2 |
+|---|---|
+| Logic (combinational + flops + inverters) | 108,419 |
+| Timing-repair buffers | 10,212 |
+| Clock tree | 4,465 |
+| Tap + endcap | 5,132 |
+| **Total** | **128,268** (+23 % over the 104,118 synthesis figure; overhead 18 % of logic, above the 5-15 % allowance) |
+
+Region sweep (same netlist):
+
+| Region (um) | Area um^2 | Result |
+|---|---|---|
+| 673.12 x 301.84 | 203,175 | PASS |
+| 596.40 x 301.84 | 180,017 | **PASS (design point)**: DRC 0, LVS 0, antenna 0, setup WNS +25.6 ns (ss 125C), hold +0.08 ns |
+| 561.68 x 301.84 | 169,537 | PASS (smallest that routes) |
+| 533.68 x 301.84 | 161,086 | FAIL: global-route congestion (3 layers) |
+| 502.32 / 474.32 x 301.84 | 151.6k / 143.2k | FAIL: detailed placement |
+
+So the binding limit is routing on three layers at ~165k um^2, not cell area. The study's "0.6 x (die - analog)" rule was pessimistic about density and optimistic about overhead; the two roughly cancel.
+
+**2x2 verdict: GO.** With the 180k design point (about 8 % above the routing cliff), the 2x2 (231,396 um^2) leaves **~51.4k um^2** for analog, routing channels and guard rings, against 29.3k (m = 4, recommended) or 43.5k (m = 8). The real constraint moves to floorplan shape: a 596 x 302 um digital block leaves a ~115 um wide full-height strip (or an L) for the analog, which Plan 2/3 must check against the analog pin positions on the template.
+
+Residual sign-off items for the final harden (not blocking TT precheck): ~210 max-slew pins at the ss corner (worst ~3.7 ns vs 3.0 ns limit, down from 692 / 7.6 ns before slow-corner repair), 42 max-fanout on CTS leaf buffers (fanout limit 10), 1 max-cap on the clock root buffer. Tune CTS (`CTS_*` buffer/fanout settings) and `MAX_TRANSITION_CONSTRAINT` / repair margins in Plan 3.

@@ -1,0 +1,61 @@
+{
+  "DESIGN_NAME": "codec_core",
+  "VERILOG_FILES": [
+    "dir::../../src/codec_core.v",
+    "dir::../../src/decim.v",
+    "dir::../../src/dac_dsm.v",
+    "dir::../../src/i2s_slave.v",
+    "dir::../../src/mult.v"
+  ],
+  "CLOCK_PORT": "clk",
+  "CLOCK_PERIOD": 80,
+  "FP_SIZING": "absolute",
+  "DIE_AREA": [
+    0,
+    0,
+    596.4,
+    301.84
+  ],
+  "DIODE_ON_PORTS": "in",
+  "VDD_NETS": [
+    "VDPWR"
+  ],
+  "GND_NETS": [
+    "VGND"
+  ],
+  "PDN_MULTILAYER": false,
+  "PDN_VWIDTH": 2.0,
+  "PDN_VSPACING": 2.0,
+  "PDN_VOFFSET": 5.0,
+  "PDN_VPITCH": 20.0,
+  "RT_MAX_LAYER": "Metal3",
+  "VDD_PIN_VOLTAGE": 3.3,
+  "LIB_SYNTH": "pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib",
+  "LIB_FASTEST": "pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ff_n40C_3v60.lib",
+  "LIB_SLOWEST": "pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ss_125C_3v00.lib",
+  "DEFAULT_CORNER": "nom_ss_125C_3v00",
+  "STA_CORNERS": [
+    "nom_tt_025C_3v30",
+    "nom_ss_125C_3v00",
+    "nom_ff_n40C_3v60",
+    "min_tt_025C_3v30",
+    "min_ss_125C_3v00",
+    "min_ff_n40C_3v60",
+    "max_tt_025C_3v30",
+    "max_ss_125C_3v00",
+    "max_ff_n40C_3v60"
+  ],
+  "LIB": {
+    "*_tt_025C_3v30": [
+      "pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib"
+    ],
+    "*_ss_125C_3v00": [
+      "pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ss_125C_3v00.lib"
+    ],
+    "*_ff_n40C_3v60": [
+      "pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ff_n40C_3v60.lib"
+    ]
+  },
+  "RUN_POST_GRT_DESIGN_REPAIR": true,
+  "PL_TARGET_DENSITY_PCT": 75
+}
