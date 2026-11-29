@@ -17,6 +17,12 @@ PDK notes (gf180mcuD, ngspice-47): the models are native BSIM4, so no OSDI and
 no .spiceinit are needed (ngspice is started with -n anyway). Devices are the
 subckts `nfet_03v3` / `pfet_03v3` (params w, l, nf, m; instantiate with `X`).
 `design.ngspice` (global params) must be loaded before `sm141064.ngspice <corner>`.
+
+Resistors (ppolyf_u_1k etc.) are NOT in the MOS corner sections: the PDK has separate
+`res_typical` / `res_ff` (sheet R -20 %) / `res_ss` (+20 %) sections. `run` loads the one
+RES_CORNER maps the MOS corner to (typical/ff/ss -> res_typical/res_ff/res_ss; the skewed
+fs/sf MOS corners -> res_typical, since an N/P skew says nothing about the poly sheet);
+`res_corner=` overrides it, e.g. to cross every MOS corner with every resistor corner.
 """
 from __future__ import annotations
 
@@ -31,6 +37,9 @@ from typing import Callable
 import numpy as np
 
 CORNERS = ("typical", "ff", "ss", "fs", "sf")
+RES_CORNERS = ("res_typical", "res_ff", "res_ss")
+RES_CORNER = {"typical": "res_typical", "ff": "res_ff", "ss": "res_ss",
+              "fs": "res_typical", "sf": "res_typical"}
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 IIC = os.path.join(REPO, "scripts", "tooling", "iic.sh")
@@ -47,13 +56,18 @@ class SpiceError(RuntimeError):
     pass
 
 
-def _deck(netlist: str, corner: str, temp: float, vdd: float) -> str:
+def _deck(netlist: str, corner: str, temp: float, vdd: float,
+          res_corner: str | None = None) -> str:
+    rc = res_corner or RES_CORNER[corner]
+    if rc not in RES_CORNERS:
+        raise ValueError(f"res_corner {rc!r} not in {RES_CORNERS}")
     return (
         "* spice.py generated deck\n"
         f".param vdd={vdd}\n"
         f".temp {temp}\n"
         f".include '{MODEL_DIR}/design.ngspice'\n"
         f".lib '{MODEL_DIR}/sm141064.ngspice' {corner}\n"
+        f".lib '{MODEL_DIR}/sm141064.ngspice' {rc}\n"
         f"{netlist}\n"
         ".end\n"
     )
@@ -79,14 +93,14 @@ def read_raw(path: str) -> dict[str, np.ndarray]:
 
 
 def run(netlist: str, corner: str = "typical", temp: float = 27, vdd: float = 3.3,
-        timeout: float = 600) -> dict[str, np.ndarray]:
+        timeout: float = 600, res_corner: str | None = None) -> dict[str, np.ndarray]:
     if corner not in CORNERS:
         raise ValueError(f"corner {corner!r} not in {CORNERS}")
     d = tempfile.mkdtemp(prefix="spice_", dir="/tmp")  # /tmp is mounted 1:1 in the container
     try:
         cir, raw = os.path.join(d, "deck.cir"), os.path.join(d, "out.raw")
         with open(cir, "w") as f:
-            f.write(_deck(netlist, corner, temp, vdd))
+            f.write(_deck(netlist, corner, temp, vdd, res_corner))
         name = f"{CONTAINER_PREFIX}{os.getpid()}-{uuid.uuid4().hex[:8]}"
         try:
             p = subprocess.run([IIC, "ngspice", "-n", "-b", "-r", raw, "-o", os.path.join(d, "log"), cir],

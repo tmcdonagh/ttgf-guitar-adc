@@ -34,3 +34,20 @@ def test_timeout_leaves_no_container():
     left = subprocess.run(["docker", "ps", "-q", "--filter", f"name={spice.CONTAINER_PREFIX}"],
                           capture_output=True, text=True).stdout.strip()
     assert left == ""
+
+
+def test_resistor_corner_loaded():
+    """ppolyf_u_1k lives in separate res_* sections; the deck pairs them with the MOS corner."""
+    import spice
+    for c, rc in (("typical", "res_typical"), ("ff", "res_ff"), ("ss", "res_ss"),
+                  ("fs", "res_typical"), ("sf", "res_typical")):
+        assert f"sm141064.ngspice' {rc}\n" in spice._deck("", c, 27, 3.3)
+    assert "res_ss" in spice._deck("", "ff", 27, 3.3, res_corner="res_ss")
+    with pytest.raises(ValueError):
+        spice._deck("", "typical", 27, 3.3, res_corner="res_bogus")
+    # a 10-square ppolyf_u_1k resistor: ~10 kohm at res_typical, +-20 % at res_ss/res_ff
+    net = ("V1 a 0 1\nXR a 0 0 ppolyf_u_1k r_length=20u r_width=2u\n.op\n.save i(V1)\n")
+    r = {c: 1 / -spice.run(net, corner=c)["i(v1)"][0] for c in ("typical", "ss", "ff")}
+    assert 9e3 < r["typical"] < 11.5e3
+    assert r["ss"] / r["typical"] == pytest.approx(1.2, abs=0.02)
+    assert r["ff"] / r["typical"] == pytest.approx(0.8, abs=0.02)

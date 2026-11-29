@@ -31,6 +31,8 @@ loop:                    # 2nd-order 1-bit FD SC modulator, separate Cdac
   sndr_db_typ_min: 84    # Task 8: -6 dBFS 1 kHz, typical 27 C, incl. kT/C
   sndr_db_corner_min: 80 # Task 8: every corner x -40/27/125 C
   area_um2_max: 21000    # all MOM signal caps above, both sides, int1+int2
+  band_lo_hz: 20         # audio band of every in-band noise / rms spec
+  band_hi_hz: 15000
 
 ota1:                    # FD folded cascode + SC CMFB, int1
   gain_db_min: 60        # DC gain over the whole output swing below
@@ -97,6 +99,11 @@ bias:                    # beta multiplier (constant-gm) + startup
   iref_ua: 10            # core current, mirrored out
   spread_pct_max: 30     # output current vs nominal, corners x temp x VDD
   startup_us_max: 50     # within +-5 % after a 10 us VDD ramp
+  startup_tol_pct: 5     # ...the +-5 % band (vs that PVT point's DC value)
+  vdd_ramp_us: 10        # ...the 0 -> 3.3 V VDD ramp of test_bias_startup
+  vout_test_v: 0.6       # output (sink) node voltage at which the output
+                         # currents are measured: an NMOS-pair tail sits at
+                         # ~VCM - VGS = 0.65-0.85 V; compliance is ~0.3 V
   i_ota1_ua: 80          # tail
   i_ota2_ua: 20          # tail (ota2.scale)
   i_inbuf_ua: 100
@@ -124,6 +131,12 @@ refs:                    # ppolyf_u_1k ladder from VDPWR + MOS decap
                          # ladder thermal and 100 uV rms in-band VDPWR noise
   vcm_psrr_db_min: 30    # VDPWR -> VCM at 1 kHz with vcm_ext_uf_min on ua[2]
                          # (ladder /2 = 6 dB + RC pole ~18 Hz = ~41 dB)
+  vcm_psrr_f_hz: 1000    # ...the frequency vcm_psrr_db_min applies at (the
+                         # 20 Hz value, ~9 dB, is reported, not asserted)
+  vdpwr_noise_uvrms: 100 # ASSUMED in-band (20 Hz-15 kHz) VDPWR noise, white,
+                         # used by test_vcm_noise (TT supply noise unknown)
+  kick_mismatch_pct: 1   # test_refs_recovery stimulus: Cdac P vs N side
+                         # mismatch (MOM ~0.1 %; 1 % covers routing too)
   area_um2_max: 7000
 
 inbuf:                   # guitar input buffer, ua[0] -> modulator +input

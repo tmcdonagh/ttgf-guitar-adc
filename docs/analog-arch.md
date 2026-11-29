@@ -333,6 +333,12 @@ HD3 with no fix after tapeout.
   node, and an external **≥ 1 µF** cap (`refs.vcm_ext_uf_min`) makes VCM
   quiet at audio frequencies. The model with this pad node gives HD3
   −103.5 dBc.
+- Task 5: the 500 Ω is a **Kelvin pair** (two 500 Ω resistors meeting at
+  the pad): the ladder mid tap feeds the pad through one, and the internal
+  VCM is taken from the pad through the other, which carries no DC
+  current. A single resistor between the internal node and the pad leaves
+  VCM on the divider 500 / (8.25k + 500): −31 dB flat above ~1 kHz,
+  whatever the external cap is (`analog/blocks/refs.py`).
 - **VCM noise enters the input in full. The external cap is mandatory.**
   The guitar is AC-coupled (FR-11), so above about 2 Hz `ua[0]` is the
   guitar measured against board ground. Cs1n samples the on-chip VCM.
