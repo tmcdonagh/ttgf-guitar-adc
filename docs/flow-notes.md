@@ -289,9 +289,6 @@ Analog-facing timing contract of `codec_core` (also in the
 - `adc_bit_int` / `adc_bit_ext` are sampled on the clk edge where `mod_clk`
   falls (clk/4 divider 3 -> 0); `adc_fb` / `adc_raw` change on that same
   edge.
-- `dac_bit` changes on the edge where `mod_clk` rises (divider 1 -> 2).
-  Reclocking it with `mod_clk` rising races; reclock on `mod_clk` falling
-  or with clk.
 - `mod_clk` is held low in reset. Polarity: 1 = +full-scale feedback.
 - The comparator inputs are deliberately unsynchronized: a 2-FF
   synchronizer adds 0.5 T of excess loop delay, breaks the bench loop
@@ -300,8 +297,10 @@ Analog-facing timing contract of `codec_core` (also in the
   real top must keep a `mod_clk` tap.
 - The decimator rings (24 x 16 non-reset flops) rotate every clk even at
   idle: a continuous MCLK-rate substrate/supply aggressor next to the loop.
-- The DAC modulator runs from reset (idle 50 % stream until the first I2S
-  word), so `dac_bit` never sits at -FS.
+- Plan 2 Task 2 (spec Revision 1): `codec_core` is ADC only. The DAC
+  (`src/dac_dsm.v`, `model/dac_dsm.py`, its `test_dsp` tests) stays in the
+  repo for the later DAC project but is not instantiated; `dac_sd` /
+  `dac_bit` are gone, `uo[2]` is a spare tied 0, `ui[2]` is unused.
 
 Open rulings and decisions:
 
@@ -371,3 +370,28 @@ Model gotchas (gf180mcuD, ngspice-47):
 
 Smoke result (inverter, 27 C, 3.3 V): switching threshold 1.40-1.66 V and
 tpHL 81 ps (ff) to 110 ps (ss) across the 5 corners.
+
+## ADC-only codec_core at 24.576 MHz (Plan 2 Task 2, 2026-11-29)
+
+`macro/codec_core/config.json`: `CLOCK_PERIOD` 40.69 (MCLK 24.576 MHz, the
+silicon clk; the trial harden used 80 ns), region 454.72 x 301.84 um
+(137,253 um^2, docs/area.md "ADC-only harden"), and
+`EXTRA_EXCLUDED_CELLS ["gf180mcu_fd_sc_mcu7t5v0__dly*"]`.
+
+Gotcha 13: without that exclusion the OpenROAD resizer (LibreLane 3.0.14,
+gf180mcu 7-track) uses the `dlyb_1` delay cells as fanout / repair buffers
+(95 of them in the first 40.69 ns run), each ~4-5 ns at ss 125C, so a
+handful of them ate half the clock period. The PDK's LibreLane config does
+not exclude the `dly*` cells; we do, for synthesis and PnR (hold repair
+then uses ordinary buffers, hold still met at every corner).
+
+Result at the design point: setup WNS +13.23 ns at `max_ss_125C_3v00`
+(+14.23 nom_ss), worst typical path 13.5 ns (nom_tt slack 27.22), hold WS
++0.095 ns (all 9 corners met), DRC 0, LVS 0, antenna 0. Residual sign-off
+items as in the trial (max-slew at ss, CTS leaf fanout, 1 max-cap on the
+clock root) are left for Plan 3.
+
+FPGA image of the ADC-only core (`fpga/build.sh`, seed 10): post-route fmax
+46.35 MHz (>= 12.5), 1031 LCs, bin sha256
+`c299d13a1099ba388c44d1bc6daaff8d9da582e65df01ff843fbd411abb3acfe`
+(docs/fpga.md).

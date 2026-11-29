@@ -21,7 +21,7 @@ mkdir -p build
 sed "s/__tt_um_placeholder/$TOP/" ~/tools/tt/fpga/tt_fpga_top.v > build/_tt_fpga_top.v
 # NOTE: src/project.v (Task-1 structural analog spike top) defines the same top module name
 # (tt_um_tmcdonagh_codec) as the stub, so it is excluded.
-yosys -l build/01-synth.log -DSYNTH -p "read_verilog -sv build/_tt_fpga_top.v src/$TOP.v src/codec_core.v src/i2s_slave.v src/decim.v src/dac_dsm.v src/mult.v; synth_ice40 -top tt_fpga_top -json build/codec.json"
+yosys -l build/01-synth.log -DSYNTH -p "read_verilog -sv build/_tt_fpga_top.v src/$TOP.v src/codec_core.v src/i2s_slave.v src/decim.v src/mult.v; synth_ice40 -top tt_fpga_top -json build/codec.json"
 nextpnr-ice40 -l build/02-nextpnr.log --pcf-allow-unconstrained --seed "$SEED" --freq 12.5 --package sg48 --up5k --asc build/$TOP.asc --pcf ~/tools/tt/fpga/tt_fpga_fabricfoxv2.pcf --json build/codec.json
 icepack build/$TOP.asc build/$TOP.bin
 sha256sum build/$TOP.bin

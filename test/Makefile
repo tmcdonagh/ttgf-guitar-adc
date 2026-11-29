@@ -32,7 +32,7 @@ VERILOG_SOURCES += $(SRC_DIR)/mult.v $(SRC_DIR)/decim.v $(SRC_DIR)/dac_dsm.v
 VERILOG_SOURCES += $(PWD)/tb_dsp.v
 TOPLEVEL = tb_dsp
 else ifeq ($(MODULE),test_top)
-VERILOG_SOURCES += $(SRC_DIR)/mult.v $(SRC_DIR)/decim.v $(SRC_DIR)/dac_dsm.v \
+VERILOG_SOURCES += $(SRC_DIR)/mult.v $(SRC_DIR)/decim.v \
                    $(SRC_DIR)/i2s_slave.v $(SRC_DIR)/codec_core.v \
                    $(SRC_DIR)/tt_um_tmcdonagh_codec.v
 VERILOG_SOURCES += $(PWD)/tb_top.v

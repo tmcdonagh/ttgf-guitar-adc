@@ -18,9 +18,20 @@
 //   with no stage saturating).
 //
 // Latency: the bit that completes output n is bit 128n+127; sample_valid
-// for it follows that bit's mod_ce by at most ~340 clk (HB2 job end, see
-// budget). Output n of the RTL is output n of decimate() (no extra delay
-// samples); GROUP_DELAY_SAMPLES (7) is the filters' own linear-phase delay.
+// for it follows that bit's mod_ce by at most ~345 clk (HB2 job end, see
+// budget; 338 measured by test_dsp). Output n of the RTL is output n of
+// decimate() (no extra delay samples); GROUP_DELAY_SAMPLES (7) is the
+// filters' own linear-phase delay.
+//
+// Timing (Plan 2 Task 2, clk = 24.576 MHz, 40.69 ns): every clk path is at
+// most one 17-bit add or the 32-bit accumulate. Pipelining for that:
+//   - bit_in is registered on mod_ce (b_r) and i1 adds it one clk later
+//     (ce1), so the integrator chain runs 1 clk later than before;
+//   - the three combs run one subtraction per clk (cic_ev, cs1, cs2), so
+//     cic_out is loaded 2 clk after cic_ev;
+//   - an operand stage (ms_r, ma_r, mb_r) between the op decision and the
+//     multiplier: +1 clk per job (the slot stays 17 clk, see scnt).
+// Net: CIC outputs +3 clk, each job +1 clk; arithmetic unchanged.
 //
 // ---- Storage (area, ruling R11) -----------------------------------------
 // Each half-band keeps only the taps it uses, split by polyphase:
@@ -39,8 +50,9 @@
 //
 // ---- Multiplies and cycle budget (per 512-clk output frame) ---------------
 // One codec_mult (16-bit signed data x 15-bit unsigned |coef|, 15 clk) does
-// every product. A slot is 17 clk: start, 15 iterations, the accumulate on
-// `done`, and the next start right after (no idle). Slots are 17 clk so that
+// every product. A slot is 17 clk: start decision, operand register, 15
+// iterations, and the next start decision right after (no idle); the
+// accumulate on `done` overlaps the next start decision. Slots are 17 clk so that
 // consecutive slots see consecutive-but-different ages in r[0]:
 // 17 mod 6 = 5 and 17 mod 10 = 7 are coprime to the ring length, so 6 (10)
 // back-to-back slots visit every word of the odd ring exactly once; the
@@ -52,11 +64,14 @@
 //   ACC0_HB2 = 2^14 + 2*(368+2757)  = 22634
 // Job HB1 (twice per frame): 1 centre (waits <= 2 clk for x[m-5] in r[0])
 //   + 6 side taps = 7 slots = 119 clk, + 1 (start) + <= 10 (insert the
-//   result into the HB2 ring when its oldest word is in r[0])  <= 132 clk
+//   result into the HB2 ring when its oldest word is in r[0])
+//   + 1 (operand stage)                                         <= 133 clk
 // Job HB2 (once per frame): 1 centre (waits <= 4) + 10 side taps
-//   = 11 slots = 187 clk, + 2                                   <= 193 clk
-// Total <= 132 + 132 + 193 = 457 of 512 clk (89 %), 25 multiplies/frame.
-// Timeline (t = clk after CIC output 3 of the frame, i.e. bit 128n+127 + 3):
+//   = 11 slots = 187 clk, + 2 + 1 (operand stage)               <= 194 clk
+// Total <= 133 + 133 + 194 = 460 of 512 clk (90 %), 25 multiplies/frame
+// (test_dsp measures the runner busy <= 449 clk per frame on the riff).
+// Timeline (t = clk after CIC output 3 of the frame, i.e. bit 128n+127 + 6;
+// the times below are pre-pipelining, each job now ends 1 clk later):
 //   0..~138 job HB1 (output -> HB2 odd ring), ~139..~332 job HB2 (sample),
 //   ~333..~460 job HB1 of the CIC output at t=256 (-> HB2 even ring).
 //   The centre op is always the first op of a job, so the even-ring inserts
@@ -106,20 +121,27 @@ module decim (
     output reg         clip
 );
   // ---------------- CIC3, R = 32 ----------------
-  // integrator k updates k clk after mod_ce (uses the new value of k-1, as
-  // the model's cascaded cumsum); the comb runs one clk later.
-  reg               ce1, ce2, ce3;
+  // bit_in is registered on mod_ce (b_r: a local copy, so the top's
+  // modulator flop and its output ports are off the adder path); integrator
+  // k updates k clk after mod_ce (uses the new value of k-1, as the model's
+  // cascaded cumsum); the comb runs one clk later.
+  reg               ce1, ce2, ce3, ce4;
+  reg               b_r;              // no reset (loaded before i1 uses it)
   reg        [6:0]  cnt;              // mod_ce count within the frame
   reg signed [16:0] i1, i2, i3, d1, d2, d3;
+  reg signed [16:0] t1, t2;           // comb pipeline, no reset (loaded before use)
+  reg               cs1, cs2, codd;   // comb pipeline strobes, parity of j
   reg        [15:0] cic_out;          // no reset (loaded before use)
   reg               req_e1, req_o1;   // CIC output waiting for its HB1 ring
   reg               primed;           // first CIC output seen (ends flush)
 
-  wire signed [16:0] c1 = i3 - d1;
-  wire signed [16:0] c2 = c1 - d2;
-  wire signed [16:0] c3 = c2 - d3;
+  // combs, one subtraction per clk (timing at 24.576 MHz): cic_ev: t1 =
+  // i3 - d1; cs1: t2 = t1 - d2; cs2: c3 = t2 - d3 -> cic_out. d1..d3 load
+  // the same values as an unpipelined comb (i3, c1 = t1, c2 = t2).
+  wire signed [16:0] c3 = t2 - d3;
   wire               cic_sat = c3[16] ^ c3[15];
-  wire               cic_ev  = ce3 && (cnt[4:0] == 5'd0);   // after bit 32j+31
+  // ce4 is the next mod_ce cycle: cnt already counts this bit, not the next
+  wire               cic_ev  = ce4 && (cnt[4:0] == 5'd0);   // after bit 32j+31
   wire               cic_odd = !cnt[5];                     // j odd
 
   // ---------------- rings ----------------
@@ -149,10 +171,17 @@ module decim (
   reg               stage;            // 0 = HB1, 1 = HB2
   reg        [3:0]  opn;              // ops started in this job
   reg               rdy;              // may start the next op
+  reg        [4:0]  scnt;             // clk left in the current slot
+  reg               ms_r;             // registered mstart (multiplier start)
+  reg        [15:0] ma_r;             // registered operand, no reset
+  reg        [14:0] mb_r;             // registered |coefficient|, no reset
   reg               pend1, pend2;     // job waiting
   reg               h1par;            // parity of the next HB1 output
   reg               clip_pend;
   reg signed [31:0] acc;              // no reset (loaded at job start)
+`ifndef SYNTHESIS
+  integer           err_cnt = 0;      // scheduler self-check failures
+`endif
 
   wire        centre = (opn == 4'd0);
   wire        cond   = !centre || (stage ? e2_rdy : e1_rdy);
@@ -184,9 +213,19 @@ module decim (
 
   wire signed [30:0] p;
   wire               mdone;
+  // Operand stage (timing at 24.576 MHz): the op decision, operand mux and
+  // coefficient decode of cycle c are registered and start the multiplier
+  // in cycle c + 1, so mstart no longer drives the 47 multiplier load
+  // muxes. done is one clk later than without this stage; scnt keeps the
+  // slot at 17 clk (rdy rises in cycle c + 17, as before), so the ring-age
+  // walk of the slots is unchanged; only the job end moves 1 clk.
+  always @(posedge clk) begin
+    ma_r <= xsel ^ {16{cneg}};
+    mb_r <= cmag;
+  end
   codec_mult #(.AW(16), .BW(15)) u_mult (
-      .clk(clk), .rst_n(rst_n), .start(mstart), .a(xsel ^ {16{cneg}}),
-      .b(cmag), .p(p), .done(mdone));
+      .clk(clk), .rst_n(rst_n), .start(ms_r), .a(ma_r),
+      .b(mb_r), .p(p), .done(mdone));
 
   // result: sat16(acc >>> 15) (the 2^14 rounding term is in the init)
   wire acc_sat = acc[31] ^ acc[30];
@@ -201,13 +240,17 @@ module decim (
       acc <= pend2 ? 32'sd22634 : 32'sd19946;
     else if (mdone)
       acc <= acc + {{1{p[30]}}, p};
-    if (cic_ev)
+    if (mod_ce) b_r <= bit_in;
+    if (cic_ev) t1 <= i3 - d1;
+    if (cs1)    t2 <= t1 - d2;
+    if (cs2)
       cic_out <= cic_sat ? {c3[16], {15{~c3[16]}}} : c3[15:0];
   end
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      {ce1, ce2, ce3} <= 3'b000;
+      {ce1, ce2, ce3, ce4} <= 4'b0000;
+      {cs1, cs2, codd} <= 3'b000;
       cnt <= 7'd0;
       {i1, i2, i3, d1, d2, d3} <= {6{17'sd0}};
       {req_e1, req_o1, primed} <= 3'b000;
@@ -215,35 +258,42 @@ module decim (
       stage <= 1'b0;
       opn <= 4'd0;
       rdy <= 1'b0;
+      scnt <= 5'd0;
+      ms_r <= 1'b0;
       {pend1, pend2, h1par, clip_pend} <= 4'b0000;
       sample <= 16'd0;
       sample_valid <= 1'b0;
       clip <= 1'b0;
     end else begin
       // CIC
-      {ce1, ce2, ce3} <= {mod_ce, ce1, ce2};
-      if (mod_ce) begin
-        i1  <= i1 + (bit_in ? 17'sd1 : -17'sd1);
-        cnt <= cnt + 7'd1;
-      end
-      if (ce1) i2 <= i2 + i1;
-      if (ce2) i3 <= i3 + i2;
+      {ce1, ce2, ce3, ce4} <= {mod_ce, ce1, ce2, ce3};
+      if (mod_ce) cnt <= cnt + 7'd1;
+      if (ce1) i1 <= i1 + (b_r ? 17'sd1 : -17'sd1);
+      if (ce2) i2 <= i2 + i1;
+      if (ce3) i3 <= i3 + i2;
+      {cs1, cs2} <= {cic_ev, cs1};
       if (cic_ev) begin
-        d1 <= i3;
-        d2 <= c1;
-        d3 <= c2;
+        d1   <= i3;
+        codd <= cic_odd;
+      end
+      if (cs1) d2 <= t1;
+      if (cs2) begin
+        d3 <= t2;
         primed <= 1'b1;
-        if (cic_odd) req_o1 <= 1'b1;
-        else         req_e1 <= 1'b1;
+        if (codd) req_o1 <= 1'b1;
+        else      req_e1 <= 1'b1;
       end
       if (e1_ins) req_e1 <= 1'b0;
       if (o1_ins) begin req_o1 <= 1'b0; pend1 <= 1'b1; end
 
       // runner
       sample_valid <= 1'b0;
+      ms_r <= mstart;
+      if (scnt != 5'd0) scnt <= scnt - 5'd1;
       if (mstart) begin
-        rdy <= 1'b0;
-        opn <= opn + 4'd1;
+        rdy  <= 1'b0;
+        opn  <= opn + 4'd1;
+        scnt <= 5'd16;
       end
       case (st)
         S_IDLE:
@@ -255,11 +305,12 @@ module decim (
             opn <= 4'd0;
             rdy <= 1'b1;
           end
-        S_RUN:
-          if (mdone) begin
-            if (opn == (stage ? 4'd11 : 4'd7)) st  <= S_FIN;
-            else                               rdy <= 1'b1;
-          end
+        S_RUN: begin
+          // slot end (cycle c + 16 of an op started in cycle c): next op
+          // may start in c + 17; the last op's done (c + 17) ends the job
+          if (scnt == 5'd1 && opn != (stage ? 4'd11 : 4'd7)) rdy <= 1'b1;
+          if (mdone && opn == (stage ? 4'd11 : 4'd7)) st <= S_FIN;
+        end
         default: // S_FIN
           if (stage) begin
             sample       <= res;
@@ -274,18 +325,22 @@ module decim (
             st <= S_IDLE;
           end
       endcase
-      if (cic_ev && cic_sat) clip_pend <= 1'b1;
+      if (cs2 && cic_sat) clip_pend <= 1'b1;
 
 `ifndef SYNTHESIS
-      if (o1_ins && pend1) $display("ERROR decim: HB1 job overrun at %t", $time);
-      if (cic_ev && (req_e1 || req_o1)) $display("ERROR decim: CIC ring insert overrun at %t", $time);
-      if (o2_ins && pend2) $display("ERROR decim: HB2 job overrun at %t", $time);
+      // scheduler self-checks; err_cnt is asserted 0 by test_dsp
+      if (o1_ins && pend1) begin
+        err_cnt = err_cnt + 1; $display("ERROR decim: HB1 job overrun at %t", $time); end
+      if (cs2 && (req_e1 || req_o1)) begin
+        err_cnt = err_cnt + 1; $display("ERROR decim: CIC ring insert overrun at %t", $time); end
+      if (o2_ins && pend2) begin
+        err_cnt = err_cnt + 1; $display("ERROR decim: HB2 job overrun at %t", $time); end
       // an even-ring insert must not land between a job's request and its
       // centre-tap op (the centre reads the oldest even word)
-      if (e1_ins && (pend1 || (st == S_RUN && !stage && centre)))
-        $display("ERROR decim: HB1 even insert before the centre op at %t", $time);
-      if (e2_ins && pend2)
-        $display("ERROR decim: HB2 even insert before the centre op at %t", $time);
+      if (e1_ins && (pend1 || (st == S_RUN && !stage && centre))) begin
+        err_cnt = err_cnt + 1; $display("ERROR decim: HB1 even insert before the centre op at %t", $time); end
+      if (e2_ins && pend2) begin
+        err_cnt = err_cnt + 1; $display("ERROR decim: HB2 even insert before the centre op at %t", $time); end
 `endif
     end
   end

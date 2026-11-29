@@ -2,7 +2,8 @@
 
 GF180 mono audio codec for Tiny Tapeout (gf180mcuD, TT GF **analog** project,
 2x2 target, 3x2 fallback): a LibreLane-hardened digital macro (I2S slave,
-decimator, DAC modulator, config) next to hand-drawn analog (delta-sigma loop
+decimator, config; ADC only since Plan 2 Task 2, the DAC modulator
+src/dac_dsm.v is kept for a later project) next to hand-drawn analog (delta-sigma loop
 amplifiers, input buffer, output stage), all in one analog project built from
 TinyTapeout/ttgf-analog-template. Drop-in replacement for the B7 pedal's
 external codec and preamps (B7 = `/home/tom/dev/tt26d-guitar-pedal`).
@@ -37,7 +38,7 @@ Full commands, tool versions and gotchas: `docs/flow-notes.md`.
   for the I2S co-simulation (`test_i2s`) and `test/vectors.py` reads B7's
   `test/audio_in.wav` (the riff used by `test_dsp`); the Makefile stops with
   a clear message if it is missing.
-- Digital area on GF180 cells: `scripts/area_gf.sh codec_core src/codec_core.v src/i2s_slave.v src/decim.v src/dac_dsm.v src/mult.v` (docs/area.md)
+- Digital area on GF180 cells: `scripts/area_gf.sh codec_core src/codec_core.v src/i2s_slave.v src/decim.v src/mult.v` (docs/area.md)
 - ADC study (regenerates docs/study.md): `.venv/bin/python -m model.study`
 - FPGA build (iCE40 UP5K): `fpga/build.sh` (docs/fpga.md)
 - Harden the digital macro: `scripts/harden_macro.sh spike_core` (LibreLane 3.0.14, docker)

@@ -3,17 +3,16 @@
   "VERILOG_FILES": [
     "dir::../../src/codec_core.v",
     "dir::../../src/decim.v",
-    "dir::../../src/dac_dsm.v",
     "dir::../../src/i2s_slave.v",
     "dir::../../src/mult.v"
   ],
   "CLOCK_PORT": "clk",
-  "CLOCK_PERIOD": 80,
+  "CLOCK_PERIOD": 40.69,
   "FP_SIZING": "absolute",
   "DIE_AREA": [
     0,
     0,
-    596.4,
+    454.72,
     301.84
   ],
   "DIODE_ON_PORTS": "in",
@@ -57,5 +56,8 @@
     ]
   },
   "RUN_POST_GRT_DESIGN_REPAIR": true,
-  "PL_TARGET_DENSITY_PCT": 75
+  "PL_TARGET_DENSITY_PCT": 75,
+  "EXTRA_EXCLUDED_CELLS": [
+    "gf180mcu_fd_sc_mcu7t5v0__dly*"
+  ]
 }

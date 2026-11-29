@@ -107,3 +107,34 @@ So the binding limit is routing on three layers at ~165k um^2, not cell area. Th
 **2x2 verdict: GO.** With the 180k design point (about 8 % above the routing cliff), the 2x2 (231,396 um^2) leaves **~51.4k um^2** for analog, routing channels and guard rings, against 29.3k (m = 4, recommended) or 43.5k (m = 8). The real constraint moves to floorplan shape: a 596 x 302 um digital block leaves a ~115 um wide full-height strip (or an L) for the analog, which Plan 2/3 must check against the analog pin positions on the template.
 
 Residual sign-off items for the final harden (not blocking TT precheck): ~210 max-slew pins at the ss corner (worst ~3.7 ns vs 3.0 ns limit, down from 692 / 7.6 ns before slow-corner repair), 42 max-fanout on CTS leaf buffers (fanout limit 10), 1 max-cap on the clock root buffer. Tune CTS (`CTS_*` buffer/fanout settings) and `MAX_TRANSITION_CONSTRAINT` / repair margins in Plan 3.
+
+## ADC-only harden (Plan 2 Task 2, 2026-11-29)
+
+Spec Revision 1 drops the on-chip DAC: `codec_core` no longer instantiates `dac_dsm` (kept in the repo for a later project), and the I2S slave's receive side has no input (pruned by synthesis). The decimator is pipelined for the silicon clock, MCLK 24.576 MHz (`CLOCK_PERIOD` 40.69; the trial above ran at 80 ns). Same flow and settings as the trial plus `EXTRA_EXCLUDED_CELLS ["gf180mcu_fd_sc_mcu7t5v0__dly*"]` (docs/flow-notes.md gotcha 13).
+
+Synthesis (`scripts/area_gf.sh codec_core src/codec_core.v src/i2s_slave.v src/decim.v src/mult.v`): **83,523 um^2** (decim incl. codec_mult 77,113, of which ~5.8k are the new pipeline registers; codec_mult 6,847; i2s_slave stand-alone 6,032 incl. the receive side that is pruned in codec_core). Flops: 566 dffq + 195 dffrnq + 8 dffsnq.
+
+Post-route cell area at the design point (excluding fill/decap):
+
+| Class | um^2 |
+|---|---|
+| Logic (combinational + flops + inverters) | 86,825 |
+| Repair / IO buffers + antenna diodes | 4,579 |
+| Clock tree | 3,969 |
+| Tap + endcap | 4,044 |
+| **Total** | **99,416** (+19 % over synthesis; utilization 83 %) |
+
+Region sweep (height 301.84 um = 77 rows, widths multiples of 0.56 um; final RTL):
+
+| Region (um) | Area um^2 | Result |
+|---|---|---|
+| 596.40 x 301.84 | 180,017 | PASS, setup WNS +14.80 ns (max_ss 125C) |
+| 454.72 x 301.84 | 137,253 | **PASS (design point)**: DRC 0, LVS 0, antenna 0, setup WNS +13.23 ns (max_ss 125C), +14.23 (nom_ss), nom_tt worst path 13.5 ns, hold +0.095 ns (all corners) |
+| 440.16 x 301.84 | 132,858 | PASS, setup WNS +8.34 ns |
+| 420.56 x 301.84 | 126,942 | PASS (smallest that routes), but setup WNS only +3.44 ns and 353 max-slew pins |
+| 410.48 x 301.84 | 123,899 | FAIL: detailed placement (DPL-0036, in CTS) |
+| 400.40 x 301.84 | 120,856 | FAIL: global-route congestion (GRT-0116) |
+
+Design point = 8.1 % above the smallest region that routes (126,942 x 1.08 = 137,097 -> next width 454.72). It is inside the 140k digital budget.
+
+Analog room in the 2x2 (231,396 um^2): 231,396 - 137,253 = **94,143 um^2** for analog, guard rings, decap and routing channels (budget <= 85k analog), up from ~51.4k after the trial. Shape: the 454.72 um wide digital block leaves a ~256 um wide full-height strip (711.20 - 454.72), or an L around the block; Plan 3 places it against the analog pin positions of the template.
