@@ -1,11 +1,13 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: © 2026 Thomas McDonagh
+# SPDX-License-Identifier: Apache-2.0
 # Run a command inside IIC-OSIC-TOOLS (ngspice, xschem, magic, klayout, netgen).
 #   iic.sh ngspice -b foo.cir        batch simulation
 #   iic.sh xschem / iic.sh klayout   GUI through WSLg (DISPLAY/WAYLAND passed through)
 #   iic.sh --versions                print image digest + tool versions
 # The repo and ~/.ciel are mounted at the same paths as on the host, the image's
 # own entrypoint (VNC/X startup) is bypassed, and files are written as the host
-# uid/gid. PDK_ROOT is the ciel version below (NOT the image's bundled PDK).
+# uid/gid. IIC_NAME=<n> names the container (so callers can docker kill it). PDK_ROOT is the ciel version below (NOT the image's bundled PDK).
 set -eu
 
 IMAGE_DIGEST="hpretl/iic-osic-tools@sha256:bc8a36ad88a3c9a8edf24cb4fa97141aaa570e1243be50b28eb90f980498e380"
@@ -29,7 +31,7 @@ if [ "${1:-}" = "--versions" ]; then
 fi
 [ $# -gt 0 ] || { echo "usage: iic.sh <cmd...> | --versions" >&2; exit 2; }
 
-args=(--rm -i -u "$(id -u):$(id -g)" --entrypoint env
+args=(--rm -i ${IIC_NAME:+--name "$IIC_NAME"} -u "$(id -u):$(id -g)" --entrypoint env
       -e HOME=/tmp -e PDK_ROOT -e PDK=gf180mcuD -e PDKPATH="$PDK_ROOT/gf180mcuD"
       -e PATH="/foss/tools/bin:/foss/tools/klayout:/usr/local/bin:/usr/bin:/bin"
       -v "$REPO:$REPO" -v "$CIEL:$CIEL:ro" -v /tmp:/tmp -w "$PWD")

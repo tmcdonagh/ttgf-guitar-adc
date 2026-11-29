@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: © 2026 Thomas McDonagh
+# SPDX-License-Identifier: Apache-2.0
 """ngspice batch harness for gf180mcuD (runs ngspice-47 in IIC-OSIC-TOOLS via iic.sh).
 
     from spice import run, sweep, CORNERS
@@ -22,6 +24,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
@@ -35,6 +38,9 @@ PDK_VERSION = "54435919abffb937387ec956209f9cf5fd2dfbee"
 MODEL_DIR = os.path.join(
     os.path.expanduser("~"), ".ciel", "ciel", "gf180mcu", "versions", PDK_VERSION,
     "gf180mcuD", "libs.tech", "ngspice")
+
+
+CONTAINER_PREFIX = "ttgf-spice-"
 
 
 class SpiceError(RuntimeError):
@@ -81,8 +87,15 @@ def run(netlist: str, corner: str = "typical", temp: float = 27, vdd: float = 3.
         cir, raw = os.path.join(d, "deck.cir"), os.path.join(d, "out.raw")
         with open(cir, "w") as f:
             f.write(_deck(netlist, corner, temp, vdd))
-        p = subprocess.run([IIC, "ngspice", "-n", "-b", "-r", raw, "-o", os.path.join(d, "log"), cir],
-                           capture_output=True, text=True, timeout=timeout)
+        name = f"{CONTAINER_PREFIX}{os.getpid()}-{uuid.uuid4().hex[:8]}"
+        try:
+            p = subprocess.run([IIC, "ngspice", "-n", "-b", "-r", raw, "-o", os.path.join(d, "log"), cir],
+                               capture_output=True, text=True, timeout=timeout,
+                               env={**os.environ, "IIC_NAME": name})
+        except BaseException:
+            # killing the docker client does not stop the container
+            subprocess.run(["docker", "kill", name], capture_output=True)
+            raise
         log = ""
         if os.path.exists(os.path.join(d, "log")):
             log = open(os.path.join(d, "log")).read()

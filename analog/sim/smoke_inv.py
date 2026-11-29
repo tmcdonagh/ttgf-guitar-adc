@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: © 2026 Thomas McDonagh
+# SPDX-License-Identifier: Apache-2.0
 """CMOS inverter smoke test of the harness: switching threshold and delay per corner.
 
     .venv/bin/python analog/sim/smoke_inv.py   -> analog/results/smoke_inv.txt
