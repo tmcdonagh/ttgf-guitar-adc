@@ -1,0 +1,7 @@
+# CMOS inverter nfet_03v3 1/0.28, pfet_03v3 2/0.28, 20 fF load, VDD=3.3 V, 27 C
+# corner  Vth_switch[V]  tpHL[ps]
+typical  1.5320     93.3
+ff       1.5380     80.8
+ss       1.5269    110.0
+fs       1.4047     84.4
+sf       1.6621    104.0

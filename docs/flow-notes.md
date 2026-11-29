@@ -324,3 +324,50 @@ Open rulings and decisions:
 - `info.yaml` is still the spike's: `clock_hz: 0`, empty pinout,
   `source_files` = the spike (`project.v`, `spike_core.v`). Plan 3 fills
   these in.
+
+## Analog flow (Plan 2): ngspice / xschem / magic in IIC-OSIC-TOOLS
+
+Added 2026-11-29. Analog simulation runs in the `hpretl/iic-osic-tools` image,
+pinned by digest inside `scripts/tooling/iic.sh` (it refuses to run if the local
+image differs). Pull once:
+`docker pull hpretl/iic-osic-tools@sha256:bc8a36ad88a3c9a8edf24cb4fa97141aaa570e1243be50b28eb90f980498e380`.
+
+| piece | version |
+|---|---|
+| image | `hpretl/iic-osic-tools@sha256:bc8a36ad88a3c9a8edf24cb4fa97141aaa570e1243be50b28eb90f980498e380` |
+| ngspice | 47 (KLU) |
+| magic | 8.3.706 |
+| netgen | 1.5.332 |
+| klayout | 0.30.14 |
+| xschem | 3.4.8RC |
+| PDK | host ciel `54435919abffb937387ec956209f9cf5fd2dfbee` (gf180mcuD), NOT the image's bundled PDK |
+
+`scripts/tooling/iic.sh --versions` reprints this.
+
+`scripts/tooling/iic.sh <cmd...>` bypasses the image's VNC entrypoint, runs as
+the host uid/gid, mounts the repo and `~/.ciel` (read-only) at the same paths
+and `/tmp`, and sets `PDK_ROOT` (the ciel version above) and `PDK=gf180mcuD`.
+
+GUI (WSLg): `scripts/tooling/iic.sh xschem` or `scripts/tooling/iic.sh klayout`.
+The wrapper forwards `DISPLAY`, `WAYLAND_DISPLAY` and mounts `/tmp/.X11-unix` and
+`/mnt/wslg`. Not tested interactively in Task 1.
+
+Python harness: `analog/sim/spice.py` (`run`, `sweep`, `CORNERS`). Netlist body
+only; `run` adds `.param vdd`, `.temp`, the model libs and `.end`, runs
+`ngspice -n -b -r` and parses the binary rawfile into numpy arrays. Tests:
+`.venv/bin/pytest analog/ -q`. Smoke test: `python analog/sim/smoke_inv.py`
+-> `analog/results/smoke_inv.txt`.
+
+Model gotchas (gf180mcuD, ngspice-47):
+- Load `design.ngspice` with `.include` (plain `.param`s, no section), then
+  `.lib sm141064.ngspice <corner>` with corner in `typical ff ss fs sf`.
+  Using `.lib` on design.ngspice gives "Undefined parameter" errors.
+- Models are native BSIM4: no OSDI, no `.spiceinit` needed.
+- Devices are subckts `nfet_03v3` / `pfet_03v3` (`d g s b`, params `w l nf m`),
+  so instantiate with `X`.
+- Raw simulation files stay in `/tmp` and are deleted; only text/png results
+  under `analog/results/` are committed (`*.raw` is git-ignored).
+- `netgen -batch quit` and `xschem -v` wait on stdin; give them `</dev/null`.
+
+Smoke result (inverter, 27 C, 3.3 V): switching threshold 1.40-1.66 V and
+tpHL 81 ps (ff) to 110 ps (ss) across the 5 corners.

@@ -1,0 +1,109 @@
+"""ngspice batch harness for gf180mcuD (runs ngspice-47 in IIC-OSIC-TOOLS via iic.sh).
+
+    from spice import run, sweep, CORNERS
+    d = run(netlist, corner="ss", temp=85, vdd=3.0)   # d["v(out)"] -> np.ndarray
+
+`netlist` is the circuit body only: elements, subckt calls, analysis cards
+(.op/.dc/.ac/.tran) and `.save` lines. `run` adds the title, the PDK model
+libraries for the corner, `.temp`, `.param vdd=...` (use `{vdd}` in the body)
+and `.end`. Vectors come back from ngspice's binary rawfile, keyed by their
+lowercase ngspice names ("time", "frequency", "v(out)", "i(vdd)", ...); AC
+results are complex arrays. Only vectors named in `.save` are returned if any
+.save is present.
+
+PDK notes (gf180mcuD, ngspice-47): the models are native BSIM4, so no OSDI and
+no .spiceinit are needed (ngspice is started with -n anyway). Devices are the
+subckts `nfet_03v3` / `pfet_03v3` (params w, l, nf, m; instantiate with `X`).
+`design.ngspice` (global params) must be loaded before `sm141064.ngspice <corner>`.
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from typing import Callable
+
+import numpy as np
+
+CORNERS = ("typical", "ff", "ss", "fs", "sf")
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+IIC = os.path.join(REPO, "scripts", "tooling", "iic.sh")
+PDK_VERSION = "54435919abffb937387ec956209f9cf5fd2dfbee"
+MODEL_DIR = os.path.join(
+    os.path.expanduser("~"), ".ciel", "ciel", "gf180mcu", "versions", PDK_VERSION,
+    "gf180mcuD", "libs.tech", "ngspice")
+
+
+class SpiceError(RuntimeError):
+    pass
+
+
+def _deck(netlist: str, corner: str, temp: float, vdd: float) -> str:
+    return (
+        "* spice.py generated deck\n"
+        f".param vdd={vdd}\n"
+        f".temp {temp}\n"
+        f".include '{MODEL_DIR}/design.ngspice'\n"
+        f".lib '{MODEL_DIR}/sm141064.ngspice' {corner}\n"
+        f"{netlist}\n"
+        ".end\n"
+    )
+
+
+def read_raw(path: str) -> dict[str, np.ndarray]:
+    """Parse the first plot of an ngspice binary rawfile."""
+    with open(path, "rb") as f:
+        blob = f.read()
+    marker = b"Binary:\n"
+    i = blob.index(marker)
+    head = blob[:i].decode().splitlines()
+    cplx = any(l.startswith("Flags:") and "complex" in l for l in head)
+    npts = int(next(l for l in head if l.startswith("No. Points:")).split()[-1])
+    nvar = int(next(l for l in head if l.startswith("No. Variables:")).split()[-1])
+    k = head.index("Variables:") + 1
+    names = [head[k + j].split("\t")[2].lower() for j in range(nvar)]
+    per = 2 if cplx else 1
+    a = np.frombuffer(blob, dtype="<f8", count=npts * nvar * per, offset=i + len(marker))
+    a = a.reshape(npts, nvar, per)
+    cols = a[..., 0] + 1j * a[..., 1] if cplx else a[..., 0]
+    return {n: np.ascontiguousarray(cols[:, j]) for j, n in enumerate(names)}
+
+
+def run(netlist: str, corner: str = "typical", temp: float = 27, vdd: float = 3.3,
+        timeout: float = 600) -> dict[str, np.ndarray]:
+    if corner not in CORNERS:
+        raise ValueError(f"corner {corner!r} not in {CORNERS}")
+    d = tempfile.mkdtemp(prefix="spice_", dir="/tmp")  # /tmp is mounted 1:1 in the container
+    try:
+        cir, raw = os.path.join(d, "deck.cir"), os.path.join(d, "out.raw")
+        with open(cir, "w") as f:
+            f.write(_deck(netlist, corner, temp, vdd))
+        p = subprocess.run([IIC, "ngspice", "-n", "-b", "-r", raw, "-o", os.path.join(d, "log"), cir],
+                           capture_output=True, text=True, timeout=timeout)
+        log = ""
+        if os.path.exists(os.path.join(d, "log")):
+            log = open(os.path.join(d, "log")).read()
+        if p.returncode != 0 or not os.path.exists(raw) or os.path.getsize(raw) == 0:
+            raise SpiceError(f"ngspice failed (rc={p.returncode})\n{p.stderr[-2000:]}\n{log[-3000:]}")
+        return read_raw(raw)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def sweep(netlist_fn: Callable[..., str], corners=CORNERS, temps=(27,), vdds=(3.3),
+          jobs: int = 2) -> list[tuple[str, float, float, dict]]:
+    """Run netlist_fn(corner, temp, vdd) over the grid; returns (corner, temp, vdd, data).
+    jobs defaults to 2 (repo rule: never more than two heavy jobs)."""
+    if isinstance(vdds, (int, float)):
+        vdds = (vdds,)
+    grid = [(c, t, v) for c in corners for t in temps for v in vdds]
+
+    def one(pt):
+        c, t, v = pt
+        return (c, t, v, run(netlist_fn(c, t, v), corner=c, temp=t, vdd=v))
+
+    with ThreadPoolExecutor(max_workers=jobs) as ex:
+        return list(ex.map(one, grid))

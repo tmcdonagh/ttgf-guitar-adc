@@ -18,3 +18,7 @@ macro/*/runs/
 build/
 test/dsp_*.txt
 test/results*.xml
+# analog: raw simulation output (text + png under analog/results/ are committed)
+analog/results/**/*.raw
+analog/results/**/*.log
+*.raw
