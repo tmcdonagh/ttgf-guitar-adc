@@ -44,9 +44,34 @@ def test_size_for_consistent():
 
 
 def test_nmos_flicker_higher():
+    # equal W*L (40 x 2 um) and ID (50 uA, simulated ID verified within 2 %), 03v3, 1 kHz.
+    # Measured margin ~2.07x (prior art 3.6x; the model's 1/f exponents differ, see devices.py).
     n = devices.svg_1k_at("nfet_03v3", 40.0, 2.0, 50e-6)
     p = devices.svg_1k_at("pfet_03v3", 40.0, 2.0, 50e-6)
-    assert n / p >= 2.0, n / p
+    print(f"NMOS/PMOS 1 kHz noise power ratio = {n / p:.3f}")
+    assert n / p >= 2.0, f"ratio {n / p:.3f} (margin {n / p - 2.0:+.3f})"
+
+
+def test_flicker_corner_cross_check():
+    # nvt conducts 1.35 uA/um at VGS=0, so 50 uA at W=40 is below its table: use 150 uA
+    for dev, i_d in (("nfet_03v3", 50e-6), ("pfet_03v3", 50e-6), ("nfet_06v0_nvt", 150e-6)):
+        c = devices.flicker_corner_check(dev, 40.0, 2.0, i_d)
+        print(dev, {k: float(f"{v:.3g}") for k, v in c.items()})
+        # floor vs 4kT*gamma/gm (gamma = 2/3; model gamma is higher, ~0.9-1)
+        assert 0.8 < c["floor_ratio"] < 1.8, (dev, c)
+        # direct 2x-floor crossing vs power-law extrapolation (dominated by flicker slope)
+        assert c["fc_direct"] == pytest.approx(c["fc_fit"], rel=0.25), (dev, c)
+        assert 0.7 < c["slope"] < 1.3, (dev, c)
+        assert flicker_corner_hz(dev, 40.0, 2.0, i_d) == pytest.approx(c["fc_direct"], rel=0.02)
+
+
+def test_id_target_checked():
+    v, gm, i = devices._bias("nfet_03v3", 40.0, 2.0, 50e-6)
+    assert abs(i / 50e-6 - 1) <= 0.02
+    with pytest.raises(ValueError):
+        devices.svg_1k_at("nfet_03v3", 40.0, 2.0, 1e-18)
+    with pytest.raises(ValueError):
+        devices.svg_1k_at("nfet_03v3", 40.0, 2.0, 1.0)
 
 
 def test_flicker_corner_sane():

@@ -12,7 +12,12 @@ Noise: ngspice .noise, drain held by a 1 MH inductor (AC open, DC short), input-
 (gate) voltage PSD at 1 kHz, in V^2/Hz. ft = gm / (2 pi cgg) with cgg the gate
 capacitance from an AC gate-current run (interpolated from the 0.15 V noise grid). L below a device's Lmin is not valid (ValueError / skipped).
 The `typical` tables are cached as CSV in analog/results; other corners are simulated on
-first use. `.noise` vectors come back from spice.run unchanged (onoise_spectrum,
+first use.
+
+Model finding (typical, W=40 L=2 ID=50 uA, 03v3): NMOS/PMOS 1 kHz noise power ratio is only
+~2.1x (prior art 3.6x). The 1/f exponents differ in the model (NMOS S ~ f^-0.95, PMOS
+f^-1.1), so the ratio is 0.66 at 1 Hz and 2.1 at 1 kHz; the thermal floor ratio (PMOS/NMOS
+~2.3) follows gm (PMOS gm/ID is ~2x lower at equal ID). `.noise` vectors come back from spice.run unchanged (onoise_spectrum,
 inoise_spectrum, in V/sqrt(Hz)), so spice.py needed no change.
 """
 from __future__ import annotations
@@ -145,9 +150,46 @@ def gmid_table(dev: str, L_um: float, corner: str = "typical") -> np.ndarray:
 
 
 def _vgs_for_id(dev, W_um, L_um, i_d, corner="typical") -> float:
+    """First guess of |VGS| from the W=10 um table scaled to W (raises outside the table range)."""
     t = gmid_table(dev, L_um, corner)
     x = np.log(t["id_per_w"] * W_um)
+    if not (x[0] <= np.log(i_d) <= x[-1]):
+        raise ValueError(f"i_d={i_d:g} A (ID/W={i_d / W_um:.3g} A/um) outside table range "
+                         f"{t['id_per_w'][0]:.3g}..{t['id_per_w'][-1]:.3g} A/um for {dev} L={L_um}")
     return float(np.interp(np.log(i_d), x, t["vgs"]))
+
+
+def _op(dev, W, L, vgs, corner="typical"):
+    """(id, gm) at |VGS|=vgs, |VDS|=1.65 V for the actual W, L."""
+    s = -vgs if _is_p(dev) else vgs
+    vd = f"{{vdd-{VDS}}}" if _is_p(dev) else f"{VDS}"
+    vs = "{vdd}" if _is_p(dev) else "0"
+    net = (f"Vs s 0 {vs}\nVd d 0 {vd}\nVg g s {s}\n" + _inst(dev, W, L)
+           + f".dc Vg {s} {s} 0.1\n.save @m.x1.m0[gm] @m.x1.m0[id]\n")
+    r = run(net, corner=corner)
+    return abs(float(r["i(@m.x1.m0[id])"][0])), abs(float(r["@m.x1.m0[gm]"][0]))
+
+
+ID_TOL = 0.02
+
+
+def _bias(dev, W_um, L_um, i_d, corner="typical"):
+    """|VGS| and gm at which the simulated ID (actual W, L) is within 2 % of i_d. Starts from the
+    table-scaled VGS (width/binning effects can shift ID) and refines by log-secant iteration."""
+    v = _vgs_for_id(dev, W_um, L_um, i_d, corner)
+    pts = []
+    for _ in range(6):
+        i, gm = _op(dev, W_um, L_um, v, corner)
+        if abs(i / i_d - 1) <= ID_TOL:
+            return v, gm, i
+        pts.append((v, np.log(i)))
+        if len(pts) == 1:
+            slope = 1 / (0.026 * 1.4)  # weak/moderate inversion guess, dlnI/dV
+        else:
+            (v0, l0), (v1, l1) = pts[-2:]
+            slope = (l1 - l0) / (v1 - v0) if v1 != v0 else 1 / 0.04
+        v += (np.log(i_d) - np.log(i)) / slope
+    raise RuntimeError(f"{dev} W={W_um} L={L_um}: could not hit ID={i_d:g} A within {ID_TOL:.0%} (got {i:g})")
 
 
 def size_for(dev: str, L_um: float, gm_id: float, i_d: float, corner: str = "typical") -> float:
@@ -161,27 +203,54 @@ def size_for(dev: str, L_um: float, gm_id: float, i_d: float, corner: str = "typ
 
 
 def svg_1k_at(dev: str, W_um: float, L_um: float, i_d: float, corner: str = "typical") -> float:
-    """Gate-referred noise PSD at 1 kHz [V^2/Hz] for W, L at drain current i_d (direct .noise run)."""
-    return _noise_1k(dev, W_um, L_um, _vgs_for_id(dev, W_um, L_um, i_d, corner), corner)
+    """Gate-referred noise PSD at 1 kHz [V^2/Hz] for W, L at drain current i_d (direct .noise run;
+    the simulated ID at this W is verified to be within 2 % of i_d)."""
+    v, _, _ = _bias(dev, W_um, L_um, i_d, corner)
+    return _noise_1k(dev, W_um, L_um, v, corner)
 
 
-def flicker_corner_hz(dev: str, W_um: float, L_um: float, i_d: float, corner: str = "typical") -> float:
-    """Frequency where the 1/f part of the gate-referred noise equals the thermal floor
-    (S(f) = 2*S_floor, floor = minimum of S over 1 kHz-1 MHz)."""
-    vgs = _vgs_for_id(dev, W_um, L_um, i_d, corner)
-    d = run(_noise_netlist(dev, W_um, L_um, vgs, ".noise v(d) Vg dec 20 1 1e6"), corner=corner)
-    f, s = d["frequency"].real, d["inoise_spectrum"] ** 2
-    floor = s[f >= 1e3].min()
+GAMMA = 2 / 3
+FLOOR_F_HZ = 1e7  # thermal plateau: above the 1/f tail, below the gate-RC roll-off (~1e8 Hz)
+
+
+def _spectrum(dev, W_um, L_um, i_d, corner):
+    v, gm, _ = _bias(dev, W_um, L_um, i_d, corner)
+    d = run(_noise_netlist(dev, W_um, L_um, v, f".noise v(d) Vg dec 20 1 {FLOOR_F_HZ:g}"), corner=corner)
+    return d["frequency"].real, d["inoise_spectrum"] ** 2, gm
+
+
+def _corner_direct(f, s, floor):
     above = s > 2 * floor
     if not above.any():
         return 0.0
     i = int(np.nonzero(above)[0][-1])
     if i + 1 >= len(f):
         return float(f[-1])
-    lf = np.log10(f)
-    ls = np.log10(s / floor)
-    x = lf[i] + (np.log10(2) - ls[i]) * (lf[i + 1] - lf[i]) / (ls[i + 1] - ls[i])
-    return float(10 ** x)
+    lf, ls = np.log10(f), np.log10(s / floor)
+    return float(10 ** (lf[i] + (np.log10(2) - ls[i]) * (lf[i + 1] - lf[i]) / (ls[i + 1] - ls[i])))
+
+
+def flicker_corner_check(dev, W_um, L_um, i_d, corner="typical") -> dict:
+    """Flicker corner three ways: `fc_direct` (S = 2*floor crossing), `fc_fit` (power-law fit of
+    S - floor over 10 Hz-10 kHz extrapolated to the floor), and the floor itself against the
+    analytic 4 k T gamma / gm (gamma = 2/3, gm from the simulated op point)."""
+    f, s, gm = _spectrum(dev, W_um, L_um, i_d, corner)
+    floor = float(s[-1])
+    fc = _corner_direct(f, s, floor)
+    m = (f >= 10) & (f <= 1e4)
+    alpha, lnA = np.polyfit(np.log(f[m]), np.log(s[m] - floor), 1)
+    fc_fit = float(np.exp((np.log(floor) - lnA) / alpha))
+    th = 4 * 1.380649e-23 * 300.15 * GAMMA / gm
+    return dict(fc_direct=fc, fc_fit=fc_fit, slope=float(-alpha), floor=floor, floor_th=th,
+                floor_ratio=floor / th, gm=gm, s1k=float(np.interp(1e3, f, s)))
+
+
+def flicker_corner_hz(dev: str, W_um: float, L_um: float, i_d: float, corner: str = "typical") -> float:
+    """Frequency where the 1/f part of the gate-referred noise equals the thermal floor
+    (S(f) = 2*S_floor, floor = S at 10 MHz, the plateau before gate-RC roll-off). The
+    simulated ID is verified to be within 2 % of i_d."""
+    f, s, _ = _spectrum(dev, W_um, L_um, i_d, corner)
+    return _corner_direct(f, s, float(s[-1]))
 
 
 # ---------------------------------------------------------------- MOS cap
