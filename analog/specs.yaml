@@ -1,0 +1,145 @@
+# SPDX-FileCopyrightText: © 2026 Thomas McDonagh
+# SPDX-License-Identifier: Apache-2.0
+#
+# Analog block specs (Plan 2 Task 3). Every numeric limit a block test
+# asserts lives here; analog/specs.py::load() flattens it to dotted keys
+# (ota1.settle_ns_max) with float values. Where each number comes from:
+# docs/analog-arch.md (decisions (a)-(f), timing budget, noise budget).
+#
+# Conventions: units are in the key name. "diff" = differential (outp-outn).
+# Limits hold at every corner (typical ff ss fs sf) and at the temperatures
+# and supplies each test names (VDPWR 3.0 / 3.3 / 3.6 V) unless the comment
+# says typical. Areas are layout bounding boxes incl. the block's own guard
+# ring; together with decap.* and routing.* they must sum to <= 85,000 um^2.
+# Do NOT write 6.144e6: PyYAML reads that as a string (needs 6.144e+6).
+
+loop:                    # 2nd-order 1-bit FD SC modulator, separate Cdac
+  fs_hz: 6144000         # mod_clk = clk/4; half period 81.38 ns
+  vdd_v: 3.3             # nominal VDPWR; the ladder is ratiometric
+  vrefp_v: 2.85          # ladder taps 3:8:8:3 of VDD (19/22, 1/2, 3/22)
+  vcm_v: 1.65
+  vrefn_v: 0.45
+  fs_vpk_diff: 1.8       # differential full scale = cdac/cs x (vrefp-vrefn)
+  overload_dbfs: -2.0    # loop overload onset (model: collapses ~ -1 dBFS)
+  cs_ff: 500             # per side, int1 sampling cap (study point)
+  ci_ff: 2000            # per side, int1 integrating cap: a1 = b1 = 1/4
+  cdac_ff: 375           # per side, int1 DAC cap: cs x FS / spread
+  cs2_ff: 125            # per side, int2: cs/4
+  ci2_ff: 500            # per side, int2 input gain 1/4
+  cdac2_ff: 46.875       # per side, int2 feedback 1/8: ci2 x FS / (8 spread)
+  cp_ff: 200             # ASSUMED parasitic at each OTA1 summing node
+  sndr_db_typ_min: 84    # Task 8: -6 dBFS 1 kHz, typical 27 C, incl. kT/C
+  sndr_db_corner_min: 80 # Task 8: every corner x -40/27/125 C
+  area_um2_max: 21000    # all MOM signal caps above, both sides, int1+int2
+
+ota1:                    # FD folded cascode + SC CMFB, int1
+  gain_db_min: 60        # DC gain over the whole output swing below
+  swing_vpk_diff: 1.6    # +-0.8 V per side about VCM, at VDD 3.0 V
+  cl_pf: 1.3             # per-side test load (int1 network + CMFB + int2)
+  gbw_mhz_min: 35        # unity-gain frequency at cl_pf
+  pm_deg_min: 60
+  slew_vus_min: 30       # per output, at cl_pf
+  settle_pct: 0.1        # of the worst-case step
+  settle_ns_max: 66      # 81.38 - nonoverlap 6 - advance 4 - comparator 5
+  step_vpk_diff: 0.81    # worst-case update (|u| at -2 dBFS + FS) / 4
+  noise_uvrms_max: 6     # input-referred, diff, 20 Hz-15 kHz, incl. 1/f
+  i_tail_ua: 60          # nominal tail (bias.* mirrors it)
+  area_um2_max: 6000
+
+ota2:                    # OTA1 scaled: every W and the bias x scale
+  scale: 0.25
+  gain_db_min: 50        # int2 errors are 1st-order shaped by int1
+  cl_pf: 0.3
+  gbw_mhz_min: 30        # at cl_pf
+  settle_pct: 1.0
+  settle_ns_max: 66      # same phi2 window as OTA1
+  area_um2_max: 2000
+
+cmfb:                    # switched-cap CMFB (Castello), one per OTA
+  cc_ff: 200             # OTA1 output -> control cap per side (OTA2 x scale)
+  cs_ff: 100             # OTA1 refresh cap per side (OTA2 x scale)
+  step_mv: 200           # CM step for test_cmfb_step_no_burst
+  settle_pct: 1.0
+  settle_ns_max: 3000    # ~18 mod_clk cycles
+  overshoot_pct_max: 5   # "monotonic": no ringing beyond this
+  cm_err_mv_max: 20      # output CM vs VCM in operation
+  area_um2_max: 2500
+
+comparator:              # StrongARM + matched inverters + NOR SR latch
+  res_uv: 100            # +-res resolves correctly...
+  t_ns_max: 5            # ...within this, from cmp_clk (also at half bias)
+  hyst_uv_max: 1000      # loop model: 10 mV costs < 0.5 dB
+  offset_mv_max: 20      # 3-sigma estimate; the loop suppresses it
+  kickback_mv_max: 10    # diff, at the int2 output
+  area_um2_max: 1500
+
+switches:                # transmission gates, 3.3 V devices
+  rc_ns_max: 1.5         # Ron x (Cs + Cdac) of the worst TG over the range
+  vmin_v: 0.30           # range the TGs must pass: the guitar input is
+  vmax_v: 3.00           # VCM +-1.2 V (0.3 V from the rails at VDD 3.0 V)
+  area_um2_max: 3000
+
+clockgen:                # non-overlapping phases from mod_clk, std cells
+  nonoverlap_ns_min: 2.5 # at strict TG-off points
+  nonoverlap_ns_max: 6
+  advance_ns_min: 2.0    # bottom-plate (early) phase opens this much first
+  advance_ns_max: 4
+  setup_ns_min: 10       # q stable before the clk edge where mod_clk falls
+  hold_ns_min: 5         # q stays stable after that edge
+  fb_lead_ns_min: 1.0    # adc_fb settled before the phi2 DAC switches close
+  area_um2_max: 2500
+
+bias:                    # beta multiplier (constant-gm) + startup
+  iref_ua: 10            # core current, mirrored out
+  spread_pct_max: 30     # output current vs nominal, corners x temp x VDD
+  startup_us_max: 50     # within +-5 % after a 10 us VDD ramp
+  i_ota1_ua: 60          # tail
+  i_ota2_ua: 15          # tail (ota2.scale)
+  i_inbuf_ua: 100
+  i_probebuf_ua: 300     # only while probe enabled (10 kohm pull-down)
+  area_um2_max: 3000
+
+refs:                    # ppolyf_u_1k ladder from VDPWR + MOS decap
+  i_ladder_ua: 100
+  tol_mv: 15             # each tap vs loop.*_v, incl. average-load droop
+  cm_err_mv_max: 5       # (VREFP + VREFN)/2 - VCM
+  kick_ff: 421.875       # Cdac1 + Cdac2 switched onto each reference
+  recovery_lsb_max: 0.5  # BIT-PATTERN-DEPENDENT part of VREFP - VREFN at
+                         # the sampling edge (after a +1 vs a -1 bit), in
+                         # 16-bit LSB of FS; a constant droop is gain only
+  decap_diff_pf: 10      # VREFP-VREFN differential MOS decap
+  decap_vcm_pf: 10       # on-chip VCM decap (plus external on ua[2])
+  vcm_pad_r_ohm: 500     # series R between the VCM node and the ua[2] pad
+  vcm_ext_uf_min: 1      # board decoupling on ua[2]
+  area_um2_max: 7000
+
+inbuf:                   # guitar input buffer, ua[0] -> modulator +input
+  guitar_vpk: 1.2        # hard-strummed humbucker peak at ua[0]
+  gain: 1.0              # V/V, gain_sel = 0 (humbucker)
+  gain_hi: 2.0           # V/V, gain_sel = 1 (single coil, FR-13 stretch)
+  gain_tol_db: 0.2
+  thd_db_max: -90        # +-1.2 V peak 1 kHz in, at the output
+  noise_uvrms_max: 12    # input-referred, 20 Hz-15 kHz
+  leak_na_max: 1         # input leakage at 125 C (1 Mohm external bias)
+  settle_pct: 0.1        # Cs kick in the sampling phase
+  settle_ns_max: 66
+  cl_ff: 700             # Cs1 + bypass mux + routing
+  area_um2_max: 7000
+
+probebuf:                # ua[3]: first-integrator output (one side)
+  load_pf: 5             # pad estimate
+  load_kohm: 10          # demo-board pull-down
+  gain_err_pct_max: 2
+  bw_mhz_min: 1          # into the load
+  vout_min_v: 0.8        # linear range into the load at VDD 3.0 V
+  vout_max_v: 2.4
+  cin_on_ff_max: 20      # load it adds to OTA1's output when on
+  cin_off_ff_max: 5      # ... and when off (plan Task 9)
+  area_um2_max: 2500
+
+decap:                   # analog supply MOS decap (VDPWR-VGND, local)
+  supply_pf: 20
+  area_um2_max: 5000
+
+routing:                 # guard rings, routing channels, pin straps
+  area_um2_max: 12000

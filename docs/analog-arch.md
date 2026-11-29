@@ -1,0 +1,481 @@
+# Analog architecture and block budget (Plan 2 Task 3)
+
+This document fixes the shape of the on-chip analog. Each decision lists
+the options, the numbers behind the choice, and what it costs if the choice
+turns out wrong. Every limit a block test checks is in `analog/specs.yaml`,
+which you read with `analog/specs.py::load()`. This document explains where
+those numbers come from. If you change a number, change it in the YAML and
+update the reasoning here.
+
+Sources: `model/ref_loading.py` (reference loading, op-amp input common
+mode), `model/study.py` (noise and area, regenerated into `docs/study.md`),
+`model/adc_behav.py` (loop scaling), the `src/codec_core.v` timing
+contract, spec Revision 1, and the prior art robertliu4/501-delta-sigma-adc
+(the GF180 TT delta-sigma modulator, Apache-2.0, see NOTICE).
+
+**Status: checkpoint for Thomas.** Task 4 continues while you read this. If
+you override a decision, Steps 4-6 of Task 3 are re-run before Task 6
+starts.
+
+## Terms used below
+
+- **FD (fully differential):** every signal is a pair of wires, `p` and
+  `n`. The signal is the difference between them. Noise that hits both
+  wires the same way is the **common mode (CM)**, and the circuit ignores
+  it to first order.
+- **VCM:** the mid-rail reference (1.65 V at 3.3 V). It is the "zero" that
+  both wires swing around.
+- **CMFB (common-mode feedback):** a small loop around each FD op-amp. It
+  holds the average of its two outputs at VCM.
+- **OTA:** the op-amp type used here (a single-stage transconductance
+  amplifier that drives capacitors).
+- **Cs, Ci, Cdac:** the capacitors of a switched-capacitor (SC) integrator.
+  **Cs** samples the input. **Ci** holds the running sum (the integrator
+  state). **Cdac** injects the ±reference that the comparator bit selects
+  (the 1-bit feedback DAC). The loop gain per clock is set by Cs/Ci and
+  Cdac/Ci.
+- **φ1 / φ2:** the two non-overlapping clock phases. φ1 samples and φ2
+  integrates. **Non-overlap** is the gap where both are off, so no two
+  switches that would short each other are ever on together.
+- **Bottom-plate sampling:** the switch on the op-amp side of Cs opens a
+  little before the input-side switch (the **advance**). The charge that
+  switch injects then does not depend on the signal.
+- **kT/C:** the thermal noise a switch leaves on a capacitor when it opens.
+  Its variance is kT/C, so a bigger C means less noise.
+- **dBFS:** level relative to the modulator's full scale (FS).
+- **HD3:** the third harmonic of a test tone, relative to the tone (dBc).
+- **GBW:** the op-amp's unity-gain frequency. **β (feedback factor):** the
+  fraction of the output that feeds back to the op-amp input in φ2. The
+  integrator settles with time constant τ = 1/(2π · GBW · β).
+- **Settling:** how long the integrator output takes to reach its final
+  value, to within `settle_pct`. **Slew:** the part of a large step where
+  the op-amp is current-limited. It is a nonlinear error, unlike linear
+  settling, which only costs gain.
+- **Ratiometric:** the references are taken from VDPWR. A VDPWR change
+  scales the reference and the full scale together.
+- **MOM / MOS cap:** a metal-finger capacitor (linear, used for signal) or a
+  transistor gate used as a capacitor (dense, voltage-dependent, used for
+  decap only).
+
+## The architecture in one picture
+
+```
+ ua[0] guitar ─▶ inbuf (gain 1, gain_hi 2) ─┐ ui[5] bypass mux
+ ua[1] external buffer / observe ───────────┴─▶ Vin+ ; Vin- = VCM
+                                  │
+        ┌─────────────────────────▼────────────┐ x1  ┌──────────────┐ x2  ┌───────────┐
+        │ int1 (FD): Cs 500 fF, Ci 2 pF,       │────▶│ int2 (FD):   │────▶│ StrongARM │─▶ adc_bit_int
+        │ Cdac 375 fF per side; OTA1 + SC CMFB │     │ Cs2 125 fF,  │     │ + NOR SR  │   (codec_core)
+        └──────────▲───────────────────────────┘     │ Ci2 500 fF,  │     └───────────┘
+                   │                                 │ Cdac2 47 fF; │          ▲ cmp_clk
+                   │                                 │ OTA2 = OTA1/4│
+                   │ adc_fb (codec_core) ────────────┴──────▲───────┘
+   VREFP 2.85 / VCM 1.65 / VREFN 0.45 V: 100 uA ppolyf ladder from VDPWR,
+   10 pF VREFP-VREFN + 10 pF VCM MOS decap; VCM ─500 Ω─▶ ua[2] (≥ 1 uF on the board)
+   beta-multiplier bias (10 uA) ─▶ OTA1 60 uA tail, OTA2 15 uA, inbuf, probebuf
+   mod_clk ─▶ clock generator (std cells) ─▶ φ1, φ1 early, φ2, φ2 early, cmp_clk
+   x1p ─▶ probebuf (ui[6]) ─▶ ua[3]
+```
+
+The loop is the one in `model/adc_behav.py`, bit for bit in order of
+operations: a1 = b1 = Cs/Ci = Cdac·spread/(Ci·FS) = 1/4 for int1, and
+1/4 (input) and 1/8 (feedback) for int2. It is a full-delay loop. The bit
+v[n] is decided from x2[n] and used in φ2 of cycle n.
+
+## Timing: where the 81.4 ns goes
+
+`mod_clk` = clk/4 = 6.144 MHz, so the half period is 81.38 ns.
+`codec_core` samples `adc_bit_int` on the clk edge where `mod_clk` falls,
+and `adc_fb` changes on that same edge. The phases are:
+
+| mod_clk | phase | int1 | int2 | comparator |
+|---|---|---|---|---|
+| high | φ1 (sample) | Cs1p ← Vin+, Cs1n ← VCM; Cdac1 reset to VCM | Cs2 ← x1 (holds x2) | `cmp_clk` fires shortly after φ1 starts, reads the settled x2, and q latches |
+| low | φ2 (integrate) | Cs1 top plates shorted, Cdac1 → VREFP/VREFN chosen by `adc_fb`, charge → Ci | Cs2, Cdac2 → Ci2 | holds q; `codec_core` sampled it at the start of φ2 |
+
+So the comparator works in φ1. Its result has almost the whole φ1 to reach
+`codec_core` (`clockgen.setup_ns_min` = 10 ns of required setup, against
+about 70 ns available). Both integrators must settle inside φ2. The φ2
+window that OTA1 gets is:
+
+| item | ns | spec key |
+|---|---|---|
+| half period | 81.38 | `loop.fs_hz` |
+| − non-overlap (worst case) | 6 | `clockgen.nonoverlap_ns_max` (min 2.5) |
+| − bottom-plate advance (worst case) | 4 | `clockgen.advance_ns_max` (min 2.0) |
+| − comparator decision | 5 | `comparator.t_ns_max` |
+| **= OTA1/OTA2 settle window** | **66** (66.38 rounded down) | `ota1.settle_ns_max`, `ota2.settle_ns_max` |
+
+The comparator time comes out of φ2 as the brief asks, even though our
+comparator runs in φ1. Treat those 5 ns as margin. It also covers the
+`adc_fb` → DAC-switch delay at the start of φ2: `adc_fb` must settle
+`clockgen.fb_lead_ns_min` = 1 ns before the φ2 DAC switches close. The DAC
+switch is gated by (φ2 AND `adc_fb`). If the select glitched while the
+switch was on, a reference would take a bit-dependent kick, which is
+exactly the error decision (b) removes.
+
+What OTA1 needs to settle to 0.1 % in 66 ns (checked by
+`analog/test_specs.py`):
+
+- Load per side about 1.19 pF: Ci in series with (Cs + Cdac + Cp) = 0.70,
+  plus Cs2 + Cdac2 = 0.17, CMFB 0.20, probe input 0.02 and output wiring
+  0.10 pF. The spec load is `ota1.cl_pf` = 1.3.
+- β = Ci/(Ci + Cs + Cdac + Cp) = 2000/3075 = 0.65.
+- Worst step: (|u| at −2 dBFS + FS)/4 = 0.81 V differential, 0.40 V per
+  side. At 30 V/µs (`ota1.slew_vus_min`) that slew takes 13.5 ns.
+- Linear settling then has 52 ns. 0.1 % takes 6.9 τ, so τ ≤ 7.6 ns and
+  GBW ≥ 1/(2π · 7.6 ns · 0.65) = 32 MHz. Spec: **`ota1.gbw_mhz_min` = 35
+  MHz at 1.3 pF**, so gm ≈ 290 µS per side. At gm/ID ≈ 12 that is about
+  25 µA per input device: a 60 µA tail (`ota1.i_tail_ua`). The tail also
+  sets the slew rate: 60 µA / 1.3 pF = 46 V/µs.
+- The study's m = 4 point used a reference OTA with gm/ID ≈ 2 (31 µS at
+  15 µA). Its "m = 4" means "enough gm". A properly sized folded cascode
+  gets the same gm from much less current.
+- Review focus 4 (slow silicon): at −50 % bias, gm drops to about 0.7×
+  (gm ∝ √I in strong inversion) and SR to 0.5×. At the spec minimums
+  that makes τ ≈ 9.9 ns and 27 ns of slew, so 0.1 % needs ~95 ns and
+  misses the 66 ns window. 1 % (a linear error, so mostly gain) arrives
+  at ~73 ns, inside the 81 ns half period. Task 6's
+  `test_settle_half_bias` is the check. If it fails, the lever is the
+  tail current (cheap), not the caps.
+
+OTA2 (`ota2.scale` = 0.25, so every W and the bias are ×1/4, the same
+current density, sharing OTA1's bias voltages) sees a 0.3 pF load with
+β ≈ 0.69. It needs only 1 % settling, because int2's errors are shaped by
+int1's gain: τ = 7.7 ns at 30 MHz GBW, so 1 % takes 35 ns of the 66.
+
+## Noise budget (−6 dBFS, 1 kHz, 20 Hz–15 kHz)
+
+Full scale is 1.8 V peak differential, so −6 dBFS is a 0.636 V rms signal.
+For 84 dB SNR the total noise must stay below 40 µV rms. Each source,
+referred to the input (in-band rms):
+
+| source | µV rms | how |
+|---|---|---|
+| quantization + 16-bit word (noiseless loop) | 18.3 | study: 90.8 dB noiseless ceiling |
+| kT/C, both sides, Cs + Cdac | 16.8 | 4kT(1 + Cdac/Cs)/Cs per sample, 1/205 of it in band |
+| OTA1 thermal, sampled (folded) | 16.5 | 2 · g² (8/3) kT β/CL, g = (Cs + Cdac + Cp)/Cs = 2.15 |
+| OTA1 in-band (incl. 1/f) at spec, × g | 12.9 | `ota1.noise_uvrms_max` = 6 µV |
+| input buffer at spec | 12 | `inbuf.noise_uvrms_max` |
+| reference ladder (ratiometric, multiplies the signal) | < 0.01 effective | ~1.4 µV on a 2.4 V spread is −125 dB re signal |
+
+The same model (`model.study.arch_noise_params`, through the real
+decimator) gives:
+
+| included | SNR −6 dBFS | DR |
+|---|---|---|
+| kT/C only (the Task 8 test: `loop.sndr_db_typ_min` = 84) | 88.0 dB | 94.0 dB |
+| + OTA1 at spec | 85.5 dB | 91.6 dB |
+| + input buffer at spec | 85.0 dB | 90.9 dB |
+| all at 125 °C (corner target 80) | 84.3 dB | 90.1 dB |
+
+The Task 8 loop test has 4 dB of margin. The whole chain, with every
+block at its spec limit, still clears 84 dB at 27 °C. Against the study's
+87.3 dB (its single-ended, shared-cap model with OTA noise), the
+architecture's 85.5 dB is 1.8 dB lower. Most of that, 1.5 dB, is
+decision (b)'s price.
+
+## Decisions
+
+### (a) Fully differential loop; the single-ended guitar is sampled against VCM
+
+**Options:**
+
+1. A single-ended loop (the study's model). Half the caps, no CMFB.
+2. **An FD loop. Vin+ comes from the guitar buffer and Vin− from VCM, and
+   the two Cs1 top plates are shorted together in φ2 (chosen).**
+3. An FD loop driven from an on-chip single-ended-to-differential
+   converter: a second, inverting buffer, so each side swings ±0.6 V.
+
+**Numbers:**
+
+- 99k µm² of standard cells sit next to the loop and switch at
+  24.576 MHz. The decimator rings rotate on every clk, even at idle. In a
+  single-ended loop, any coupling into a summing node or into VCM is
+  signal. FD rejects it by the circuit's CM rejection (40-60 dB with
+  layout mismatch). FD also cancels switch charge injection and even
+  harmonics to first order, which a 1-bit loop otherwise has to swallow.
+- Area cost: a single-ended loop with the same caps would need 9.2k µm²
+  of MOM. FD doubles that to 18.4k µm² at 500 fF/side, and two CMFBs add
+  2.5k µm². That still fits (f).
+- Sampling a single-ended input against VCM puts the guitar's common mode
+  (u/2) onto the Cs plates. If Cs went straight onto the references in φ2
+  (shared Cs), that charge would land on OTA1's summing nodes and move its
+  **input** CM by −u/2. That is ±0.6 V for a 1.2 V peak guitar
+  (`ref_loading.opamp_cm_shift`, tested). Shorting the two Cs1 top plates
+  in φ2 moves only the differential charge, so the input CM stays put (0
+  in the same test). It also rejects the review-focus-3 case: a ±200 mV
+  input CM offset injects no charge.
+- Option 3 halves the per-node input swing, but costs a second
+  inbuf-class amplifier (~7k µm²) and its noise (+√2 on the buffer
+  term), and the two gains must match.
+
+**Cost if wrong:** if the digital turns out not to couple, the FD loop
+cost about 12k µm² (9.2k of caps and 2.5k of CMFB) that a single-ended
+loop would not need.
+The design still fits. If the input-CM handling is wrong, OTA1's input
+pair leaves its range on large guitar peaks. That appears as distortion
+that rises with level in Task 8's `test_input_cm_offset` and the
+−2 dBFS runs.
+
+### (b) Separate Cdac (revises R14: shared Cs = Cdac)
+
+**Options:**
+
+1. Shared Cs/Cdac (R14). One cap, lowest kT/C.
+2. **A separate Cdac on a wider reference spread (chosen).** Cdac is reset
+   to VCM in φ1 and switched to VREFP or VREFN in φ2. Cdac·(VREFP −
+   VREFN) = Cs·FS, so Cdac = 500 · 1.8/2.4 = **375 fF** per side.
+
+**Numbers** (`.venv/bin/python -m model.ref_loading`: FD loop, 6.144 MHz,
+Cs 500 fF/side, −6 dBFS tone at 2.72 kHz, 65,536 bits, HD3 read from the
+bitstream; ideal references give HD3 −107.6 dBc):
+
+| ladder current, decap per node | slowest τ | shared HD3 | separate HD3 |
+|---|---|---|---|
+| 30 µA, 100 pF | 4.4 µs (shared) / 3.4 µs | **−51.9 dBc** | −104.1 dBc |
+| 30 µA, 10 pF | 451 / 339 ns | −59.2 | −110.0 |
+| 100 µA, 100 pF | 1.3 / 1.0 µs | −64.0 | −107.7 |
+| 100 µA, 10 pF | 135 / 102 ns | −98.0 | −106.1 |
+| 1 mA, 10 pF | 13.5 / 10.2 ns | −109.1 | −106.3 |
+| 1 mA, 100 pF | 132 / 101 ns | −107.8 | −105.5 |
+| 30 mA (≈ buffered), 10 pF | 0.5 / 0.3 ns | −107.6 | −107.6 |
+
+- With shared Cs, the kick inside a cycle is a linear gain error (v² = 1,
+  the prior art's finding). Distortion comes only from the bit-dependent
+  residue that survives into the next cycle. That residue is small only
+  if the node recovers well inside the half period, or if the ladder is
+  stiff enough that even a slow node barely moves (1 mA with 100 pF:
+  −107.8 dBc). At our clock that means about 1 mA (3.3 mW) of ladder
+  current or a fast reference buffer. At 100 µA, shared gives −64 to
+  −98 dBc depending on decap; at 30 µA, −52 to −59 dBc. At a given
+  current, more decap makes it worse, because recovery slows down.
+- Separate Cdac takes the same charge from each reference every cycle,
+  whatever the bit. It is clean at every ladder current and every decap
+  value in the table. Reference loading then only shifts the DC (a gain
+  error): −10 mV on VREFP and +10 mV on VREFN at 100 µA (`droop()`).
+- With a single-ended input, shared Cs cannot use the top-plate short from
+  (a), so OTA1's input CM would swing ±0.6 V. Separate Cdac is what makes
+  (a) work.
+- Price: kT/C power × (1 + Cdac/Cs) = ×1.75 (+2.4 dB), and β drops from
+  0.74 to 0.65 (+14 % gm for the same settling). In the loop model that
+  costs 1.0 dB with kT/C only (89.0 → 88.0 dB) and 1.5 dB with OTA1 noise
+  added (87.0 → 85.5 dB). Area: +1.9k µm² of Cdac MOM.
+
+**Cost if wrong:** if the references could have been made fast cheaply,
+we gave away about 1-1.5 dB of SNR. Buying it back with a bigger Cs
+(750 fF/side: 88.6 dB with kT/C only, 86.4 dB with OTA1) costs about
++9k µm². If shared had been chosen and the reference were slow on silicon
+(the resistor sheet spread is ±20 %, and GF silicon has measured 2-3×
+slower than simulation), the loop would be stuck at −60 to −100 dBc of
+HD3 with no fix after tapeout.
+
+### (c) References: an unbuffered ratiometric ladder + MOS decap, VCM decoupled on ua[2]
+
+**Options:**
+
+1. **A resistor ladder from VDPWR, with MOS decap (chosen).**
+2. A buffered VCM (an op-amp follower) plus ladder taps for VREFP/VREFN.
+3. Buffered VREFP/VREFN. Only shared Cs would need these.
+4. A bandgap (non-ratiometric) reference.
+
+**Numbers:**
+
+- The ladder is `ppolyf_u_1k`, 33 kΩ total (about 33 squares, under
+  1k µm²) at **100 µA** (`refs.i_ladder_ua`). The taps are 3:8:8:3 of
+  22 units, giving **VREFP 2.85, VCM 1.65, VREFN 0.45 V** at 3.3 V
+  (`loop.vrefp_v`/`vcm_v`/`vrefn_v`). That is a 2.4 V spread, 0.45 V from
+  each rail, which the TG switches pass easily.
+- 100 µA rather than the prior art's 30 µA: the average Cdac load
+  (3.1 µA per reference) then shifts the taps by only ±10 mV (gain
+  −0.8 %). At 30 µA the shift would be ±34 mV, and it would vary with the
+  R spread and the clock. `refs.tol_mv` = 15 includes this droop.
+- With separate Cdac the per-cycle kick is identical every cycle. So the
+  decap is not there for linearity (table in (b): 10 pF and 100 pF are
+  both clean). It is there to keep the step small and to filter
+  high-frequency supply noise. Decap: **10 pF between VREFP and VREFN**
+  (an NMOS cap, gate on VREFP, source/drain on VREFN, so it sees 2.4 V
+  and runs in strong inversion), **plus 10 pF VCM-to-VSS**. MOS cap is
+  about 4 fF/µm² when biased over 1 V (Task 4 measures it), so 20 pF ≈
+  5k µm². The difference cap filters the spread itself and does not tie
+  VREFN to the noisy VDPWR. Each cap is oriented so it sees more than
+  1 V.
+- VCM goes out to `ua[2]` through **500 Ω** (`refs.vcm_pad_r_ohm`). The
+  pad, its ESD and anything on the board then cannot kick the internal
+  node, and an external **≥ 1 µF** cap (`refs.vcm_ext_uf_min`) makes VCM
+  quiet at audio frequencies. The model with this pad node gives HD3
+  −103.5 dBc. The input buffer and the external 1 MΩ guitar bias both
+  reference this VCM, so VCM noise reaches both sides of the sampled
+  input and cancels to first order.
+- A buffered VCM (option 2) costs about 3k µm², ~50 µA and its own noise,
+  and stability with a 1 µF load is hard. Nothing here needs a low-Z
+  VCM: separate Cdac takes zero net CM charge from VCM, and the CMFBs
+  only sample it.
+- Ladder noise: VREFP/VREFN have Thevenin ≈ 3.9 kΩ, giving 1.4 µV rms in
+  band on the spread. A reference error multiplies the signal, so that is
+  −125 dB relative to it: negligible.
+
+**Cost if wrong:** ratiometric means in-band VDPWR noise becomes gain
+modulation. A supply with N µV rms in band puts a floor N/3.3 V below the
+signal. At 100 µV that is −90 dB re signal, which is fine; above about
+1 mV, large-signal SNR suffers. The TT supply noise is unknown. The fixes
+are an RC-filtered ladder supply (series R plus a few tens of pF, ~10k
+µm²) or a bandgap (later project). **Board note:** the demo board's
+10 kΩ pull-down jumpers must be OFF on `ua[0]` (it would load the 1 MΩ
+guitar node) and `ua[2]` (it would pull 165 µA out of VCM through the
+500 Ω). `ua[3]` (probe) is designed to drive the 10 kΩ.
+
+### (d) Input range: full scale 1.8 V peak differential, input buffer gain 1
+
+**Rule:** a ±1.2 V peak guitar at `ua[0]` must stay at or below −2 dBFS,
+the overload onset, at the modulator.
+
+**Numbers:**
+
+- The loop model (ideal, no clipping) holds SNR up to −1 dBFS
+  (91.8 dB) and collapses at 0 dBFS (48 dB). So −2 dBFS
+  (`loop.overload_dbfs`) leaves 1 dB of margin.
+- The references are ratiometric, so FS scales with VDPWR, and the
+  binding case is VDD = 3.0 V. FS(3.3 V) ≥ 1.2 V / 10^(−2/20) × 3.3/3.0 =
+  1.66 V. Chosen: **FS = 1.8 V** (`loop.fs_vpk_diff`). The guitar peak is
+  then −2.7 dBFS at 3.0 V, −3.5 dBFS at 3.3 V and −4.3 dBFS at 3.6 V
+  (tested in `test_specs.py`).
+- Integrator swing at −2 dBFS: x1 peaks at 0.81 FS = 1.46 V differential,
+  ±0.73 V per side (VCM ± 0.73 V). At VDD 3.0 V, x1 scales down with FS
+  to ±0.67 V per side. `ota1.swing_vpk_diff` = 1.6 (±0.8 V per side at
+  3.0 V, which the prior-art folded cascode reached with ≥ 66 dB of gain).
+  x2 peaks at 0.49 FS.
+- **Input buffer gain 1** (`inbuf.gain`): a unity follower is the most
+  linear and lowest-noise option. A gain below 1 needs an attenuator
+  somewhere in a 1 MΩ node, and it lowers SNR referred to the guitar by
+  20 log(gain). For example, gain 0.5 with FS 0.9 V is 5 dB worse per
+  guitar volt, because the kT/C noise stays while the signal halves.
+  `inbuf.gain_hi` = 2 (+6 dB for single coils, FR-13 stretch) maps a
+  0.6 V peak to the same 1.2 V.
+- Other FS options: 1.6 V fails at 3.0 V (−1.7 dBFS). 2.0 V gives 0.9 dB
+  more margin, but Cdac becomes 417 fF (kT/C × 1.83) and x1 grows to
+  ±0.81 V per side.
+
+**Cost if wrong:** the hard part moves to the input buffer. With gain 1,
+its input and output both swing VCM ± 1.2 V. At VDD 3.0 V that is 0.3 to
+2.7 V, only 0.3 V from each rail, with THD < −90 dB required
+(`inbuf.thd_db_max`). That needs a rail-to-rail-input stage, or 6 V
+devices with care, and it is the riskiest analog block. If Task 9 cannot
+meet it, the fallbacks are gain 0.75 with FS 1.4 V (inbuf swing ±0.9 V,
+−2.5 dB SNR referred to the guitar) or the existing external-buffer
+bypass on `ua[1]` (`ui[5]`). The TG switches must pass 0.3-3.0 V
+(`switches.vmin_v`/`vmax_v`).
+
+### (e) Bias: a beta multiplier (constant-gm) with a startup circuit
+
+**Options:**
+
+1. **A beta multiplier (chosen):** two mirrored transistors at K:1 area
+   with a `ppolyf_u_1k` resistor in one source. It is self-biased and
+   needs a startup circuit, because "zero current" is also a stable
+   state. The same circuit is usually called a **constant-gm
+   reference**: it holds a transistor's gm at about 2(1 − 1/√K)/R, so the
+   real choice is what the bias holds constant.
+2. A current from a resistor across the supply or a Vgs (I = VDD/R or
+   Vgs/R). This holds current, not gm, so OTA speed would track VDD and Vth
+   ±10-20 % on top of the R spread.
+3. A bandgap-derived (PTAT/CTAT) current. More area, and it holds current
+   over temperature, which is the wrong quantity for us.
+
+**Numbers:**
+
+- The loop is limited by settling speed, τ ∝ C/gm. A gm ∝ 1/R bias makes
+  τ ∝ RC. Poly R and MOM C both vary but do not track Vth or the
+  temperature-driven mobility drift. Current-holding biases would add
+  those on top.
+- The prior art's beta multiplier (10 µA, M1 10/2 µm, K = 4, 2 × 15.8 µm
+  of `ppolyf_u_1k`, weak-PMOS startup) measured −12/+29 % current spread
+  over PVT. Spec: `bias.iref_ua` = 10, `bias.spread_pct_max` = 30, and
+  startup within ±5 % 50 µs after a 10 µs VDD ramp at all corners and
+  temperatures (`bias.startup_us_max`). The mirrored outputs are OTA1
+  60 µA, OTA2 15 µA, inbuf 100 µA, and probebuf 300 µA (on only while
+  `ui[6]` = 1).
+- Total supply current is about 0.5 mA without the probe (OTA1 ~150,
+  OTA2 ~40, inbuf 100, ladder 100, bias branches ~60, clock generator
+  ~30 µA), about 1.6 mW.
+
+**Cost if wrong:** a startup failure leaves the whole on-chip loop dead
+at that corner. The external-loop fallback (`ui[4]`) still makes a
+working pedal. A spread above 30 % at the slow end is what
+`test_settle_half_bias` already covers (−50 %).
+
+### (f) Area allocation (≤ 85,000 µm²)
+
+The space beside the digital is 231,396 − 137,253 = 94,143 µm², a strip
+about 256 µm wide by the full tile height, or an L shape. The allocation
+is a **ceiling per block** (`<block>.area_um2_max`). Layout tests (Tasks
+11-13) assert it. The estimate is the best guess today.
+
+| block | estimate µm² | allocation µm² | basis |
+|---|---|---|---|
+| `loop` MOM signal caps, both sides, int1 + int2 | 18,400 | 21,000 | 7.09 pF at 0.5 fF/µm² × 1.3 (study MOM model); Task 10 measures the real density |
+| `ota1` (FD folded cascode, long-L sources, guard ring) | 4,000 | 6,000 | prior-art OTA1 sizes at ~1.5× its current |
+| `ota2` (scale 0.25) | 1,500 | 2,000 | |
+| `cmfb` (2 × SC CMFB: 0.75 pF MOM + switches) | 2,000 | 2,500 | Cc 200 / Cs 100 fF per side for OTA1, ×0.25 for OTA2 |
+| `comparator` | 800 | 1,500 | StrongARM + inverters + NOR latch |
+| `switches` (~40 TGs + DAC select logic) | 2,000 | 3,000 | |
+| `clockgen` (std cells) | 2,000 | 2,500 | ~40 cells incl. delay chains |
+| `bias` | 2,000 | 3,000 | beta multiplier + mirrors + startup |
+| `refs` (ladder + 20 pF MOS decap + 500 Ω) | 6,000 | 7,000 | 4 fF/µm² × 1.2 |
+| `inbuf` | 6,000 | 7,000 | low-1/f input pair (large W·L), two stages |
+| `probebuf` | 2,000 | 2,500 | class-A, 300 µA into 10 kΩ |
+| `decap` (analog VDPWR-VGND, 20 pF) | 5,000 | 5,000 | local supply decoupling next to the loop |
+| `routing` (guard rings, channels, pin straps) | 10,000 | 12,000 | ~15 % of the blocks |
+| **total** | **61,700** | **75,000** | budget 85,000; 10,000 unallocated |
+
+- Spare against the 85k budget: **27 % on the estimate** and 12 % on the
+  allocation. The study's own (single-ended, shared-cap) area model gives
+  33.9k µm² for the recommended point, 60 % spare (`docs/study.md`). The
+  gap is the FD caps, the decap, the probe buffer and the guard rings,
+  which that model never priced.
+- The biggest single lever is the MOM density. At the prior art's upper
+  estimate (1 fF/µm²), `loop` drops to ~9k. At a pessimistic 0.35
+  fF/µm², it grows to ~26k and eats most of the reserve. Task 10 Step 4
+  re-runs this.
+
+**Cost if wrong:** if a block overruns its allocation, the 10k
+unallocated reserve absorbs it first, and the 9.1k between the 85k budget
+and the 94.1k of free space is the last resort (it would squeeze the
+digital's routing margin). Moving Cs to 750 fF (+9k) or doubling OTA1
+(+~4k) both fit inside the reserve, but not both together.
+
+## Key specs at a glance (`analog/specs.yaml`)
+
+| block | headline limits |
+|---|---|
+| loop | fs 6.144 MHz; Cs/Ci/Cdac 500/2000/375 fF; Cs2/Ci2/Cdac2 125/500/46.9 fF; VREFP/VCM/VREFN 2.85/1.65/0.45 V; FS 1.8 V pk diff; SNDR ≥ 84 typ, ≥ 80 corners |
+| ota1 | ≥ 60 dB over ±0.8 V/side; GBW ≥ 35 MHz at 1.3 pF; PM ≥ 60°; SR ≥ 30 V/µs; 0.1 % in ≤ 66 ns; ≤ 6 µV rms in band; tail 60 µA |
+| ota2 | scale 0.25; ≥ 50 dB; GBW ≥ 30 MHz at 0.3 pF; 1 % in ≤ 66 ns |
+| cmfb | 200 mV CM step: monotonic (≤ 5 % overshoot), 1 % in ≤ 3 µs; CM within ±20 mV |
+| comparator | ±100 µV in ≤ 5 ns; hysteresis ≤ 1 mV; offset ≤ 20 mV |
+| switches | Ron·C ≤ 1.5 ns over 0.3-3.0 V |
+| clockgen | non-overlap 2.5-6 ns; advance 2-4 ns; q setup ≥ 10 ns, hold ≥ 5 ns; adc_fb leads φ2 by ≥ 1 ns |
+| bias | 10 µA core; spread ≤ 30 %; startup ≤ 50 µs |
+| refs | taps within 15 mV; bit-pattern-dependent error ≤ 0.5 LSB; 100 µA; 10 + 10 pF decap; VCM 500 Ω to ua[2] |
+| inbuf | gain 1 / 2; THD ≤ −90 dB at ±1.2 V; ≤ 12 µV rms; leakage ≤ 1 nA at 125 °C; 0.1 % Cs-kick settling in 66 ns |
+| probebuf | 5 pF + 10 kΩ load; ≥ 1 MHz; 0.8-2.4 V; input load 20 fF on / 5 fF off |
+
+`refs.recovery_lsb_max` needs care. Plan Task 5's `test_refs_recovery`
+asks that a Cdac kick "recovers to < 0.5 LSB by the next sampling edge".
+With separate Cdac, a constant per-cycle droop is only a gain error. What
+must stay under 0.5 LSB (FS/65,536 = 27 µV) is the part of VREFP − VREFN
+at the sampling edge that depends on the bit pattern: for example, after
+a +1 bit versus after a −1 bit. The spec comment says this, so the test
+should measure it that way.
+
+## Open risks handed on
+
+- The input buffer's ±1.2 V swing at VDD 3.0 V, with THD −90 dB (d), is
+  the hardest block. Watch it first in Task 9.
+- The OTA1 noise spec of 6 µV rms in band matches what the prior art
+  reached (5.5-6.5 µV) with a large NMOS pair. Its 1/f is unvalidated
+  until Task 4's flicker data. At 8 µV, the all-in SNR is 85.0 dB. A PMOS
+  input pair or chopping are the levers.
+- TT supply noise in band (c) is unknown. Ratiometric references make it
+  a gain modulation.
+- The MOM density sets a third of the area (f).

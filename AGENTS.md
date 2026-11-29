@@ -40,6 +40,7 @@ Full commands, tool versions and gotchas: `docs/flow-notes.md`.
   a clear message if it is missing.
 - Digital area on GF180 cells: `scripts/area_gf.sh codec_core src/codec_core.v src/i2s_slave.v src/decim.v src/mult.v` (docs/area.md)
 - ADC study (regenerates docs/study.md): `.venv/bin/python -m model.study`
+- Analog specs: `analog/specs.yaml` (every block-test limit; `analog/specs.py::load()`), reasoning in `docs/analog-arch.md`; reference-loading model: `.venv/bin/python -m model.ref_loading`
 - FPGA build (iCE40 UP5K): `fpga/build.sh` (docs/fpga.md)
 - Harden the digital macro: `scripts/harden_macro.sh spike_core` (LibreLane 3.0.14, docker)
 - Assemble the top layout (Magic): `python3 scripts/assemble_top.py` -> `gds/`, `lef/`

@@ -1,4 +1,5 @@
-"""Area-vs-quality study for the on-chip ADC front end (Task 5).
+"""Area-vs-quality study for the on-chip ADC front end (Plan 1 Task 5;
+re-baselined ADC-only in Plan 2 Task 3).
 
     .venv/bin/python -m model.study          # writes docs/study.md + PNG
 
@@ -59,26 +60,26 @@ MOM_FF_UM2 = 0.5
 MOM_OVH = 1.30
 MOM_C_MIN = 10e-15
 
-# Digital cell area (docs/area.md).  DIG_TASK4 / DIG_CENTRAL / DIG_HIGH are
-# the Task 4 early estimate (kept as the Task 5 record); DIG_CODEC_CORE is
-# the as-built `codec_core` (Task 8, re-measured at the final review after
-# the dac_dsm run-from-reset change; generic yosys flow, no CTS/buffers) and
-# drives the fit and the recommendation.
-DIG_TASK4 = 136_454
-DIG_CENTRAL = 145_000
-DIG_HIGH = DIG_TASK4 * 1.2
-DIG_CODEC_CORE = 104_118
-CTS_BUF = (0.05, 0.15)     # P&R buffers + clock tree, fraction of cells
-DIG_UTIL = 0.60
+# Digital (docs/area.md "ADC-only harden", Plan 2 Task 2): the hardened
+# ADC-only codec_core macro region is 454.72 x 301.84 um (99,416 um^2 of
+# cells post-route, incl. clock tree and repair buffers). The region, not the
+# cell area, is what the analog cannot use. Spec Revision 1: 2x2 only (no
+# 3x2), and the analog (incl. guard rings, decap, routing) gets <= 85k um^2.
+DIG_REGION = 454.72 * 301.84        # 137,253 um^2
+DIG_CELLS = 99_416
 DIE_2X2 = 711.20 * 325.36
-DIE_3X2 = 1075.76 * 325.36
+ANALOG_ROOM = DIE_2X2 - DIG_REGION  # ~94.1k um^2
+ANALOG_BUDGET = 85_000
+SPARE_MIN = 0.30                    # Plan 2 Task 3 Step 6
 
-# Allowances.  The brief's initial 2 x OTA was too small: the input buffer
-# and the reference buffer each re-charge the 500 fF-class sampling cap
-# every 81 ns, so each is budgeted at the first integrator's size (m1); the
-# output stage (audio-rate, off-chip load) stays at 1 x OTA.
+# Allowances. The input buffer and a reference buffer are each budgeted at
+# the first integrator's op-amp size (m1): both re-charge the 500 fF-class
+# sampling cap every 81 ns. (docs/analog-arch.md replaces the reference
+# buffer by a ladder + decap with a separate Cdac; the allowance is kept
+# here as the conservative study-model price.) Revision 1 removes the DAC
+# output stage, so there is no output-stage allowance any more.
 ALLOW_BUF_LIKE_INT1 = 2    # input buffer + reference buffer, each ota(m1)
-ALLOW_OTAS = 1             # output stage, 1 x reference OTA
+ALLOW_OTAS = 0             # was 1 (DAC output stage), Revision 1: ADC only
 COMP_SW_AREA = 0.5 * OTA_AREA   # ASSUMPTION: latch comparator, switches, clk
 ROUTING = 0.10
 
@@ -242,41 +243,82 @@ def measure_dr(p, seeds=SEEDS):
     return measure(p, seeds, DR_DBFS)[0] - DR_DBFS
 
 
-def die_needed(analog, digital):
-    return digital / DIG_UTIL + analog
+def spare(analog):
+    """Fraction of the 85k um^2 analog budget left unused."""
+    return 1 - analog / ANALOG_BUDGET
 
 
-def dig_max_2x2(analog):
-    return DIG_UTIL * (DIE_2X2 - analog)
+def fit_text(a):
+    """Recommendation sentence on the die (ADC-only, Task 2 digital)."""
+    if a <= ANALOG_BUDGET:
+        return (f"With the ADC-only digital region ({DIG_REGION:,.0f} um^2, "
+                f"Plan 2 Task 2) the 2x2 leaves {fmt_k(ANALOG_ROOM)} um^2; "
+                f"this point's {a:,.0f} um^2 uses {a / ANALOG_BUDGET:.0%} of "
+                f"the {ANALOG_BUDGET:,} um^2 analog budget, so **it fits 2x2 "
+                f"with {spare(a):.0%} of the budget spare** (target >= "
+                f"{SPARE_MIN:.0%}). docs/analog-arch.md re-prices it as the "
+                "real fully differential architecture, block by block "
+                "(section \"Architecture check\" above).")
+    return (f"This point needs {a:,.0f} um^2 of analog, over the "
+            f"{ANALOG_BUDGET:,} um^2 budget: it does not fit 2x2 (the only "
+            "size TT allows for analog projects).")
 
 
-def fit_as_built(analog):
-    need = die_needed(analog, DIG_CODEC_CORE)
-    return "2x2" if need <= DIE_2X2 else "3x2" if need <= DIE_3X2 else "no"
+def arch_specs():
+    """analog/specs.yaml as a flat dict (docs/analog-arch.md)."""
+    sys.path.insert(0, os.path.join(ROOT, "analog"))
+    import specs
+    return specs.load()
 
 
-def fit_text(a, dm):
-    """Recommendation sentence on the die, from the as-built digital."""
-    need = die_needed(a, DIG_CODEC_CORE)
-    margin = dm / DIG_CODEC_CORE - 1
-    if need <= DIE_2X2:
-        util = DIG_CODEC_CORE / (DIE_2X2 - a)
-        return (f"With the as-built digital ({DIG_CODEC_CORE:,} um^2 of "
-                f"cells) this point **fits 2x2**: die needed "
-                f"{fmt_k(need)} of {fmt_k(DIE_2X2)} um^2 at "
-                f"{DIG_UTIL:.0%} utilization (it would still fit at a utilization "
-                f"as low as {util:.0%}); "
-                f"the 2x2 holds up to {fmt_k(dm)} of cells here, a digital "
-                f"margin of {margin:.1%} before clock tree and P&R buffers "
-                f"({CTS_BUF[0]:.0%}-{CTS_BUF[1]:.0%}). That margin is thin "
-                "and shrinks to single digits if the first op-amp has to "
-                "double (see Risks), so trial-harden codec_core (R22b) "
-                "before committing to 2x2; 3x2 "
-                f"({fmt_k(DIE_3X2)} um^2) remains the fallback.")
-    return (f"With the as-built digital ({DIG_CODEC_CORE:,} um^2 of cells) "
-            f"this point needs {fmt_k(need)} um^2 and does not fit 2x2 "
-            f"({fmt_k(DIE_2X2)}; the 2x2 holds only {fmt_k(dm)} of cells "
-            f"here, {margin:.1%}); plan on 3x2 ({fmt_k(DIE_3X2)} um^2).")
+def arch_noise_params(s, ota=True, inbuf=False, T=300.0):
+    """Equivalent single-ended NoiseParams for the chosen fully differential
+    loop with a separate Cdac (analog/specs.yaml loop.*):
+      - kT/C: per side 2kT/Cs (1 + Cdac/Cs), two sides -> c_eq =
+        Cs / (2 (1 + Cdac/Cs)) in adc_behav's 2kT/C convention.
+      - OTA1 thermal, sampled (folds): per side g^2 (8/3) kT beta / CL with
+        g = (Cs + Cdac + Cp)/Cs, two sides.
+      - OTA1 in-band (CT, incl. 1/f) at its spec ota1.noise_uvrms_max,
+        referred to the input by the same g and modelled as 1/f.
+      - optionally the input buffer at inbuf.noise_uvrms_max (gain 1).
+    Integrators clip at the OTA's differential swing."""
+    cs, cd = s["loop.cs_ff"] * 1e-15, s["loop.cdac_ff"] * 1e-15
+    cp, ci = s["loop.cp_ff"] * 1e-15, s["loop.ci_ff"] * 1e-15
+    cl = (ci * (cs + cd + cp) / (ci + cs + cd + cp)
+          + (s["loop.cs2_ff"] + s["loop.cdac2_ff"] + s["cmfb.cc_ff"]
+             + s["probebuf.cin_on_ff_max"]) * 1e-15 + cp / 2)
+    beta = ci / (ci + cs + cd + cp)
+    g = (cs + cd + cp) / cs
+    s_w, ct = 1e-30, 0.0
+    if ota:
+        s_w = 2 * g * g * (8 / 3) * K_B * T * beta / cl / (FS_MOD / 2)
+        ct += (g * s["ota1.noise_uvrms_max"] * 1e-6) ** 2
+    if inbuf:
+        ct += (s["inbuf.noise_uvrms_max"] * 1e-6) ** 2
+    fc = ct / (s_w * math.log(15000 / 20))
+    return NoiseParams(c_samp=cs / (2 * (1 + cd / cs)),
+                       opamp_vn=math.sqrt(s_w), opamp_fc=fc,
+                       comp_offset=COMP_OFFSET, comp_hyst=COMP_HYST,
+                       jitter_rms=JITTER, vref_noise=VREF_NOISE,
+                       swing=s["loop.fs_vpk_diff"], T=T,
+                       v_clip=s["ota1.swing_vpk_diff"])
+
+
+def arch_check():
+    """(rows, s): SNR/DR of the architecture point for each noise view."""
+    s = arch_specs()
+    views = [("kT/C only (what the Task 8 loop test includes)",
+              dict(ota=False)),
+             ("+ OTA1 thermal (folded) and in-band noise at spec",
+              dict(ota=True)),
+             ("+ input buffer at spec", dict(ota=True, inbuf=True)),
+             ("all of the above at 125 C", dict(ota=True, inbuf=True,
+                                                 T=398.15))]
+    rows = []
+    for label, kw in views:
+        p = arch_noise_params(s, **kw)
+        rows.append((label, measure(p)[0], measure_dr(p)))
+    return rows, s
 
 
 def run():
@@ -359,12 +401,13 @@ def fmt_k(a):
     return f"{a / 1e3:,.1f}k"
 
 
-def report(ideal, rows, path_md, png_name, sens=()):
+def report(ideal, rows, path_md, png_name, sens=(), arch=None):
     L = []
     w = L.append
     best = [r for r in rows if r[0].dr >= TARGET_DR]
     pick = min(best, key=lambda r: r[0].analog_area) if best else None
-    w("# ADC area-vs-quality study (Task 5)\n")
+    w("# ADC area-vs-quality study (Plan 1 Task 5, ADC-only re-baseline "
+      "Plan 2 Task 3)\n")
     w("Generated by `.venv/bin/python -m model.study` (model/study.py); "
       "rerun it after changing any constant. Numbers are estimates for "
       "choosing a target, not sign-off values.\n")
@@ -372,8 +415,10 @@ def report(ideal, rows, path_md, png_name, sens=()):
     w("How good should the on-chip ADC front end be? Better means a bigger "
       "sampling capacitor (less kT/C hiss) and bigger op-amps (faster "
       "settling, less flicker noise), and that costs silicon. The question "
-      "that matters for Tiny Tapeout is whether it still fits in 2x2 tiles "
-      "next to the digital filters, or forces 3x2.\n")
+      "that matters for Tiny Tapeout is whether it fits in the 2x2 tile (the "
+      "only size TT allows for analog projects, spec Revision 1) next to "
+      "the hardened digital, inside the Plan 2 analog budget of "
+      f"{ANALOG_BUDGET:,} um^2.\n")
     w("Signal chain modelled: input (volts about mid-rail, +-1.4 V full "
       "scale) -> 2nd-order 1-bit switched-capacitor modulator at 6.144 MHz "
       "(model/adc_behav.py, with noise) -> the real integer decimator "
@@ -390,6 +435,13 @@ def report(ideal, rows, path_md, png_name, sens=()):
       "one cap, so there is no separate Cdac and the kT/C is 2kT/Cs per "
       "sample. The second integrator's input and feedback gains differ "
       "(1/4 and 1/8), so it has separate Cs2 and Cdac2.\n")
+    w("**Plan 2 update:** docs/analog-arch.md replaces this topology with a "
+      "fully differential loop, a separate first-integrator Cdac and a "
+      "single-ended guitar input sampled against VCM (decisions (a), (b)). "
+      "The sweep below keeps the single-ended shared-cap model as the "
+      "quality-vs-area curve; the section \"Architecture check\" re-runs "
+      "the same noise model for the chosen point with its real caps "
+      "(analog/specs.yaml).\n")
 
     pd = pick[0] if pick else None
     w("## Headline\n")
@@ -434,30 +486,23 @@ def report(ideal, rows, path_md, png_name, sens=()):
       "(chosen automatically for settling). \"m needed\" is the settling "
       "minimum before rounding up to a power of two (a non-power-of-two "
       "op-amp, e.g. m = 6 for 1 pF, would save a little area).\n")
-    w("| c_samp | op-amp m (I) | m needed | m2 | caps um^2 | analog um^2 | SNR @-6 dBFS | "
-      f"DR (-60 dBFS) | noise 15-24 kHz | die needed, Task 4 dig 136k / 145k / 164k | fits (Task 4) "
-      f"| die needed, as-built dig {fmt_k(DIG_CODEC_CORE)} | fits (as-built) |")
-    w("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
-    for d, s, hf in rows:
+    w("| c_samp | op-amp m (I) | m needed | m2 | caps um^2 | analog um^2 | "
+      "SNR @-6 dBFS | DR (-60 dBFS) | noise 15-24 kHz | spare of 85k "
+      "budget | fits 2x2 |")
+    w("|---|---|---|---|---|---|---|---|---|---|---|")
+    for d, s_, hf in rows:
         a = d.analog_area
-        need = [die_needed(a, dg) for dg in (DIG_TASK4, DIG_CENTRAL,
-                                              DIG_HIGH)]
-        fit = ("2x2" if need[0] <= DIE_2X2 else
-               "3x2" if need[2] <= DIE_3X2 else
-               "3x2 (not at +20 %)" if need[0] <= DIE_3X2 else "no")
-        nb = die_needed(a, DIG_CODEC_CORE)
         w(f"| {d.c * 1e15:.0f} fF | {d.m1} ({d.m1 * 15} uA) | "
           f"{d.m_req(1):.1f} | {d.m2} | "
-          f"{d.cap_area:,.0f} | {a:,.0f} | {s:.1f} dB | {d.dr:.1f} dB | "
-          f"{hf:.1f} dBFS | {' / '.join(fmt_k(n) for n in need)} | {fit} | "
-          f"{fmt_k(nb)} | {fit_as_built(a)} |")
+          f"{d.cap_area:,.0f} | {a:,.0f} | {s_:.1f} dB | {d.dr:.1f} dB | "
+          f"{hf:.1f} dBFS | {spare(a):.0%} | "
+          f"{'yes' if a <= ANALOG_BUDGET else 'no'} |")
     w("")
-    w(f"Noiseless reference: SNR {ideal[0]:.1f} dB, DR {ideal[2]:.1f} dB, 15-24 kHz noise "
-      f"{ideal[1]:.1f} dBFS. 2x2 die = {DIE_2X2:,.0f} um^2, 3x2 = "
-      f"{DIE_3X2:,.0f} um^2. \"die needed\" = digital cell area / "
-      f"{DIG_UTIL:.0%} utilization + analog area, for the Task 4 estimate, "
-      f"its central and +20 % values, and the Task 8 as-built codec_core "
-      f"({DIG_CODEC_CORE:,} um^2, no CTS/buffers). Noise averaged over "
+    w(f"Noiseless reference: SNR {ideal[0]:.1f} dB, DR {ideal[2]:.1f} dB, "
+      f"15-24 kHz noise {ideal[1]:.1f} dBFS. Analog budget "
+      f"{ANALOG_BUDGET:,} um^2 (incl. guard rings, decap, routing; Plan 2); "
+      f"the 2x2 has {fmt_k(ANALOG_ROOM)} um^2 beside the {DIG_REGION:,.0f} "
+      "um^2 digital region. Noise averaged over "
       f"{len(SEEDS)} seeds per point: expect about +-0.2 dB scatter.\n")
 
     w("### 15-24 kHz output noise floor\n")
@@ -505,12 +550,12 @@ def report(ideal, rows, path_md, png_name, sens=()):
       "81 ns, so they need the same speed as the integrator (raised from "
       "the brief's initial 2 x OTA after review). A large off-chip-style "
       "reference decap instead would be MOS decap at ~4 fF/um^2 (~2.5k um^2 per 10 pF). |")
-    w(f"| Output stage | 1 x OTA = {OTA_AREA:,.0f} um^2 | audio-rate, "
-      "allowance |")
+    w("| Output stage | none (Revision 1: ADC only; the DAC and its output "
+      "stage move to a later project) | spec Revision 1 |")
     w(f"| Routing | +{ROUTING:.0%} on all analog | brief allowance |")
-    w(f"| Digital | as-built codec_core {DIG_CODEC_CORE:,} um^2 cells (Task 8; "
-      f"Task 4 estimate {DIG_TASK4:,} +-20 %, central ~145k) at "
-      f"{DIG_UTIL:.0%} utilization | docs/area.md |")
+    w(f"| Digital | hardened ADC-only codec_core region 454.72 x 301.84 um "
+      f"= {DIG_REGION:,.0f} um^2 ({DIG_CELLS:,} um^2 of cells post-route) | "
+      "docs/area.md \"ADC-only harden\" (Plan 2 Task 2) |")
     w("")
     w("MOM caps use Metal1-Metal4, so they cannot stack over transistors; "
       "they take their own footprint. Caps below 10 fF use the 10 fF "
@@ -600,101 +645,95 @@ def report(ideal, rows, path_md, png_name, sens=()):
       "jitter on the feedback DAC causes error on every transition (needs "
       "~10 ps rms for 90 dB, where 100 ps is irrelevant in SC). For the area "
       "curve, CT would move each point left by roughly 15-30 % at most; it "
-      "does not change the 2x2 vs 3x2 conclusion, which is set by the "
-      "digital.\n")
+      "does not change whether the point fits the analog budget.\n")
 
-    w("## Fitting the die\n")
-    d0 = dig_max_2x2(0)
-    w(f"With no analog at all, the 2x2 holds {fmt_k(d0)} um^2 of digital "
-      f"cells at {DIG_UTIL:.0%} utilization.\n")
-    w(f"**As built (Task 8):** `codec_core` measures **{DIG_CODEC_CORE:,} "
-      f"um^2** of cells (docs/area.md), {1 - DIG_CODEC_CORE / DIG_TASK4:.1%} "
-      f"below the Task 4 estimate of {DIG_TASK4:,} um^2. Die needed = "
-      f"{fmt_k(DIG_CODEC_CORE)} / {DIG_UTIL:.0%} + analog:\n")
-    w("| c_samp, m | analog um^2 | die needed | fits | max digital for 2x2 "
-      "| digital margin |")
-    w("|---|---|---|---|---|---|")
-    for d, s, _ in rows:
-        a = d.analog_area
-        dm = dig_max_2x2(a)
-        w(f"| {d.c * 1e15:.0f} fF, m={d.m1} | {a:,.0f} | "
-          f"{fmt_k(die_needed(a, DIG_CODEC_CORE))} | {fit_as_built(a)} | "
-          f"{fmt_k(dm)} | {dm / DIG_CODEC_CORE - 1:+.1%} |")
-    w("")
-    w(f"Digital margin = max digital cells for 2x2 / as-built - 1. The "
-      f"as-built number has no clock tree or P&R buffers, which typically "
-      f"add {CTS_BUF[0]:.0%}-{CTS_BUF[1]:.0%}. 2x2 die = {DIE_2X2:,.0f} um^2.\n")
-    w("### Task 4 record (estimate, superseded)\n")
-    w(f"With the Task 4 estimate of {DIG_TASK4:,} um^2, 2x2 was effectively "
-      "full before any analog was added; every point fit 3x2 (the sweep "
-      "table's Task 4 columns say which still fit at +20 %).\n")
-    w("Digital area that would have made 2x2 fit (60 % utilization) against "
-      "the Task 4 estimate, per analog point:\n")
-    w("| c_samp, m | analog um^2 | max digital cells for 2x2 | reduction "
-      "needed vs 136k / 145k |")
+    w("## Fitting the die (ADC-only, Plan 2)\n")
+    w(f"The hardened ADC-only `codec_core` takes a {DIG_REGION:,.0f} um^2 "
+      f"region of the {DIE_2X2:,.0f} um^2 2x2, leaving "
+      f"{ANALOG_ROOM:,.0f} um^2; Plan 2 budgets {ANALOG_BUDGET:,} um^2 of "
+      "it for everything analog (guard rings, decap and routing channels "
+      "included). The Plan 1 version of this section fitted the digital by "
+      "cell area / 60 % utilization against a 3x2 fallback; both are gone "
+      "(the region is measured, and TT allows only 1x1 or 2x2 for analog).\n")
+    w("| c_samp, m | analog um^2 (study model) | budget used | spare |")
     w("|---|---|---|---|")
-    seen = set()
-    for d, s, _ in rows:
-        if d.c in seen:
-            continue
-        seen.add(d.c)
+    for d, _, _ in rows:
         a = d.analog_area
-        dm = dig_max_2x2(a)
-        w(f"| {d.c * 1e15:.0f} fF, m={d.m1} | {a:,.0f} | {dm:,.0f} | "
-          f"{(1 - dm / DIG_TASK4):.0%} / {(1 - dm / DIG_CENTRAL):.0%} |")
+        w(f"| {d.c * 1e15:.0f} fF, m={d.m1} | {a:,.0f} | "
+          f"{a / ANALOG_BUDGET:.0%} | {spare(a):.0%} |")
     w("")
-    w("(Smallest valid op-amp for each cap shown.) Task 7's levers were "
-      "non-reset flops for the delay lines (860 dffrnq flops are 47 % of the "
-      "digital), circulating HB storage instead of muxed taps, and one "
-      "shared accumulator. Utilization is the other lever: at 70 % instead "
-      "of 60 %, the 2x2 holds about "
-      f"{fmt_k(0.7 * DIE_2X2)} um^2 of cells before analog.\n")
 
     w("## Risks / what Plan 2 must confirm in ngspice\n")
     w("- This is a behavioural model only (float loop, noise sources "
       "added at the input, settling as a pass/fail rule). Plan 2 must "
       "simulate the real integrators: settling and slew in 81 ns with the "
       "real op-amp, and op-amp noise including flicker (.noise).")
-    w(f"- Substrate and supply coupling: about {DIG_CODEC_CORE // 1000}k um^2 "
+    w(f"- Substrate and supply coupling: about {DIG_CELLS // 1000}k um^2 "
       "of switching digital (the decimator rings rotate every clk even at "
-      "idle) sits beside a single-ended loop. Fully "
-      "differential integrators are the main defence; otherwise guard "
-      "rings, separate analog supply/ground straps, and on-chip analog "
-      "decaps are needed (not in the area budget beyond the 10 % routing).")
+      "idle) sits beside the loop. The fully differential loop "
+      "(docs/analog-arch.md (a)) is the main defence; guard rings, separate "
+      "analog supply straps and on-chip decap are priced in the Plan 2 "
+      "allocation (analog/specs.yaml decap.*, routing.*), not in this "
+      "model's 10 % routing.")
     w("- Mid-rail / VCM noise adds straight to the input in a "
-      "single-ended design: the mid-rail reference needs its own filtering "
-      "and noise budget (VREF_NOISE here covers only the +-Vref feedback).")
+      "single-ended design (VREF_NOISE here covers only the +-Vref "
+      "feedback). In the chosen design the guitar is sampled against VCM "
+      "and the input buffer is referenced to the same VCM, so VCM noise "
+      "cancels to first order; VCM also gets external decoupling on ua[2].")
     w("- Input buffer and reference buffer must settle the Cs charge "
       "every 81 ns; their sizing above is an allowance, not a design.")
     w("- Slew rate of the first op-amp is not checked.")
     if pick:
         pd_ = pick[0]
-        w(f"- The 2x2 conclusion is fragile. The recommended m = {pd_.m1} "
-          f"first op-amp has a thin settling margin: m needed "
-          f"{pd_.m_req(1):.2f}, so m = {pd_.m1} is only "
-          f"{pd_.m1 / pd_.m_req(1) - 1:.0%} above the minimum, "
-          "from a linear (small-signal) settling rule only; slew is "
-          "unchecked and the switch non-overlap gaps eat into the "
-          f"{T_HALF * 1e9:.0f} ns half-period. If Plan 2 needs m = "
-          f"{2 * pd_.m1}, the 2x2 cell limit becomes {DIG_UTIL:.1f} x "
-          f"({DIE_2X2:,.0f} - {Design(pd_.c, 2 * pd_.m1).analog_area:,.0f}) "
-          f"= {fmt_k(dig_max_2x2(Design(pd_.c, 2 * pd_.m1).analog_area))} vs "
-          f"{fmt_k(DIG_CODEC_CORE)} as-built (about "
-          f"{dig_max_2x2(Design(pd_.c, 2 * pd_.m1).analog_area) / DIG_CODEC_CORE - 1:.0%} "
-          f"margin before CTS/buffers, which add {CTS_BUF[0]:.0%}-"
-          f"{CTS_BUF[1]:.0%}). Trial-harden codec_core (ruling R22b) before "
-          "committing to 2x2.")
+        w(f"- Settling margin: the recommended m = {pd_.m1} first op-amp "
+          f"is only {pd_.m1 / pd_.m_req(1) - 1:.0%} above this model's "
+          f"minimum (m needed {pd_.m_req(1):.2f}), from a linear settling "
+          "rule in the whole half period. docs/analog-arch.md replaces this "
+          "with the real budget (non-overlap, bottom-plate advance and the "
+          "comparator time taken out, slew included): ota1.gbw_mhz_min / "
+          "settle_ns_max in analog/specs.yaml. If OTA1 has to double, it "
+          f"costs about {fmt_k(Design(pd_.c, 2 * pd_.m1).analog_area - pd_.analog_area)} "
+          "um^2 in this model, inside the budget.")
     w("- Idle tones: a 1-bit 2nd-order loop has idle tones near DC/small "
       "inputs; the -60 dBFS DR measurement sees some of them, but a "
       "dither/idle-channel check on the real design is needed.")
     w("- Flicker corner unvalidated (see sensitivity table); chopping is "
       "the contingency.\n")
 
+    if arch:
+        arows, sp = arch
+        w("## Architecture check (docs/analog-arch.md, analog/specs.yaml)\n")
+        cs, cd = sp["loop.cs_ff"], sp["loop.cdac_ff"]
+        w("The chosen architecture is fully differential with a separate "
+          f"first-integrator Cdac: per side Cs = {cs:.0f} fF, Ci = "
+          f"{sp['loop.ci_ff']:.0f} fF, Cdac = {cd:.0f} fF, on a "
+          f"{sp['loop.vrefp_v'] - sp['loop.vrefn_v']:.1f} V reference spread, "
+          f"full scale {sp['loop.fs_vpk_diff']:.1f} V peak differential. "
+          "Fed to the same model as the sweep (equivalent single-ended kT/C "
+          f"cap Cs / (2 (1 + Cdac/Cs)) = {cs / (2 * (1 + cd / cs)):.0f} fF, "
+          "OTA1 folded thermal noise and in-band noise at their specs, "
+          "full scale and clip from specs.yaml; arch_noise_params()):\n")
+        w("| noise included | SNR @-6 dBFS | DR (-60 dBFS) |")
+        w("|---|---|---|")
+        for label, sn, dr in arows:
+            w(f"| {label} | {sn:.1f} dB | {dr:.1f} dB |")
+        w("")
+        areas = {k[:-len(".area_um2_max")]: v for k, v in sp.items()
+                 if k.endswith(".area_um2_max")}
+        tot = sum(areas.values())
+        w(f"Targets: loop SNDR >= {sp['loop.sndr_db_typ_min']:.0f} dB typical "
+          f"(>= {sp['loop.sndr_db_corner_min']:.0f} dB at every corner), "
+          "measured in Task 8 with kT/C only (first row). Area: the per-block "
+          f"allocation in specs.yaml sums to {tot:,.0f} um^2 "
+          f"({tot / ANALOG_BUDGET:.0%} of the {ANALOG_BUDGET:,} um^2 budget, "
+          f"{ANALOG_BUDGET - tot:,.0f} um^2 unallocated), including decap, "
+          "guard rings and routing; docs/analog-arch.md (f) has the table "
+          "and the best estimate of what the blocks will really take.\n")
+
     w("## Recommendation\n")
     if pick:
         d, s, hf = pick
         a = d.analog_area
-        dm = dig_max_2x2(a)
         w(f"Target **c_samp = {d.c * 1e15:.0f} fF with an op-amp of m = "
           f"{d.m1} ({d.m1 * 15} uA)** for the first integrator (second "
           f"integrator m = {d.m2}). The model gives {s:.1f} dB SNR at "
@@ -712,11 +751,11 @@ def report(ideal, rows, path_md, png_name, sens=()):
           f"{next((x.dr for x, _ in sens if x.c == d.c and x.m1 == d.m1), float('nan')):.1f} dB DR, "
           "still above the pass mark; chopping the first op-amp is the "
           "contingency, not upsizing. "
-          + fit_text(a, dm) +
-          " Plan 2 must confirm in ngspice: first op-amp "
-          "settling/slew and flicker noise, buffer/reference settling, "
-          "and (strongly suggested) a fully differential loop for "
-          "substrate/supply rejection next to the digital.\n")
+          + fit_text(a) +
+          " Plan 2 confirms it in ngspice block by block (Tasks 5-9) "
+          "against analog/specs.yaml: first op-amp settling/slew and flicker "
+          "noise, reference and input-buffer settling; the fully "
+          "differential loop is now decided (docs/analog-arch.md (a)).\n")
     else:
         w("No swept point reached the target; see the table.\n")
     with open(path_md, "w") as f:
@@ -727,7 +766,8 @@ def report(ideal, rows, path_md, png_name, sens=()):
 def main():
     ideal, rows, sens = run()
     png = "study-snr-vs-area.png"
-    pick = report(ideal, rows, os.path.join(DOCS, "study.md"), png, sens)
+    pick = report(ideal, rows, os.path.join(DOCS, "study.md"), png, sens,
+                  arch=arch_check())
     plot(ideal, rows, os.path.join(DOCS, png), pick)
     print("ideal", ideal, "pick", pick and (pick[0].c, pick[0].m1, pick[1]))
 

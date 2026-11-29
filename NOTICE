@@ -7,4 +7,5 @@ Portions of the analog design files in analog/ (circuit topologies, testbench
 structure and sizing starting points, used by later analog tasks) are adapted
 from robertliu4/501-delta-sigma-adc (https://github.com/robertliu4/501-delta-sigma-adc),
 Copyright its authors, licensed under the Apache License 2.0. Adapted files
-carry a header comment naming the original.
+carry a header comment naming the original. model/ref_loading.py adapts the
+approach of its model/ref_loading.py (charge-level reference-loading model).
