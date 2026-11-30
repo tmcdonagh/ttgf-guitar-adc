@@ -31,7 +31,9 @@ comparator.area_um2_max
 switches.rc_ns_max switches.vmin_v switches.vmax_v switches.area_um2_max
 clockgen.nonoverlap_ns_min clockgen.nonoverlap_ns_max
 clockgen.advance_ns_min clockgen.advance_ns_max clockgen.setup_ns_min
-clockgen.area_um2_max
+clockgen.area_um2_max clockgen.strict_frac clockgen.load_ff clockgen.edge_ns
+clockgen.fb_skew_ns clockgen.modclk_delay_ns clockgen.hold_ns_min clockgen.fb_lead_ns_min
+comparator.load_ff
 bias.spread_pct_max bias.iref_ua bias.area_um2_max
 bias.i_spread_lo_pct_max bias.i_spread_hi_pct_max
 bias.fom_id_ua bias.fom_gm_id bias.fom_l_um
@@ -81,6 +83,9 @@ def test_ota1_settling_uses_the_real_budget(s):
     assert s["ota2.settle_ns_max"] <= window
     assert s["clockgen.nonoverlap_ns_min"] <= s["clockgen.nonoverlap_ns_max"]
     assert s["clockgen.advance_ns_min"] <= s["clockgen.advance_ns_max"]
+    # ruling R16: the phi2 window at the maxima still holds the half-bias settle
+    assert (t_half - s["clockgen.nonoverlap_ns_max"] - s["clockgen.advance_ns_max"]
+            >= s["ota1.settle_half_bias_ns_max"])
 
 
 def test_loop_scaling(s):

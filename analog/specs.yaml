@@ -98,6 +98,7 @@ comparator:              # StrongARM + matched inverters + NOR SR latch
   hyst_uv_max: 1000      # loop model: 10 mV costs < 0.5 dB
   offset_mv_max: 20      # 3-sigma estimate; the loop suppresses it
   kickback_mv_max: 10    # diff, at the int2 output
+  load_ff: 20            # Task 7, ASSUMED: q / qb load (codec_core adc_bit_int pin + route)
   area_um2_max: 1500
 
 switches:                # transmission gates, 3.3 V devices
@@ -107,13 +108,33 @@ switches:                # transmission gates, 3.3 V devices
   area_um2_max: 3000
 
 clockgen:                # non-overlapping phases from mod_clk, std cells
-  nonoverlap_ns_min: 2.5 # at strict TG-off points
-  nonoverlap_ns_max: 6
-  advance_ns_min: 2.0    # bottom-plate (early) phase opens this much first
-  advance_ns_max: 4
+  # Ruling R16 (Task 7): the minimums are measured at STRICT points, the maximums at 50 %
+  # points. A std-cell delay spreads ~2.7x from ff -40 C 3.6 V to ss 125 C 3.0 V, so the
+  # Task 3 windows (2.5-6 / 2.0-4, one measure for both) could not be met.
+  # - strict: a TG counts as off only when en < strict_frac x VDD AND enb > (1 - strict_frac)
+  #   x VDD. It counts as on as soon as en > strict_frac x VDD OR enb < (1 - strict_frac) x VDD.
+  # - 50 %: the en / enb crossings of VDD / 2. A TG conducts while either half does, so it
+  #   is on from the first crossing and off after the later one (the settling time lost).
+  # Minimums: at VDD 3.0 / 3.3 / 3.6 V. Maximums: at 3.3 V. At every VDD the binding
+  # check is the phi2 window: T/2 - nonoverlap - advance (50 %) >= ota1.settle_half_bias_ns_max.
+  nonoverlap_ns_min: 1.5 # strict: phase k fully off -> phase k+1 starts to turn on
+  nonoverlap_ns_max: 6   # 50 %, VDD 3.3 V
+  advance_ns_min: 0.6    # strict: early (op-amp side) phase fully off -> its delayed
+                         # (input side) phase starts to turn off
+  advance_ns_max: 4      # 50 %, VDD 3.3 V
+  strict_frac: 0.1       # the strict points above (10 % / 90 % of VDD)
+  load_ff: 350           # ASSUMED load per phase output (~12 TGs at 4/8 um + wiring);
+                         # re-check with the extracted load in Task 11
+  edge_ns: 0.3           # ASSUMED 0-100 % edge of mod_clk / adc_fb from codec_core (testbench)
+  modclk_delay_ns: 2.0   # ASSUMED: clk edge -> mod_clk at the analog block (codec_core flop
+                         # clk-to-q + output buffer + route); the setup check counts it
+  fb_skew_ns: 1.5        # ASSUMED: adc_fb reaches the analog this much after mod_clk (both
+                         # are codec_core flop outputs of the same clk edge; the difference is
+                         # flop / output buffer / route delay)
   setup_ns_min: 10       # q stable before the clk edge where mod_clk falls
   hold_ns_min: 5         # q stays stable after that edge
-  fb_lead_ns_min: 1.0    # adc_fb settled before the phi2 DAC switches close
+  fb_lead_ns_min: 1.0    # adc_fb settled in the DAC select logic before the phi2 switches
+                         # start to close (strict)
   area_um2_max: 2500
 
 bias:                    # beta multiplier (constant-gm) + startup

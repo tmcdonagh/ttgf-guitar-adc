@@ -1,0 +1,121 @@
+# SPDX-FileCopyrightText: © 2026 Thomas McDonagh
+# SPDX-License-Identifier: Apache-2.0
+"""Non-overlapping two-phase clock generator (Plan 2 Task 7), gf180mcu 7-track std cells.
+
+    from clockgen import netlist, INCLUDE
+    deck = INCLUDE + "\\n" + netlist()   # ".subckt clkgen vdd vss mod_clk p1 p1d p2 p2d
+                                         #  p1b p1db p2b p2db cmp_clk"
+
+Std cells: gf180mcu_fd_sc_mcu7t5v0, whose spice netlist ships in the PDK at
+    $PDK_ROOT/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice
+(STD_CELL_SPICE; ~/.ciel is mounted at the same path in the container). The cells are
+built from nfet_05v0 / pfet_05v0, which the corner sections of sm141064.ngspice define,
+so the MOS corner of the deck applies to them too. Include it once per deck (INCLUDE),
+after spice.py's model libraries.
+
+Circuit: the classic cross-coupled NOR2 generator with a bottom-plate (delayed) phase per
+side. a = buffered mod_clk, ab = its inverse.
+    n1 = NOR2(ab, p2d) -> CHAIN_NO -> y1 -> drivers -> p1 / p1b           (early phase 1)
+                          y1 -> CHAIN_ADV -> y1d -> drivers -> p1d / p1db  (delayed phase 1)
+    n2 = NOR2(a,  p1d) -> ... the same for p2 / p2b, p2d / p2db
+    cmp_clk = buf_2(y1)              (fires with p1, after p2d is off)
+Drivers: y -> buf_8 -> z; z -> inv_8 -> clkinv_16 -> p (active high); z -> clkinv_16 -> pb
+(the strong z node keeps the one-stage p / pb skew small).
+- Non-overlap: each side waits for the other side's delayed phase (p1d / p2d, the last
+  switches to open). It is NOR2 + CHAIN_NO + drivers.
+- Advance: CHAIN_ADV. The early phase opens first, so its bottom-plate charge is frozen
+  before the input-side switch opens.
+Delays are std-cell delays: they spread ~2.7x from ff -40 C 3.6 V to ss 125 C 3.0 V. The
+chains are sized so that the strict minimums hold at the fast end while the 50 % maximums
+and the phi2 window hold at the slow end (ruling R16, analog/results/clockgen.txt).
+
+Phase map (consumers; mod_clk high = phi1 = sample, low = phi2 = integrate):
+    p1  / p1b   early phi1: int1 / int2 Cs op-amp-side plate to VCM (bottom-plate switch);
+                sc_cmfb phi1 / phi1b
+    p1d / p1db  delayed phi1: Cs input-side plate to the input (int1: Vin, int2: x1);
+                Cdac bottom plates reset to VCM
+    p2  / p2b   early phi2: Cs op-amp-side plate to the summing node; sc_cmfb phi2 / phi2b
+    p2d / p2db  delayed phi2: Cs input-side plates shorted / to VCM; dacsel ph (-> the
+                Cdac bottom plate VREFP / VREFN TGs through selp/selpb, seln/selnb)
+    cmp_clk     cmp clk (evaluate in phi1, reset in phi2; q held by the NOR latch)
+codec_core samples q on the clk edge where mod_clk falls, at the end of phi1
+(test_cmp_timing_contract).
+"""
+from __future__ import annotations
+
+import functools
+import os
+import re
+import sys
+from collections import Counter
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                "sim"))
+from spice import MODEL_DIR  # noqa: E402
+
+LIB = "gf180mcu_fd_sc_mcu7t5v0"
+PREFIX = LIB + "__"
+_REF = os.path.normpath(os.path.join(MODEL_DIR, "..", "..", "libs.ref", LIB))
+STD_CELL_SPICE = os.path.join(_REF, "spice", f"{LIB}.spice")
+STD_CELL_LEF = os.path.join(_REF, "lef", f"{LIB}.lef")
+INCLUDE = f".include '{STD_CELL_SPICE}'"
+
+NAME = "clkgen"
+PORTS = ("vdd", "vss", "mod_clk", "p1", "p1d", "p2", "p2d", "p1b", "p1db", "p2b", "p2db",
+         "cmp_clk")
+CHAIN_NO = ("dlyd_1", "dlyb_1")     # non-overlap delay (after the NOR2)
+CHAIN_ADV = ("dlyd_1",)             # bottom-plate advance
+BUF, PRE, DRV = "buf_8", "inv_8", "clkinv_16"   # output buffer / predriver / driver
+UTILIZATION = 0.6                   # placement density for the area estimate
+
+
+def cell(name: str, c: str, *pins: str) -> str:
+    """One std-cell instance: signal pins in the cell's order, then VDD VNW VPW VSS."""
+    return f"{name} {' '.join(pins)} vdd vdd vss vss {PREFIX}{c}"
+
+
+def _chain(pref, i, o, cells):
+    nodes = [i] + [f"{pref}_{k}" for k in range(len(cells) - 1)] + [o]
+    return [cell(f"X{pref}{k}", c, nodes[k], nodes[k + 1]) for k, c in enumerate(cells)]
+
+
+def _instances():
+    L = [cell("Xia", "buf_2", "mod_clk", "a"), cell("Xib", "inv_2", "a", "ab"),
+         cell("Xn1", "nor2_1", "ab", "p2d", "n1"), cell("Xn2", "nor2_1", "a", "p1d", "n2")]
+    for k in "12":
+        L += _chain(f"no{k}", f"n{k}", f"y{k}", CHAIN_NO)
+        L += _chain(f"ad{k}", f"y{k}", f"y{k}d", CHAIN_ADV)
+        for s in ("", "d"):
+            y, z = f"y{k}{s}", f"z{k}{s}"
+            L += [cell(f"Xbuf{k}{s}", BUF, y, z),
+                  cell(f"Xpre{k}{s}", PRE, z, f"zb{k}{s}"),
+                  cell(f"Xdp{k}{s}", DRV, f"zb{k}{s}", f"p{k}{s}"),
+                  cell(f"Xdn{k}{s}", DRV, z, f"p{k}{s}b")]
+    L.append(cell("Xcc", "buf_2", "y1", "cmp_clk"))
+    return L
+
+
+def netlist() -> str:
+    """`.subckt clkgen` (PORTS). Needs INCLUDE in the deck."""
+    return "\n".join([f".subckt {NAME} " + " ".join(PORTS), *_instances(),
+                      f".ends {NAME}"]) + "\n"
+
+
+def cell_counts() -> dict:
+    return dict(Counter(ln.split()[-1][len(PREFIX):] for ln in _instances()))
+
+
+@functools.cache
+def _lef_sizes() -> dict:
+    txt = open(STD_CELL_LEF).read()
+    return {m.group(1): float(m.group(2)) * float(m.group(3)) for m in re.finditer(
+        rf"MACRO {PREFIX}(\S+).*?SIZE\s+([\d.]+)\s+BY\s+([\d.]+)", txt, re.S)}
+
+
+def cell_area_um2(c: str) -> float:
+    return _lef_sizes()[c]
+
+
+def area_um2() -> float:
+    """Sum of the LEF cell areas / UTILIZATION."""
+    return sum(n * cell_area_um2(c) for c, n in cell_counts().items()) / UTILIZATION

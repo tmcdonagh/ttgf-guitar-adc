@@ -111,8 +111,8 @@ window that OTA1 gets is:
 | item | ns | spec key |
 |---|---|---|
 | half period | 81.38 | `loop.fs_hz` |
-| − non-overlap (worst case) | 6 | `clockgen.nonoverlap_ns_max` (min 2.5) |
-| − bottom-plate advance (worst case) | 4 | `clockgen.advance_ns_max` (min 2.0) |
+| − non-overlap (worst case) | 6 | `clockgen.nonoverlap_ns_max` (50 % points, VDD 3.3 V; min 1.5 at strict points, ruling R16) |
+| − bottom-plate advance (worst case) | 4 | `clockgen.advance_ns_max` (50 % points, VDD 3.3 V; min 0.6 at strict points, ruling R16) |
 | − comparator decision | 5 | `comparator.t_ns_max` |
 | **= OTA1/OTA2 settle window** | **66** (66.38 rounded down) | `ota1.settle_ns_max`, `ota2.settle_ns_max` |
 
@@ -596,7 +596,7 @@ digital's routing margin). Moving Cs to 750 fF (+9k) or doubling OTA1
 | cmfb | 200 mV CM step: monotonic (≤ 5 % overshoot), 1 % in ≤ 3 µs; CM within ±20 mV |
 | comparator | ±100 µV in ≤ 5 ns; hysteresis ≤ 1 mV; offset ≤ 20 mV |
 | switches | Ron·C ≤ 1.5 ns over 0.3-3.0 V |
-| clockgen | non-overlap 2.5-6 ns; advance 2-4 ns; q setup ≥ 10 ns, hold ≥ 5 ns; adc_fb leads φ2 by ≥ 1 ns |
+| clockgen | non-overlap ≥ 1.5 ns strict, ≤ 6 ns at 50 %; advance ≥ 0.6 ns strict, ≤ 4 ns at 50 %; φ2 window ≥ 71 ns at every PVT point (R16); q setup ≥ 10 ns, hold ≥ 5 ns; adc_fb leads φ2 by ≥ 1 ns |
 | bias | 10 µA core; spread ≤ 30 %; startup ≤ 50 µs |
 | refs | taps within 15 mV; bit-pattern-dependent error ≤ 0.5 LSB; 100 µA; 10 + 10 pF decap; VCM 500 Ω to ua[2], ≥ 1 µF mandatory; VCM noise ≤ 3 µV, VDPWR→VCM ≥ 30 dB at 1 kHz |
 | inbuf | gain 1 / 2; native-NMOS input, 0.3-2.7 V input range; THD ≤ −80 dB at ±1.2 V, ≤ −90 dB at ±0.6 V; ≤ 12 µV rms; leakage ≤ 1 nA at 125 °C; 0.1 % Cs-kick settling in 66 ns |
