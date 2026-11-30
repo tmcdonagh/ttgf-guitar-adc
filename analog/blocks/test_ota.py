@@ -7,11 +7,12 @@ cmfb.*, loop.*.
     .venv/bin/python analog/blocks/test_ota.py        -> analog/results/ota1.txt, ota1.png
 
 Every OTA is fed by the real bias block (bias.netlist(), ibn_ota1 / ibn_ota2 into `ibias`),
-except test_settle_half_bias, which replaces it by an ideal sink of 0.5 x the nominal
-current (bias.i_ota1_ua: the -50 % "slow silicon" case of plan risk 4, simulated, not a
-gm x 0.6 estimate). Grid: the 5 MOS corners x -40/27/125 C (resistor corner per
+except test_settle_half_bias, which replaces it by an ideal sink of LO_BIAS x the nominal
+current (bias.i_ota1_ua). Ruling R21: LO_BIAS = 1 - bias.i_spread_lo_pct_max / 100 (-45 %,
+the bias block's measured low end is -39.2 %); it was 0.5 (-50 %, the plan risk 4 case)
+before. Simulated, not a gm x 0.6 estimate. Grid: the 5 MOS corners x -40/27/125 C (resistor corner per
 spice.RES_CORNER: the OTA has no resistors, only the bias does; the bias's low-current
-cross corners are bounded by the -50 % test), VDD 3.3 V except test_dc_gain_over_swing
+cross corners are bounded by the -45 % test), VDD 3.3 V except test_dc_gain_over_swing
 (VDD 3.0 V, where ota1.swing_vpk_diff is defined, VCM = VDD/2). test_dc_gain_over_swing
 also runs the full 15-point MOS x resistor cross (ruling R7): the +90 % bias-current end
 (res_ff) is where the output headroom is smallest.
@@ -75,6 +76,7 @@ T_NO = S["clockgen.nonoverlap_ns_max"] * 1e-9
 T_EDGE = 0.2e-9
 RON = S["switches.rc_ns_max"] * 1e-9 / ((S["loop.cs_ff"] + S["loop.cdac_ff"]) * 1e-15)
 BIAS_OUTS = ("ibn_ota1", "ibn_ota2", "ibn_inbuf", "ibn_probebuf")
+LO_BIAS = 1 - S["bias.i_spread_lo_pct_max"] / 100    # R21: test_settle_half_bias stress
 
 
 def _cfg(name):
@@ -104,9 +106,9 @@ def _pmap(fn, pts):
 
 
 def _bias_lines(cfg, half=False):
-    """The real bias block into `ib`, or (half) an ideal sink of 0.5 x the nominal."""
+    """The real bias block into `ib`, or (half) an ideal sink of LO_BIAS x the nominal."""
     if half:
-        return [f"Ib ib 0 {0.5 * cfg['i_ua']}u"]
+        return [f"Ib ib 0 {LO_BIAS * cfg['i_ua']}u"]
     nodes = ["ib" if o == cfg["ibn"] else f"bo_{o}" for o in BIAS_OUTS]
     return ([bias.netlist(), "Xb vdd 0 " + " ".join(nodes) + " bias"]
             + [f"Vbo_{o} bo_{o} 0 0.6" for o in BIAS_OUTS if o != cfg["ibn"]])
@@ -387,6 +389,7 @@ def pair_gm_grid():
     return {p: np.abs(d["@m.xo.xp1.m0[gm]"]) for p, d in zip(CROSS, res)}
 
 
+@pytest.mark.slow
 def test_pair_gm_spread():
     """Rulings R6/R9 re-check with the real pair: XP1's gm within bias.spread_pct_max of its
     typical / res_typical / 27 C / 3.3 V value."""
@@ -396,6 +399,7 @@ def test_pair_gm_spread():
     assert worst <= S["bias.spread_pct_max"] / 100, worst
 
 
+@pytest.mark.slow
 def test_dc_gain_over_swing():
     """Gain >= ota1.gain_db_min over |vod| <= ota1.swing_vpk_diff at VDD 3.0 V, full
     MOS x resistor cross x -40/27/125 C."""
@@ -404,6 +408,7 @@ def test_dc_gain_over_swing():
     assert not bad, bad
 
 
+@pytest.mark.slow
 def test_gbw_pm():
     bad = {p: (r["fu"] / 1e6, r["pm"]) for p, r in grid("ac").items()
            if r["fu"] < S["ota1.gbw_mhz_min"] * 1e6 or r["pm"] < S["ota1.pm_deg_min"]}
@@ -419,26 +424,31 @@ def test_parasitic_caps():
         assert 0 < r["cout_ff"] <= S["ota1.cout_ff_max"], (t, r)
 
 
+@pytest.mark.slow
 def test_settle_in_budget():
     lim = S["ota1.settle_ns_max"] * 1e-9
     bad = {p: r["t_settle"] * 1e9 for p, r in grid("settle").items() if r["t_settle"] > lim}
     assert not bad, bad
 
 
+@pytest.mark.slow
 def test_settle_half_bias():
-    """Bias at -50 % (ideal sink of 0.5 x bias.i_ota1_ua): ota1.settle_half_bias_pct within
-    ota1.settle_half_bias_ns_max (the real phi2 window)."""
+    """Bias at the bias block's low limit (R21: ideal sink of LO_BIAS = 1 -
+    bias.i_spread_lo_pct_max / 100 = 0.55 x bias.i_ota1_ua): ota1.settle_half_bias_pct within
+    ota1.settle_half_bias_ns_max (the measured charge-transfer window minus a guard)."""
     lim = S["ota1.settle_half_bias_ns_max"] * 1e-9
     bad = {p: r["t_settle"] * 1e9 for p, r in grid("settle_half").items() if r["t_settle"] > lim}
     assert not bad, bad
 
 
+@pytest.mark.slow
 def test_noise_inband():
     lim = S["ota1.noise_uvrms_max"] * 1e-6
     bad = {p: r["vrms"] * 1e6 for p, r in grid("noise").items() if r["vrms"] > lim}
     assert not bad, bad
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("name", ["ota1", "ota2"])
 @pytest.mark.parametrize("kind", ["cm_up", "cm_dn"])
 def test_cmfb_step_no_burst(kind, name):
@@ -455,6 +465,7 @@ def test_cmfb_step_no_burst(kind, name):
         assert r["cm_err"] <= S["cmfb.cm_err_mv_max"] * 1e-3, (p, r["cm_err"])
 
 
+@pytest.mark.slow
 def test_ota2_scaled():
     """OTA2 = ota_fc at ota2.scale on ibn_ota2: gain >= ota2.gain_db_min over the swing
     (VDD 3.0 V), GBW >= ota2.gbw_mhz_min at ota2.cl_pf with PM >= ota1.pm_deg_min, and
@@ -535,10 +546,10 @@ def write_results(path=os.path.join(ANALOG, "results", "ota1.txt"),
           f"{_rng((r['t_settle'] * 1e9 for r in st['ota1'].values()), '{:.1f}')} ns "
           f"(<= {S['ota1.settle_ns_max']:.0f}); slew per output "
           f"{_rng((r['sr'] / 1e6 for r in st['ota1'].values()), '{:.1f}')} V/us",
-          f"# half bias (ideal {0.5 * c1['i_ua']:.0f} uA sink): settle "
+          f"# low bias (R21, ideal {LO_BIAS * c1['i_ua']:.0f} uA sink): settle "
           f"{_rng((r['t_settle'] * 1e9 for r in half.values()), '{:.1f}')} ns "
-          f"(<= {S['ota1.settle_half_bias_ns_max']:.0f}); slew per output "
-          f"{_rng((r['sr'] / 1e6 for r in half.values()), '{:.1f}')} V/us; gm at half bias / "
+          f"(<= {S['ota1.settle_half_bias_ns_max']:.1f}); slew per output "
+          f"{_rng((r['sr'] / 1e6 for r in half.values()), '{:.1f}')} V/us; gm at -50 % bias / "
           f"gm at nominal (ideal sinks) "
           f"{_rng((v[1][0] / v[0][0] for v in gmh.values()), '{:.3f}')} "
           f"(ota1.gm_half_bias_frac ASSUMED {S['ota1.gm_half_bias_frac']})",
@@ -578,7 +589,7 @@ def write_results(path=os.path.join(ANALOG, "results", "ota1.txt"),
     ax[0].set(title=f"OTA1 open loop, typical 27 C (GBW {a['fu'] / 1e6:.0f} MHz, "
               f"PM {a['pm']:.0f} deg)", xlabel="f [Hz]")
     ax[0].legend()
-    for lab, r in (("nominal", st["ota1"][("typical", 27)]), ("-50 % bias", half[("typical", 27)])):
+    for lab, r in (("nominal", st["ota1"][("typical", 27)]), (f"-{S['bias.i_spread_lo_pct_max']:.0f} % bias", half[("typical", 27)])):
         w = (r["t"] >= r["t0"] - 5e-9) & (r["t"] <= r["t0"] + T_HALF)
         ax[1].plot((r["t"][w] - r["t0"]) * 1e9, r["vod"][w], label=f"{lab}: {r['t_settle'] * 1e9:.1f} ns")
     ax[1].axvline(S["ota1.settle_ns_max"], color="k", ls=":")

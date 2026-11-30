@@ -32,7 +32,10 @@ Full commands, tool versions and gotchas: `docs/flow-notes.md`.
 - RTL tests (cocotb + Icarus, ~10 min for all three modules):
   `cd test && PATH=../.venv/bin:$PATH make -B` (one module:
   `make -B MODULE=test_i2s|test_dsp|test_top`)
-- Model / script tests (~12 s): `.venv/bin/pytest model/ scripts/ analog/ -q`
+- Model / script / analog tests. Fast gate (seconds-minutes, skips the `slow` marker: full-PVT
+  block grids and the Task 8 loop transients): `.venv/bin/pytest model/ scripts/ analog/ -m "not slow" -q`.
+  Full (all, incl. `slow`; many hours, the loop runs are cached in `.cache/loop/`):
+  `.venv/bin/pytest model/ scripts/ analog/ -q`. Marker registered in `pytest.ini`.
 - Hard dependency: a sibling checkout of the B7 pedal at
   `../tt26d-guitar-pedal` (tested with B7 1d9c5b8). `test/Makefile` compiles B7's RTL
   for the I2S co-simulation (`test_i2s`) and `test/vectors.py` reads B7's
@@ -47,7 +50,7 @@ Full commands, tool versions and gotchas: `docs/flow-notes.md`.
 - Precheck (TT, local, no Nix): `scripts/precheck_local.sh`
 - Top-level LVS (Magic + netgen): `scripts/lvs_top.sh`
 - Analog toolchain (ngspice/xschem/magic/klayout in IIC-OSIC-TOOLS, digest-pinned): `scripts/tooling/iic.sh <cmd>`; versions `iic.sh --versions`; GUI `iic.sh xschem` / `iic.sh klayout`
-- Analog sim harness tests (`analog/sim/spice.py`): `.venv/bin/pytest analog/ -q`; smoke `python analog/sim/smoke_inv.py`
+- Analog sim harness tests (`analog/sim/spice.py`): `.venv/bin/pytest analog/ -q` (add `-m "not slow"` for the fast gate); smoke `python analog/sim/smoke_inv.py`
 - Clean: `rm -rf macro/*/runs tt_submission lvs mag`
 
 ## Conventions

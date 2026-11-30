@@ -17,8 +17,12 @@ Quantities, for both edges (phase 1 -> 2 and 2 -> 1):
   START-ON of the incoming phases (earliest of p2 / p2d). 50 % version: 50 % OFF -> 50 % ON.
 - advance: from the strict OFF of the early phase (p1) to the strict START-OFF of its delayed
   phase (p1d). 50 % version: 50 % OFF p1 -> 50 % OFF p1d.
-- phi2 window (the binding check of R16): mod_clk half period - nonoverlap(50 %) -
-  advance(50 %) of the incoming edge >= ota1.settle_half_bias_ns_max.
+- charge-transfer window (ruling R21; the binding check): the time BOTH phases of a pair
+  (p2 / p2d, and p1 / p1d) conduct, from the later 50 % ON to the earlier 50 % OFF, >=
+  clockgen.window_ns_min and >= ota1.settle_half_bias_ns_max + clockgen.window_guard_ns. The
+  R16 formula T/2 - nonoverlap(50 %) - advance(50 %) is reported as win_f; it is ~3 ns too
+  long because the delayed phase also turns ON adv after the early one (measured: window =
+  T/2 - no - 2 adv within 0.07 ns).
 
 Testbench (test_clockgen_nonoverlap / test_phi2_window): `clkgen` driven by an ideal mod_clk
 at loop.fs_hz (clockgen.edge_ns edges). Each phase output is loaded with clockgen.load_ff
@@ -49,6 +53,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
+import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ANALOG = os.path.dirname(HERE)
@@ -133,12 +138,23 @@ def phase_timing(d, vdd, t_fall, t_rise):
         r[f"no50_{tag}"] = (on_b50 - _off50(d, a + "d", t0, vdd)) * 1e9
         r[f"adv{tag}"] = (_off_start(d, a + "d", t0, vdd) - _off_strict(d, a, t0, vdd)) * 1e9
         r[f"adv50_{tag}"] = (_off50(d, a + "d", t0, vdd) - _off50(d, a, t0, vdd)) * 1e9
-        r[f"win{tag}"] = T_HALF * 1e9 - r[f"no50_{tag}"] - r[f"adv50_{tag}"]
+        # ruling R21: the charge-transfer window is measured directly. Charge moves only
+        # while BOTH the early phase (op-amp-side switch) and its delayed phase (input-side
+        # switch) conduct: from the later 50 % ON of the pair to the earlier 50 % OFF. The
+        # old formula T/2 - no50 - adv50 is kept as win_f (it misses that the delayed
+        # phase also turns ON adv after the early one). Phase 2's window is taken from the
+        # previous mod_clk fall (t0 - T_MOD for tag "12"), so it ends inside the record.
+        ts = t0 - T_MOD if tag == "12" else t0
+        start = max(_on50(d, b, ts, vdd), _on50(d, b + "d", ts, vdd))
+        end = min(_off50(d, b, start, vdd), _off50(d, b + "d", start, vdd))
+        r[f"win{tag}"] = (end - start) * 1e9
+        r[f"win_f{tag}"] = T_HALF * 1e9 - r[f"no50_{tag}"] - r[f"adv50_{tag}"]
     r["no_min"] = min(r["no12"], r["no21"])
     r["adv_min"] = min(r["adv12"], r["adv21"])
     r["no50_max"] = max(r["no50_12"], r["no50_21"])
     r["adv50_max"] = max(r["adv50_12"], r["adv50_21"])
     r["win_min"] = min(r["win12"], r["win21"])
+    r["win_f_min"] = min(r["win_f12"], r["win_f21"])
     return r
 
 
@@ -293,6 +309,7 @@ def test_ports_stdcells_and_area():
     assert clockgen.area_um2() <= S["clockgen.area_um2_max"]
 
 
+@pytest.mark.slow
 def test_clockgen_nonoverlap():
     """Minimums (strict) at every corner x temp x VDD; maximums (50 %) at VDD 3.3 V."""
     g = phases_grid()
@@ -306,14 +323,18 @@ def test_clockgen_nonoverlap():
     assert not bad, bad
 
 
+@pytest.mark.slow
 def test_phi2_window():
-    """R16 binding check: T/2 - nonoverlap - advance (50 %) >= ota1.settle_half_bias_ns_max
+    """R21 binding check: the measured charge-transfer window >= clockgen.window_ns_min and
+    >= ota1.settle_half_bias_ns_max + clockgen.window_guard_ns
     at every corner x temp x VDD, for both phases."""
     bad = {p: r["win_min"] for p, r in phases_grid().items()
-           if r["win_min"] < S["ota1.settle_half_bias_ns_max"]}
+           if r["win_min"] < max(S["clockgen.window_ns_min"],
+                                 S["ota1.settle_half_bias_ns_max"] + S["clockgen.window_guard_ns"])}
     assert not bad, bad
 
 
+@pytest.mark.slow
 def test_cmp_timing_contract():
     bad = {p: (r["ok"], r["setup_min"], r["hold_min"]) for p, r in cosim_grid().items()
            if not r["ok"] or r["setup_min"] < S["clockgen.setup_ns_min"]
@@ -321,6 +342,7 @@ def test_cmp_timing_contract():
     assert not bad, bad
 
 
+@pytest.mark.slow
 def test_fb_lead():
     bad = {p: (r["fb_lead_min"], r["glitch"]) for p, r in cosim_grid().items()
            if r["fb_lead_min"] < S["clockgen.fb_lead_ns_min"] or not r["glitch_ok"]}
@@ -346,18 +368,21 @@ def write_results(path=os.path.join(ANALOG, "results", "clockgen.txt")):
          f"strict = {F:.0%}/{1 - F:.0%} VDD (ruling R16)",
          f"# limits: nonoverlap strict >= {S['clockgen.nonoverlap_ns_min']}, 50 % (3.3 V) <= "
          f"{S['clockgen.nonoverlap_ns_max']}; advance strict >= {S['clockgen.advance_ns_min']},"
-         f" 50 % (3.3 V) <= {S['clockgen.advance_ns_max']}; phi2 window >= "
-         f"{S['ota1.settle_half_bias_ns_max']}; setup >= {S['clockgen.setup_ns_min']}, hold >= "
+         f" 50 % (3.3 V) <= {S['clockgen.advance_ns_max']}; charge-transfer window (R21) >= "
+         f"{S['clockgen.window_ns_min']} and >= ota1.settle_half_bias_ns_max "
+         f"{S['ota1.settle_half_bias_ns_max']} + {S['clockgen.window_guard_ns']}; setup >= {S['clockgen.setup_ns_min']}, hold >= "
          f"{S['clockgen.hold_ns_min']}, fb_lead >= {S['clockgen.fb_lead_ns_min']} ns",
+         "# win_min: both phases of the pair conducting (R21); win_R16: the old T/2 - no50 -"
+         " adv50 formula, for comparison",
          f"# co-sim: mod_clk at clk + {S['clockgen.modclk_delay_ns']} ns, adc_fb + "
          f"{S['clockgen.fb_skew_ns']} ns more (ASSUMED)",
-         "# corner   T[C]  VDD  no_strict  no50_max  adv_strict  adv50_max  win_min  "
+         "# corner   T[C]  VDD  no_strict  no50_max  adv_strict  adv50_max  win_min  win_R16  "
          "setup  hold  fb_lead  sel_glitch[V]  P_clkgen[uW]"]
     for p in GRID:
         r, k = g[p], c[p]
         L.append(f"{p[0]:<8} {p[1]:>5}  {p[2]:.1f}  {r['no_min']:9.2f}  {r['no50_max']:8.2f}  "
                  f"{r['adv_min']:10.2f}  {r['adv50_max']:9.2f}  {r['win_min']:7.2f}  "
-                 f"{k['setup_min']:5.1f}  {k['hold_min']:4.1f}  {k['fb_lead_min']:7.2f}  "
+                 f"{r['win_f_min']:7.2f}  {k['setup_min']:5.1f}  {k['hold_min']:4.1f}  {k['fb_lead_min']:7.2f}  "
                  f"{k['glitch']:13.3f}  {r['p_uw']:12.0f}")
     for key, fn, lab, filt in (("no_min", min, "nonoverlap strict min", lambda p: True),
                                ("adv_min", min, "advance strict min", lambda p: True),
@@ -365,7 +390,7 @@ def write_results(path=os.path.join(ANALOG, "results", "clockgen.txt")):
                                 lambda p: p[2] == VDD_MAX),
                                ("adv50_max", max, "advance 50 % max (3.3 V)",
                                 lambda p: p[2] == VDD_MAX),
-                               ("win_min", min, "phi2 window min", lambda p: True)):
+                               ("win_min", min, "charge-transfer window min (R21)", lambda p: True)):
         v, w = _worst(g, key, fn, filt)
         L.append(f"# worst {lab}: {v:.2f} ns at {w[0]} {w[1]} C {w[2]} V")
     for key, lab in (("setup_min", "setup"), ("hold_min", "hold"), ("fb_lead_min", "fb_lead")):

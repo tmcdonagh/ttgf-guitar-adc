@@ -31,7 +31,10 @@ def test_timeout_leaves_no_container():
     net = "V1 a 0 sin(0 1 1meg)\nR1 a b 1k\nC1 b 0 1p\n.tran 1p 10\n.save v(b)\n"
     with pytest.raises(subprocess.TimeoutExpired):
         spice.run(net, timeout=5)
-    left = subprocess.run(["docker", "ps", "-q", "--filter", f"name={spice.CONTAINER_PREFIX}"],
+    # only this process's containers: a long loop campaign (Task 8) may be running beside it
+    import os
+    left = subprocess.run(["docker", "ps", "-q", "--filter",
+                           f"name={spice.CONTAINER_PREFIX}{os.getpid()}-"],
                           capture_output=True, text=True).stdout.strip()
     assert left == ""
 

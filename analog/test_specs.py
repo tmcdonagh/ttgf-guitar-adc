@@ -32,6 +32,7 @@ switches.rc_ns_max switches.vmin_v switches.vmax_v switches.area_um2_max
 clockgen.nonoverlap_ns_min clockgen.nonoverlap_ns_max
 clockgen.advance_ns_min clockgen.advance_ns_max clockgen.setup_ns_min
 clockgen.area_um2_max clockgen.strict_frac clockgen.load_ff clockgen.edge_ns
+clockgen.window_guard_ns clockgen.window_ns_min
 clockgen.fb_skew_ns clockgen.modclk_delay_ns clockgen.hold_ns_min clockgen.fb_lead_ns_min
 comparator.load_ff
 bias.spread_pct_max bias.iref_ua bias.area_um2_max
@@ -43,6 +44,10 @@ inbuf.area_um2_max
 probebuf.load_pf probebuf.load_kohm probebuf.area_um2_max
 loop.cs_ff loop.ci_ff loop.cdac_ff loop.vrefp_v loop.vcm_v loop.vrefn_v
 loop.fs_hz loop.sndr_db_typ_min loop.sndr_db_corner_min loop.area_um2_max
+loop.clkgen_delta_db_max loop.cm_offset_mv loop.cm_offset_db_max loop.idle_tone_dbfs_max
+loop.overload_in_dbfs loop.recovery_us_max loop.recovery_mean_max loop.cs2_ff loop.ci2_ff
+loop.cdac2_ff loop.cp_ff loop.fs_vpk_diff loop.band_lo_hz loop.band_hi_hz
+loop.rec_typ_samples loop.rec_short_samples loop.rec_clkgen_samples loop.reltol_delta_db_max
 """.split()
 
 ANALOG_BUDGET_UM2 = 85_000      # Plan 2 global constraint
@@ -77,15 +82,24 @@ def test_area_allocation_within_budget(s):
 
 def test_ota1_settling_uses_the_real_budget(s):
     t_half = 0.5 / s["loop.fs_hz"] * 1e9
+    # R21/R23: charge moves while both phases of the pair conduct; the delayed phase turns
+    # on adv after the early one, so the window at the maxima is T/2 - no - 2 adv
     window = (t_half - s["clockgen.nonoverlap_ns_max"]
-              - s["clockgen.advance_ns_max"] - s["comparator.t_ns_max"])
+              - 2 * s["clockgen.advance_ns_max"] - s["comparator.t_ns_max"])
     assert s["ota1.settle_ns_max"] <= window
     assert s["ota2.settle_ns_max"] <= window
     assert s["clockgen.nonoverlap_ns_min"] <= s["clockgen.nonoverlap_ns_max"]
     assert s["clockgen.advance_ns_min"] <= s["clockgen.advance_ns_max"]
-    # ruling R16: the phi2 window at the maxima still holds the half-bias settle
-    assert (t_half - s["clockgen.nonoverlap_ns_max"] - s["clockgen.advance_ns_max"]
-            >= s["ota1.settle_half_bias_ns_max"])
+    # ruling R21: the half-bias settle limit sits a guard below the MEASURED charge-transfer
+    # window (both phases of the p2 / p2d pair conducting, test_clockgen.test_phi2_window).
+    # That window is T/2 - no - 2 adv; at the 50 % maxima (6 / 4 ns, 3.3 V) the formula gives
+    # 67.4 ns, below window_ns_min, so the maxima alone do not bound it: the measured window
+    # is the binding check. The window cannot exceed the formula at the strict minimums.
+    assert (s["ota1.settle_half_bias_ns_max"] + s["clockgen.window_guard_ns"]
+            <= s["clockgen.window_ns_min"])
+    assert s["clockgen.window_guard_ns"] >= 0.5
+    assert (s["clockgen.window_ns_min"] <= t_half - s["clockgen.nonoverlap_ns_min"]
+            - 2 * s["clockgen.advance_ns_min"])
 
 
 def test_loop_scaling(s):
@@ -142,19 +156,19 @@ def test_ota1_load_and_settling_consistent(s):
 
 
 def test_ota1_half_bias_settling_consistent(s):
-    """Review focus 4: at -50 % bias OTA1 still settles to
-    settle_half_bias_pct inside the real phi2 window (half period minus the
-    worst non-overlap and advance), slewing at I_tail/2 / 2 / CL per output
-    (R12) with gm at gm_half_bias_frac."""
-    t_half = 0.5 / s["loop.fs_hz"] * 1e9
+    """Review focus 4 / ruling R21: at the bias block's low limit (-bias.i_spread_lo_pct_max
+    = -45 %) OTA1 still settles to settle_half_bias_pct within settle_half_bias_ns_max (the
+    measured window minus a guard), slewing at lo x I_tail / 2 / CL per output (R12) with gm
+    at gm_half_bias_frac (ASSUMED at -50 %) scaled to lo by gm ~ I^0.75 (its comment)."""
     assert s["ota1.settle_half_bias_ns_max"] <= (
-        t_half - s["clockgen.nonoverlap_ns_max"] - s["clockgen.advance_ns_max"])
+        s["clockgen.window_ns_min"] - s["clockgen.window_guard_ns"])
+    lo = 1 - s["bias.i_spread_lo_pct_max"] / 100
     cs, cd, cp, ci = (s["loop.cs_ff"], s["loop.cdac_ff"], s["loop.cp_ff"],
                       s["loop.ci_ff"])
     beta = ci / (ci + cs + cd + cp)
     tau_ns = 1e3 / (2 * math.pi * s["ota1.gbw_mhz_min"]
-                    * s["ota1.gm_half_bias_frac"] * beta)
-    sr_half = s["ota1.i_tail_ua"] / 4 / s["ota1.cl_pf"]          # V/us
+                    * s["ota1.gm_half_bias_frac"] * (lo / 0.5) ** 0.75 * beta)
+    sr_half = lo * s["ota1.i_tail_ua"] / 2 / s["ota1.cl_pf"]     # V/us
     t_slew = s["ota1.step_vpk_diff"] / 2 / sr_half * 1e3
     t = tau_ns * math.log(100 / s["ota1.settle_half_bias_pct"]) + t_slew
     assert t <= s["ota1.settle_half_bias_ns_max"]

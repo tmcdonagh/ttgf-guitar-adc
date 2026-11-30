@@ -139,6 +139,7 @@ def startup():
     return startup_grid()
 
 
+@pytest.mark.slow
 def test_bias_startup(startup):
     """VDD 0 -> 3.3 V in bias.vdd_ramp_us; every output within +-bias.startup_tol_pct of
     its DC value by bias.startup_us_max, over the 15-point corner cross x -40/27/125 C, and
@@ -158,6 +159,7 @@ def grid():
     return spread_grid()
 
 
+@pytest.mark.slow
 def test_fom_replica_density(grid):
     """The replica sits at its planned operating point at nominal: ID within 5 % of
     bias.fom_id_ua and gm/ID within 10 % of bias.fom_gm_id."""
@@ -167,6 +169,7 @@ def test_fom_replica_density(grid):
     assert g / i == pytest.approx(S["bias.fom_gm_id"], rel=0.10)
 
 
+@pytest.mark.slow
 def test_bias_spread(grid):
     """Rulings R6/R9/R7: gm of the OTA1 input-device replica (fed from ibn_ota1 through the
     PMOS tail mirror) within bias.spread_pct_max of its nominal value over the 15-point
@@ -177,6 +180,7 @@ def test_bias_spread(grid):
     assert worst <= lim, f"worst gm spread {worst:.1%}"
 
 
+@pytest.mark.slow
 def test_bias_current_spread(grid):
     """Rulings R6/R7: raw output currents vs their spec value over the same grid, within
     -bias.i_spread_lo_pct_max / +bias.i_spread_hi_pct_max."""

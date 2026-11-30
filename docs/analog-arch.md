@@ -114,7 +114,7 @@ window that OTA1 gets is:
 | − non-overlap (worst case) | 6 | `clockgen.nonoverlap_ns_max` (50 % points, VDD 3.3 V; min 1.5 at strict points, ruling R16) |
 | − bottom-plate advance (worst case) | 4 | `clockgen.advance_ns_max` (50 % points, VDD 3.3 V; min 0.6 at strict points, ruling R16) |
 | − comparator decision | 5 | `comparator.t_ns_max` |
-| **= OTA1/OTA2 settle window** | **66** (66.38 rounded down) | `ota1.settle_ns_max`, `ota2.settle_ns_max` |
+| **= OTA1/OTA2 settle window** | **66** (66.38 rounded down); **62** since R23 (the delayed phase also turns on `adv` late: 81.38 − 6 − 2 × 4 − 5 = 62.4) | `ota1.settle_ns_max`, `ota2.settle_ns_max` |
 
 The comparator time comes out of φ2 as the brief asks, even though our
 comparator runs in φ1. Treat those 5 ns as margin. It also covers the
@@ -124,7 +124,7 @@ switch is gated by (φ2 AND `adc_fb`). If the select glitched while the
 switch was on, a reference would take a bit-dependent kick, which is
 exactly the error decision (b) removes.
 
-What OTA1 needs to settle to 0.1 % in 66 ns (checked by
+What OTA1 needs to settle to 0.1 % in 66 ns (62 ns since R23; checked by
 `analog/test_specs.py`):
 
 - Load per side about 1.19 pF: Ci in series with (Cs + Cdac + Cp) = 0.70,
@@ -141,6 +141,19 @@ What OTA1 needs to settle to 0.1 % in 66 ns (checked by
   do. When part of the window is spent slewing, what is left after the
   slew depends on the step size, so it is distortion in int1 (input
   referred), not a gain error.
+- **Ruling R21 (Task 8 update):** charge moves only while both phases of
+  the pair conduct: p2 (the op-amp-side switch) and p2d (the input side).
+  The delayed phase also turns on `adv` after the early one, so the real
+  window is T/2 − no − 2·adv. `test_clockgen.test_phi2_window` now measures
+  it directly. The worst point is 68.37 ns at ss, 125 °C, 3.0 V; the R16
+  formula gave 71.75 ns there. So `clockgen.window_ns_min` = 68.3 and
+  `ota1.settle_half_bias_ns_max` = 67.8 (≥ 0.5 ns guard,
+  `clockgen.window_guard_ns`). The stress moves from −50 % to the bias
+  block's measured low limit, −`bias.i_spread_lo_pct_max` = −45 %. The
+  bias block's measured low end is −39.2 %. At the 50 % maximums
+  (6 / 4 ns) the corrected formula gives only 67.4 ns, so the measured
+  window, not the maxima, is the binding check. The numbers in the
+  bullets below are the Task 3/6 −50 % derivation.
 - At −50 % bias the slew rate halves, and gm falls to about 0.6×
   (`ota1.gm_half_bias_frac`, an assumption). At gm/ID ≈ 12 the devices
   are in moderate inversion, where gm ∝ I^0.75, worse than the
@@ -591,8 +604,8 @@ digital's routing margin). Moving Cs to 750 fF (+9k) or doubling OTA1
 | block | headline limits |
 |---|---|
 | loop | fs 6.144 MHz; Cs/Ci/Cdac 500/2000/375 fF; Cs2/Ci2/Cdac2 125/500/46.9 fF; VREFP/VCM/VREFN 2.85/1.65/0.45 V; FS 1.8 V pk diff; SNDR ≥ 84 typ, ≥ 80 corners |
-| ota1 | ≥ 60 dB over ±0.8 V/side; GBW ≥ 55 MHz at 1.3 pF; PM ≥ 60°; SR ≥ 30 V/µs per output (I_tail/2/CL); 0.1 % in ≤ 66 ns (and in ≤ 71 ns at −50 % bias); ≤ 11 µV rms in band (R11); tail 120 µA (1.5 × ibn_ota1) |
-| ota2 | scale 0.25 (20 µA tail); ≥ 50 dB; GBW ≥ 30 MHz at 0.3 pF; 1 % in ≤ 66 ns |
+| ota1 | ≥ 60 dB over ±0.8 V/side; GBW ≥ 55 MHz at 1.3 pF; PM ≥ 60°; SR ≥ 30 V/µs per output (I_tail/2/CL); 0.1 % in ≤ 62 ns (R23; and in ≤ 67.8 ns at −45 % bias, R21); ≤ 11 µV rms in band (R11); tail 120 µA (1.5 × ibn_ota1) |
+| ota2 | scale 0.25 (20 µA tail); ≥ 50 dB; GBW ≥ 30 MHz at 0.3 pF; 1 % in ≤ 62 ns (R23) |
 | cmfb | 200 mV CM step: monotonic (≤ 5 % overshoot), 1 % in ≤ 3 µs; CM within ±20 mV |
 | comparator | ±100 µV in ≤ 5 ns; hysteresis ≤ 1 mV; offset ≤ 20 mV |
 | switches | Ron·C ≤ 1.5 ns over 0.3-3.0 V |

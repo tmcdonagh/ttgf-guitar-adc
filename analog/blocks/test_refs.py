@@ -227,6 +227,7 @@ def test_ladder_current():
     assert -d["i(vdd)"] == pytest.approx(S["refs.i_ladder_ua"] * 1e-6 + i_div, rel=0.05)
 
 
+@pytest.mark.slow
 def test_refs_values():
     """With the Cdac kick running, VREFP/VCM/VREFN at the sampling edge (mean over the
     measured cycles, i.e. incl. the average-load droop) within refs.tol_mv of loop.*_v,
@@ -241,6 +242,7 @@ def test_refs_values():
         assert abs((m["vrefp"] + m["vrefn"]) / 2 - m["vcm"]) <= cm, (pt, m)
 
 
+@pytest.mark.slow
 def test_refs_recovery():
     """Ruling R2: the bit-pattern-dependent part of VREFP - VREFN at the sampling edge
     (after a 1 vs after a 0 bit, lags 0-3) <= refs.recovery_lsb_max 16-bit LSB; the
@@ -258,6 +260,7 @@ def test_refs_recovery_detects_bit_dependence():
     assert dep > 10 * S["refs.recovery_lsb_max"] * LSB_SPREAD_V, dep / LSB_SPREAD_V
 
 
+@pytest.mark.slow
 def test_refs_decap():
     """MOS decaps >= refs.decap_diff_pf / refs.decap_vcm_pf at their bias, 15-point cross,
     -40/27/125 C, VDD 3.0 V (lowest bias)."""
@@ -266,6 +269,7 @@ def test_refs_decap():
         assert cv >= S["refs.decap_vcm_pf"], (pt, cv)
 
 
+@pytest.mark.slow
 def test_vcm_noise():
     """Rulings R4/R8: in-band VCM noise with refs.vcm_ext_uf_min on ua[2] behind
     refs.pad_path_r_ohm, resistor noise + refs.vdpwr_noise_uvrms of white in-band VDPWR
@@ -274,6 +278,7 @@ def test_vcm_noise():
         assert np.hypot(n_lad, n_sup) <= S["refs.vcm_noise_uvrms_max"], (pt, n_lad, n_sup)
 
 
+@pytest.mark.slow
 def test_vcm_psrr():
     """Rulings R4/R8: VDPWR -> VCM >= refs.vcm_psrr_db_min at refs.vcm_psrr_f_hz with the
     pad path R (the loop.band_lo_hz value is reported in refs.txt, not asserted)."""

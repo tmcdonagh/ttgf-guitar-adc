@@ -22,3 +22,5 @@ test/results*.xml
 analog/results/**/*.raw
 analog/results/**/*.log
 *.raw
+# Task 8 loop-transient cache (analog/sim/loop_tb.py)
+.cache/

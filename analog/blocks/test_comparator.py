@@ -33,6 +33,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
+import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ANALOG = os.path.dirname(HERE)
@@ -160,18 +161,21 @@ def test_ports_and_area():
     assert comparator.area_um2() <= S["comparator.area_um2_max"]
 
 
+@pytest.mark.slow
 def test_comparator_resolution():
     bad = {p: r for p, r in res_grid().items()
            if not r["ok"] or r["t_max"] > S["comparator.t_ns_max"] * 1e-9}
     assert not bad, bad
 
 
+@pytest.mark.slow
 def test_comparator_hysteresis():
     bad = {p: r for p, r in hyst_grid().items()
            if not r["bound_uv"] < S["comparator.hyst_uv_max"]}
     assert not bad, bad
 
 
+@pytest.mark.slow
 def test_comparator_half_bias():
     """Self-biased StrongARM: no bias port (nothing a -50 % bias could starve); the
     resolution spec still holds at the lowest supply, VDD 3.0 V, everywhere."""

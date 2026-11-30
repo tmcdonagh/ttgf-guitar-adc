@@ -120,6 +120,41 @@ def run(netlist: str, corner: str = "typical", temp: float = 27, vdd: float = 3.
         shutil.rmtree(d, ignore_errors=True)
 
 
+def run_ctl(netlist: str, vectors, corner: str = "typical", temp: float = 27,
+            vdd: float = 3.3, timeout: float = 600,
+            res_corner: str | None = None) -> dict[str, np.ndarray]:
+    """Like run(), but through an ngspice .control block: `run`, then `write` only `vectors`
+    (e.g. ["v(bit)", "v(x.o1p)"]) to a binary rawfile. Use it for long transients with
+    `.options interp`: interp only thins the IN-MEMORY vectors (the -r rawfile that run()
+    streams gets a row per internal time step whatever interp says). The netlist still
+    carries its own .tran and .save lines (.save limits what ngspice keeps in memory)."""
+    if corner not in CORNERS:
+        raise ValueError(f"corner {corner!r} not in {CORNERS}")
+    d = tempfile.mkdtemp(prefix="spice_", dir="/tmp")
+    try:
+        cir, raw = os.path.join(d, "deck.cir"), os.path.join(d, "out.raw")
+        ctl = ("\n.control\nset filetype=binary\nrun\n"
+               f"write {raw} {' '.join(vectors)}\nquit\n.endc\n")
+        with open(cir, "w") as f:
+            f.write(_deck(netlist + ctl, corner, temp, vdd, res_corner))
+        name = f"{CONTAINER_PREFIX}{os.getpid()}-{uuid.uuid4().hex[:8]}"
+        try:
+            p = subprocess.run([IIC, "ngspice", "-n", "-b", "-o", os.path.join(d, "log"), cir],
+                               capture_output=True, text=True, timeout=timeout,
+                               env={**os.environ, "IIC_NAME": name})
+        except BaseException:
+            subprocess.run(["docker", "kill", name], capture_output=True)
+            raise
+        log = ""
+        if os.path.exists(os.path.join(d, "log")):
+            log = open(os.path.join(d, "log")).read()
+        if p.returncode != 0 or not os.path.exists(raw) or os.path.getsize(raw) == 0:
+            raise SpiceError(f"ngspice failed (rc={p.returncode})\n{p.stderr[-2000:]}\n{log[-3000:]}")
+        return read_raw(raw)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def sweep(netlist_fn: Callable[..., str], corners=CORNERS, temps=(27,), vdds=(3.3),
           jobs: int = 2) -> list[tuple[str, float, float, dict]]:
     """Run netlist_fn(corner, temp, vdd) over the grid; returns (corner, temp, vdd, data).

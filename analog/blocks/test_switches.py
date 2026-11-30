@@ -19,6 +19,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
+import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ANALOG = os.path.dirname(HERE)
@@ -72,6 +73,7 @@ def test_ports_and_area():
     assert switches.area_um2() <= S["switches.area_um2_max"]
 
 
+@pytest.mark.slow
 def test_tg_ron_over_swing():
     bad = {p: r for p, r in ron_grid().items() if r["ron_max"] * C_SW
            > S["switches.rc_ns_max"] * 1e-9}
