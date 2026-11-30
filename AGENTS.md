@@ -36,6 +36,9 @@ Full commands, tool versions and gotchas: `docs/flow-notes.md`.
   block grids and the Task 8 loop transients): `.venv/bin/pytest model/ scripts/ analog/ -m "not slow" -q`.
   Full (all, incl. `slow`; many hours, the loop runs are cached in `.cache/loop/`):
   `.venv/bin/pytest model/ scripts/ analog/ -q`. Marker registered in `pytest.ini`.
+- Task 8 loop campaign (`analog/sim/loop_campaign.py`, log `.cache/loop/campaign.log`) runs ONE
+  simulation at a time; while its pid (`.cache/loop/campaign.pid`) is alive, test_loop's grids drop to
+  1 job, so campaign + tests stay within the two-heavy-job rule.
 - Hard dependency: a sibling checkout of the B7 pedal at
   `../tt26d-guitar-pedal` (tested with B7 1d9c5b8). `test/Makefile` compiles B7's RTL
   for the I2S co-simulation (`test_i2s`) and `test/vectors.py` reads B7's

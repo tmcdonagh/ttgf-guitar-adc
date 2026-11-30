@@ -63,8 +63,20 @@ def tone(n_out):
     return L.Tone(AMP, L.f0(n_out))
 
 
+def _jobs():
+    """JOBS, or 1 while the loop campaign (analog/sim/loop_campaign.py) is alive: it holds
+    one simulation slot, and the repo rule is <= 2 heavy jobs in total."""
+    try:
+        pid = int(open(os.path.join(L.CACHE_DIR, "campaign.pid")).read())
+        if os.path.exists(f"/proc/{pid}"):
+            return 1
+    except (OSError, ValueError):
+        pass
+    return JOBS
+
+
 def _pmap(fn, pts):
-    with ThreadPoolExecutor(max_workers=JOBS) as ex:
+    with ThreadPoolExecutor(max_workers=_jobs()) as ex:
         return list(ex.map(fn, pts))
 
 
@@ -180,7 +192,51 @@ def idle_tone_dbfs(bits):
     return float(20 * np.log10(X[m].max() + 1e-30))
 
 
+# ---------------------------------------------------------------- paired-run metrics (R25)
+def swing_stats(r, lead=64):
+    """(max |x1|, mean x1, max |x2|, mean x2) [V diff] over the stored points after lead."""
+    x1, x2 = r["x1"][lead:], r["x2"][lead:]
+    return (float(np.abs(x1).max()), float(x1.mean()), float(np.abs(x2).max()),
+            float(x2.mean()))
+
+
+def pair_agrees(a, b):
+    """R25 co-metric: integrator peak swing within loop.pair_peak_tol_v and mean within
+    loop.pair_mean_tol_v, for x1 and x2 (from the cached x1 / x2 at every stored point)."""
+    sa, sb = swing_stats(a), swing_stats(b)
+    tol = (S["loop.pair_peak_tol_v"], S["loop.pair_mean_tol_v"]) * 2
+    return all(abs(p - q) <= t for p, q, t in zip(sa, sb, tol))
+
+
+def sigma_diff_twin(n_out, noise, seeds=range(16)):
+    """sigma [dB] of the difference of two independent SNDR estimates (sqrt 2 x the per-run
+    std) of the behavioural twin at n_out samples. noise=True: kT/C (arch_noise_params,
+    ota=False); False: noiseless loop with a 1 nF kT/C dither (in-band ~0.2 uV, far below
+    the quantization noise) so that the seeds are independent realizations."""
+    from model import study
+    from model.adc_behav import NoiseParams, adc_modulate
+    p = (study.arch_noise_params(S, ota=False) if noise else
+         NoiseParams(swing=S["loop.fs_vpk_diff"], v_clip=S["ota1.swing_vpk_diff"],
+                     c_samp=1e-9))
+    t = np.arange(L.n_bits(n_out)) / L.FS_MOD
+    x = AMP * np.sin(2 * np.pi * L.f0(n_out) * t)
+    v = [L.sndr(adc_modulate(x, p, seed=k), n_out) for k in seeds]
+    return float(np.std(v, ddof=1) * math.sqrt(2))
+
+
 # ---------------------------------------------------------------- fast tests
+def test_sigma_diff_specs():
+    """The R25 sigma_diff values in specs.yaml are the twin's (16 seeds), to 0.1 dB."""
+    assert sigma_diff_twin(N_CLK, False) == pytest.approx(S["loop.clkgen_sigma_diff_db"],
+                                                          abs=0.1)
+    assert sigma_diff_twin(N_SHORT, True) == pytest.approx(S["loop.cm_sigma_diff_db"],
+                                                           abs=0.1)
+
+
+def test_pair_agrees_metric():
+    r = dict(x1=np.full(100, 0.5), x2=np.full(100, 0.2))
+    assert pair_agrees(r, dict(x1=r["x1"] + 0.004, x2=r["x2"]))
+    assert not pair_agrees(r, dict(x1=r["x1"] * 1.2, x2=r["x2"]))
 def test_dsm_ports():
     for clocks, extra in (("clkgen", ()), ("ideal", modulator.PHASE_PORTS)):
         txt = modulator.netlist(clocks)
@@ -222,6 +278,7 @@ def test_deck_has_the_r8_vcm_network():
     d = L.deck(tone(N_SHORT), 256)
     assert "Xr vdd 0 vrefp vcm vrefn vcm_pad refs" in d
     assert f"Rpath vcm_pad padx {S['refs.pad_path_r_ohm']}" in d
+    assert f"Cext padx 0 {S['refs.vcm_ext_uf_min']}u" in d
     assert "trnoise(" in d
 
 
@@ -256,10 +313,14 @@ def test_sndr_corners():
 
 @slow
 def test_sndr_clkgen():
-    """Real clkgen vs ideal phases, typical, identical stimulus, noise off (deterministic)."""
-    d = (L.sndr(tone_run(N_CLK, clocks="clkgen", noise=False)["bits"], N_CLK)
-         - L.sndr(tone_run(N_CLK, noise=False)["bits"], N_CLK))
-    assert abs(d) <= S["loop.clkgen_delta_db_max"], d
+    """Real clkgen vs ideal phases, typical, identical stimulus, noise off. Not deterministic:
+    other clock edges give another bitstream, i.e. another realization of the shaped
+    quantization noise. R25: |delta| <= loop.clkgen_delta_db_max + 2 loop.clkgen_sigma_diff_db,
+    and the integrator swing co-metric (pair_agrees) must hold."""
+    a, b = tone_run(N_CLK, clocks="clkgen", noise=False), tone_run(N_CLK, noise=False)
+    d = L.sndr(a["bits"], N_CLK) - L.sndr(b["bits"], N_CLK)
+    assert abs(d) <= S["loop.clkgen_delta_db_max"] + 2 * S["loop.clkgen_sigma_diff_db"], d
+    assert pair_agrees(a, b), (swing_stats(a), swing_stats(b))
 
 
 @slow
@@ -280,11 +341,17 @@ def test_overload_recovery():
 
 @slow
 def test_input_cm_offset():
-    base = L.sndr(tone_run(N_SHORT)["bits"], N_SHORT)
+    """R25: |SNDR(cm) - SNDR(0)| <= loop.cm_offset_db_max + 2 loop.cm_sigma_diff_db (the
+    256-sample estimates scatter by ~1 dB each), plus the swing co-metric."""
+    r0 = tone_run(N_SHORT)
+    base = L.sndr(r0["bits"], N_SHORT)
     cm = S["loop.cm_offset_mv"] * 1e-3
+    lim = S["loop.cm_offset_db_max"] + 2 * S["loop.cm_sigma_diff_db"]
     for v in (cm, -cm):
-        s = L.sndr(tone_run(N_SHORT, cm_v=v)["bits"], N_SHORT)
-        assert base - s <= S["loop.cm_offset_db_max"], (v, base, s)
+        r = tone_run(N_SHORT, cm_v=v)
+        s = L.sndr(r["bits"], N_SHORT)
+        assert abs(base - s) <= lim, (v, base, s)
+        assert pair_agrees(r0, r), (v, swing_stats(r0), swing_stats(r))
 
 
 @slow
@@ -356,10 +423,14 @@ def _write_results(path, png):
           f"network), ideal phases at the R16 maxima unless noted; reltol {L.RELTOL:g} (R23)",
           f"# records (R20): typical {N_TYP}, corners / CM / idle {N_SHORT}, clkgen {N_CLK} "
           f"output samples (+{L.N_LEAD} lead); SNDR 1-sigma scatter (behavioural twin): "
-          "0.3 dB at 1024, 0.9 dB at 256, 1.3 dB at 128",
-          f"# all-in (R15/R22, binding): SNDR + g x OTA1 measured in-band noise (g = "
-          f"{noise_gain():.2f}) + folded OTA1 thermal ({ota1_folded_v(27) * 1e6:.1f} uV at 27 C);"
-          " literal R15: SNDR + OTA1 measured noise only",
+          "0.3 dB at 1024, 0.9 dB at 256, 1.3 dB at 128 (8 seeds; 16 seeds give ~1.1 at 256 and "
+          "128); paired-delta sigma_diff (R25, 16 seeds): "
+          f"clkgen {S['loop.clkgen_sigma_diff_db']} dB, CM {S['loop.cm_sigma_diff_db']} dB",
+          f"# all-in (R15/R22, binding, CONSERVATIVE): SNDR + g x OTA1 measured in-band noise "
+          f"(g = {noise_gain():.2f}) + folded OTA1 thermal ({ota1_folded_v(27) * 1e6:.1f} uV at "
+          "27 C); conservative because g = (Cs + Cdac + Cp)/Cs overstates the true LF noise gain"
+          " (~1.75) and the folded share double-counts the baseband white noise; literal R15: "
+          "SNDR + OTA1 measured noise only",
           f"# model references: study point (500 fF, m=4) {m['study']:.2f} dB; architecture "
           f"model kT/C only {m['arch_ktc']:.2f}, + OTA1 at spec {m['arch_ota']:.2f}; kT/C-only "
           f"twin on the {N_TYP} record {m['twin']:.2f} dB (seed std {m['twin_std']:.2f})",
@@ -372,14 +443,14 @@ def _write_results(path, png):
         s_typ = sn(typ, N_TYP)
         a_typ = allin(s_typ, "typical", 27)
         Lr += [f"SNDR {s_typ:.2f} dB  (f0 {L.f0(N_TYP):.1f} Hz, {N_TYP} samples, runtime {h(typ)})",
-               f"all-in {a_typ:.2f} dB (binding), literal R15 "
+               f"all-in {a_typ:.2f} dB (binding, conservative), literal R15 "
                f"{allin_r15_literal(s_typ, 'typical', 27):.2f} dB (limit "
                f"{S['loop.sndr_db_typ_min']:.0f})",
                f"swing: {_swing(typ)}",
                f"all-in - study = {a_typ - m['study']:+.2f} dB (checkpoint: miss > 3 dB); "
                f"transistor - twin = {s_typ - m['twin']:+.2f} dB"]
     Lr += ["", f"## corners ({N_SHORT} samples, ideal phases; R20 9-point grid)",
-           "# corner   T[C]  SNDR[dB]  OTA1[uV]  all-in[dB]  literal[dB]  runtime  swing"]
+           "# corner   T[C]  SNDR[dB]  OTA1[uV]  all-in(cons.)[dB]  literal[dB]  runtime  swing"]
     for c, t in GRID:
         r = _get(tone_run, N_SHORT, c, t)
         if r is None:
@@ -396,21 +467,27 @@ def _write_results(path, png):
               f" delta {sn(rb, N_SHORT) - sn(ra, N_SHORT):+.2f} dB -> reltol {L.RELTOL:g}")
     ck = _get(tone_run, N_CLK, clocks="clkgen", noise=False)
     ci = _get(tone_run, N_CLK, noise=False)
-    Lr += ["", f"## clkgen vs ideal phases (typical, {N_CLK} samples, noise off; limit +-"
-           f"{S['loop.clkgen_delta_db_max']} dB)"]
+    Lr += ["", f"## clkgen vs ideal phases (typical, {N_CLK} samples, noise off; R25 limit "
+           f"+-({S['loop.clkgen_delta_db_max']} + 2 x sigma_diff {S['loop.clkgen_sigma_diff_db']})"
+           " dB; not deterministic: other clock edges = another quantization-noise realization)"]
     Lr.append(f"clkgen {PEND if ck is None else f'{sn(ck, N_CLK):.2f} dB ({h(ck)})'}, ideal "
               f"{PEND if ci is None else f'{sn(ci, N_CLK):.2f} dB ({h(ci)})'}"
               + ("" if ck is None or ci is None else
-                 f", delta {sn(ck, N_CLK) - sn(ci, N_CLK):+.2f} dB"))
+                 f", delta {sn(ck, N_CLK) - sn(ci, N_CLK):+.2f} dB; swing co-metric "
+                 f"{'PASS' if pair_agrees(ck, ci) else 'FAIL'} (clkgen "
+                 + "/".join(f"{v:.3f}" for v in swing_stats(ck)) + ", ideal "
+                 + "/".join(f"{v:.3f}" for v in swing_stats(ci))
+                 + " V: max|x1|/mean x1/max|x2|/mean x2)"))
     cmv = S["loop.cm_offset_mv"] * 1e-3
-    Lr += ["", f"## input CM offset (typical, {N_SHORT} samples; cost limit "
-           f"{S['loop.cm_offset_db_max']} dB)"]
+    Lr += ["", f"## input CM offset (typical, {N_SHORT} samples; R25 limit +-("
+           f"{S['loop.cm_offset_db_max']} + 2 x sigma_diff {S['loop.cm_sigma_diff_db']}) dB)"]
     base = None if ra is None else sn(ra, N_SHORT)
     for v in (cmv, -cmv):
         r = _get(tone_run, N_SHORT, cm_v=v)
         Lr.append(f"{v * 1e3:+.0f} mV: " + (PEND if r is None or base is None else
                   f"{sn(r, N_SHORT):.2f} dB vs base {base:.2f} (cost "
-                  f"{base - sn(r, N_SHORT):+.2f} dB, {h(r)})"))
+                  f"{base - sn(r, N_SHORT):+.2f} dB, {h(r)}); swing co-metric "
+                  f"{'PASS' if pair_agrees(ra, r) else 'FAIL'}"))
     idle = _get(idle_run)
     Lr += ["", f"## idle (zero input, typical, {N_SHORT} samples; limit "
            f"{S['loop.idle_tone_dbfs_max']:.0f} dBFS)",

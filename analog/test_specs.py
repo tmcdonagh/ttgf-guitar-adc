@@ -48,6 +48,7 @@ loop.clkgen_delta_db_max loop.cm_offset_mv loop.cm_offset_db_max loop.idle_tone_
 loop.overload_in_dbfs loop.recovery_us_max loop.recovery_mean_max loop.cs2_ff loop.ci2_ff
 loop.cdac2_ff loop.cp_ff loop.fs_vpk_diff loop.band_lo_hz loop.band_hi_hz
 loop.rec_typ_samples loop.rec_short_samples loop.rec_clkgen_samples loop.reltol_delta_db_max
+loop.clkgen_sigma_diff_db loop.cm_sigma_diff_db loop.pair_peak_tol_v loop.pair_mean_tol_v
 """.split()
 
 ANALOG_BUDGET_UM2 = 85_000      # Plan 2 global constraint
