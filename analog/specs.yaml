@@ -268,6 +268,9 @@ inbuf:                   # guitar input buffer, ua[0] -> modulator +input
                          # dVT = A_VT / sqrt(W L)). The PDK has no mismatch model for
                          # nfet_06v0_nvt; this is nfet_06v0's par_vth (sm141064.ngspice fets_mm)
   avt_p_mv_um: 6.66      # R27: pfet_03v3 par_vth (sm141064.ngspice fets_mm), same convention
+  thd_handover_db_max: -65 # R27 accepted by Thomas 2026-12-19 for the first chip: THD at +-1.2 V
+                         # with the +-handover_sigma pair offset (measured worst -65.3 dB, ss);
+                         # thd_db_max still holds without the offset
   handover_sigma: 3      # R27: test_inbuf_handover_offset injects +-this x sigma between the
                          # native and PMOS pairs (sigma = RSS of both pairs' dVT sigma)
   loop_delta_db_max: 1   # Task 9 loop run with inbuf in front vs the direct run (typical,

@@ -22,7 +22,7 @@ import subprocess
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-TOP = "tt_um_tmcdonagh_codec"
+TOP = "tt_um_tmcdonagh_guitar_adc"
 MACRO = "spike_core"
 DEF = os.path.join(REPO, "def/tt_analog_2x2.def")
 MACRO_GDS = os.path.join(REPO, f"macro/{MACRO}/out/{MACRO}.gds")

@@ -15,7 +15,7 @@ B7 is the I2S master, as it will be on the real pedal.
 > kept below, marked, for that project. The ADC loop, clock, power, wiring
 > of the I2S/ADC signals and measurement steps 1-3 are unchanged.
 
-- Codec image: `build/tt_um_tmcdonagh_codec.bin`, sha256 `c299d13a…acfe`
+- Codec image: `build/tt_um_tmcdonagh_codec.bin` (the top's name then; now `tt_um_tmcdonagh_guitar_adc`), sha256 `c299d13a…acfe`
   (ADC-only; the earlier image with the DAC was `d7d45b3f…8056`)
   (rebuild with `fpga/build.sh`; pins in [docs/fpga.md](fpga.md)).
 - B7 image: `rev-b7a2.bin` (sha `92cdae61…`) on the existing B7 board, set up

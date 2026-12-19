@@ -13,7 +13,7 @@ module tb_top ();
   wire [7:0] uo, uio_out, uio_oe;
   wire sdout = uo[0], fb = uo[1], raw = uo[3], clip = uo[4], mod_clk = uo[5];
 
-  tt_um_tmcdonagh_codec u_top (
+  tt_um_tmcdonagh_guitar_adc u_top (
       .ui_in({3'b000, cfg_ext, ext, sdin, lrclk, bclk}), .uo_out(uo),
       .uio_in(8'h00), .uio_out(uio_out), .uio_oe(uio_oe), .ena(1'b1), .clk(clk),
       .rst_n(rst_n));

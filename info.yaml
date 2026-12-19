@@ -1,9 +1,9 @@
 # Tiny Tapeout project information
 project:
-  title:        "GF180 mono audio codec"      # Project title
+  title:        "Guitar ADC with I2S output"      # Project title
   author:       "tmcdonagh"      # Your name
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Mono I2S audio codec: delta-sigma ADC and DAC with a hardened digital core and on-chip analog"      # One line description of what your project does
+  description:  "Mono guitar ADC: on-chip input buffer, 2nd-order delta-sigma modulator and decimator, 48 kHz I2S output"      # One line description of what your project does
   language:     "Mixed-signal (Verilog + analog)" # other examples include Verilog, Amaranth, VHDL, etc
   clock_hz:     0       # Clock frequency in Hz (or 0 if not applicable)
 
@@ -15,7 +15,7 @@ project:
   uses_vapwr: false     # Set to true if your project uses the second analog power supply (VAPWR) in addition to VDPWR (3.3V)
 
   # Your top module name must start with "tt_um_". Make it unique by including your github username:
-  top_module:  "tt_um_tmcdonagh_codec"
+  top_module:  "tt_um_tmcdonagh_guitar_adc"
 
   # List your project's source files here. Source files must be in ./src and you must list each source file separately, one per line:
   source_files:        
@@ -57,7 +57,7 @@ pinout:
 
   # Analog pins - make sure to also set "analog_pins" above, else the pins won't be connected
   ua[0]: "spike: q, clk/2 toggle from the digital macro (later: guitar in)"
-  ua[1]: "spike: unused metal stub (later: audio out)"
+  ua[1]: "spike: unused metal stub (later: analog)"
   ua[2]: "spike: unused metal stub (later: mid-rail reference decoupling)"
   ua[3]: "spike: unused metal stub (later: output filter capacitor)"
   ua[4]: "spike: unused metal stub (later: optional probe)"

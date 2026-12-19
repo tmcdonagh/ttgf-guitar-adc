@@ -138,12 +138,12 @@ PDK). The Tcl does what TT's `magic_init_project.tcl` does, plus the macro:
 gds readonly true ; gds rescale false
 gds read macro/spike_core/out/spike_core.gds     # LibreLane cells kept byte-for-byte
 def read def/tt_analog_2x2.def                   # copy of tt-support-tools tech/gf180mcuD/def/analog (ad17dca)
-cellname rename tt_um_template tt_um_tmcdonagh_codec
+cellname rename tt_um_template tt_um_tmcdonagh_guitar_adc
 box 294.56um 101.92um ... ; getcell spike_core child 0 0
 paint metal2/via2/via3/metal4 ...                # routes, see below
 label VDPWR|VGND ... ; port make ; port use power|ground ; port class bidirectional
-gds write gds/tt_um_tmcdonagh_codec.gds
-lef write lef/tt_um_tmcdonagh_codec.lef -hide -pinonly
+gds write gds/tt_um_tmcdonagh_guitar_adc.gds
+lef write lef/tt_um_tmcdonagh_guitar_adc.lef -hide -pinonly
 ```
 
 All coordinates come from the macro LEF and the template DEF, with asserts.
@@ -171,7 +171,7 @@ as `<top>.v`, `pdk.json`), then:
 cd ~/tools/ttgf/tt-support-tools/precheck
 PDK_ROOT=~/.ciel/ciel/gf180mcu/versions/e8daeda73ca8f5814dbc0b11d1d05802251a3750 PDK=gf180mcuD \
   PATH=<repo>/scripts/tooling/bin-precheck:$PATH \
-  python precheck.py --gds <repo>/tt_submission/tt_um_tmcdonagh_codec.gds --tech gf180mcuD
+  python precheck.py --gds <repo>/tt_submission/tt_um_tmcdonagh_guitar_adc.gds --tech gf180mcuD
 ```
 
 (`venv-ll` provides gdstk / klayout python / yowasp-yosys / pyyaml.)
@@ -192,7 +192,7 @@ Result, 2026-11-28:
 | Analog pin check | pass |
 | Verilog syntax check | pass |
 
-`INFO: Precheck passed for .../tt_um_tmcdonagh_codec.gds!`
+`INFO: Precheck passed for .../tt_um_tmcdonagh_guitar_adc.gds!`
 
 ### 4. Top-level LVS (`scripts/lvs_top.sh`)
 
@@ -219,7 +219,7 @@ When Thomas pushes plan-1 (or main), the template's workflows run
 **`main` at run time** (not 21568ef) and uses Nix KLayout, so check:
 
 1. `gds` job green and the `tt_submission` artifact contains
-   `tt_um_tmcdonagh_codec.{gds,oas,lef,v}`; the PNG render step only warns on failure.
+   `tt_um_tmcdonagh_guitar_adc.{gds,oas,lef,v}`; the PNG render step only warns on failure.
 2. `precheck` job: the same 12 rows as the local table above, all passing. Compare
    the "Run precheck" log against `tt_submission/precheck_results.md` locally.
 3. If CI fails and local passes: `git -C ~/tools/ttgf/tt-support-tools log 21568ef..origin/main -- precheck tech/gf180mcuD`
@@ -307,7 +307,7 @@ Open rulings and decisions:
 - R5: the spike top leaves `uo_out` / `uio_out` / `uio_oe` undriven; the
   real top must drive all of them (codec_core or tie cells).
 - R21: `src/project.v` (the Task 1 spike top) and the digital stub
-  `src/tt_um_tmcdonagh_codec.v` share the module name; Plan 3 renames or
+  `src/tt_um_tmcdonagh_guitar_adc.v` share the module name; Plan 3 renames or
   replaces the spike top.
 - R22(b): DONE 2026-11-29, 2x2 GO (docs/area.md "Trial harden"): codec_core routes in 180k um^2 (cliff ~165k), ~51k left for analog. Original note: trial-harden `codec_core` (CTS, buffers, real utilization) before
   committing to 2x2; the as-built 104.1k um^2 of cells leaves ~16 % digital

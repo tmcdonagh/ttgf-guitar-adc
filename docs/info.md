@@ -9,9 +9,10 @@ You can also include images in this folder and reference them in the markdown. E
 
 ## How it works
 
-Work in progress. The finished chip is a mono I2S audio codec: delta-sigma
-ADC and DAC with a hardened digital core (I2S slave, decimator, DAC
-modulator) and hand-drawn analog on the same GF180 analog tile.
+Work in progress. The finished chip is a mono guitar ADC with I2S
+output: an input buffer and a 2nd-order delta-sigma modulator drawn by hand,
+next to a hardened digital core (decimator, I2S slave) on the same GF180
+analog tile.
 
 Current build (Task 1 spike): a LibreLane-hardened digital macro
 (`spike_core`, a free-running toggle flip-flop) sits inside the analog

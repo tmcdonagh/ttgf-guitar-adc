@@ -1,13 +1,15 @@
-# ttgf-codec
+# ttgf-guitar-adc
 
-GF180 mono audio codec for Tiny Tapeout (gf180mcuD, TT GF **analog** project,
-2x2 target, 3x2 fallback): a LibreLane-hardened digital macro (I2S slave,
+(Renamed from `ttgf-codec` 2026-12-19; the archive folder, and for now the local checkout, keep the old name.)
+
+GF180 mono guitar ADC with I2S output for Tiny Tapeout (gf180mcuD, TT GF **analog** project,
+2x2): a LibreLane-hardened digital macro (I2S slave,
 decimator, config; ADC only since Plan 2 Task 2, the DAC modulator
 src/dac_dsm.v is kept for a later project) next to hand-drawn analog (delta-sigma loop
-amplifiers, input buffer, output stage), all in one analog project built from
-TinyTapeout/ttgf-analog-template. Drop-in replacement for the B7 pedal's
-external codec and preamps (B7 = `/home/tom/dev/tt26d-guitar-pedal`).
-Top module `tt_um_tmcdonagh_codec`; digital macro `codec_core` (Task 1 used a
+amplifiers, input buffer), all in one analog project built from
+TinyTapeout/ttgf-analog-template. Replaces the ADC side of the B7 pedal's
+external codec, and its input preamp (B7 = `/home/tom/dev/tt26d-guitar-pedal`).
+Top module `tt_um_tmcdonagh_guitar_adc`; digital macro `codec_core` (Task 1 used a
 throw-away `spike_core`).
 
 ## Archive
@@ -39,6 +41,9 @@ Full commands, tool versions and gotchas: `docs/flow-notes.md`.
 - Task 8 loop campaign (`analog/sim/loop_campaign.py`, log `.cache/loop/campaign.log`) runs ONE
   simulation at a time; while its pid (`.cache/loop/campaign.pid`) is alive, test_loop's grids drop to
   1 job, so campaign + tests stay within the two-heavy-job rule.
+  Start or resume it as a user service, so it outlives the shell (a `nohup` start from an agent shell died):
+  `systemd-run --user --unit=adc-loop-campaign --working-directory="$PWD" --setenv=PATH="$PATH" "$PWD/.venv/bin/python" analog/sim/loop_campaign.py`;
+  finished runs are skipped.
 - Hard dependency: a sibling checkout of the B7 pedal at
   `../tt26d-guitar-pedal` (tested with B7 1d9c5b8). `test/Makefile` compiles B7's RTL
   for the I2S co-simulation (`test_i2s`) and `test/vectors.py` reads B7's

@@ -2,9 +2,9 @@ VERSION 5.7 ;
   NOWIREEXTENSIONATPIN ON ;
   DIVIDERCHAR "/" ;
   BUSBITCHARS "[]" ;
-MACRO tt_um_tmcdonagh_codec
+MACRO tt_um_tmcdonagh_guitar_adc
   CLASS BLOCK ;
-  FOREIGN tt_um_tmcdonagh_codec ;
+  FOREIGN tt_um_tmcdonagh_guitar_adc ;
   ORIGIN 0.000 0.000 ;
   SIZE 711.200 BY 325.360 ;
   PIN clk
@@ -479,6 +479,6 @@ MACRO tt_um_tmcdonagh_codec
         RECT 285.440 1.000 325.520 1.300 ;
         RECT 329.120 1.000 332.240 1.300 ;
   END
-END tt_um_tmcdonagh_codec
+END tt_um_tmcdonagh_guitar_adc
 END LIBRARY
 

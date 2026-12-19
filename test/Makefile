@@ -12,7 +12,7 @@ B7_SRC  = $(B7_DIR)/src
 B7_NEED = $(B7_SRC)/tt_um_tmcdonagh_guitar_pedal.v $(B7_DIR)/test/audio_in.wav
 B7_MISSING = $(filter-out $(wildcard $(B7_NEED)),$(B7_NEED))
 ifneq ($(B7_MISSING),)
-$(error B7 checkout missing ($(B7_MISSING)): clone tt26d-guitar-pedal next to ttgf-codec, see AGENTS.md "Build & test")
+$(error B7 checkout missing ($(B7_MISSING)): clone tt26d-guitar-pedal next to this repo, see AGENTS.md "Build & test")
 endif
 
 # Plain `make` / `make -B` runs every module (one sub-make each, own build
@@ -34,7 +34,7 @@ TOPLEVEL = tb_dsp
 else ifeq ($(MODULE),test_top)
 VERILOG_SOURCES += $(SRC_DIR)/mult.v $(SRC_DIR)/decim.v \
                    $(SRC_DIR)/i2s_slave.v $(SRC_DIR)/codec_core.v \
-                   $(SRC_DIR)/tt_um_tmcdonagh_codec.v
+                   $(SRC_DIR)/tt_um_tmcdonagh_guitar_adc.v
 VERILOG_SOURCES += $(PWD)/tb_top.v
 TOPLEVEL = tb_top
 else

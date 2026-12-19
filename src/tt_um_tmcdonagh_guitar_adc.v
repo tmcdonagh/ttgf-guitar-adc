@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: © 2026 Thomas McDonagh
 // SPDX-License-Identifier: Apache-2.0
 //
-// Digital-only stub top of the codec (cocotb and FPGA). Plan 3 replaces it
+// Digital-only stub top of the guitar ADC (cocotb and FPGA). Plan 3 replaces it
 // with the analog top. NOT listed in info.yaml; src/project.v (the Task 1
 // spike top) has the same module name for the committed spike GDS, so never
 // compile the two together.
@@ -16,7 +16,7 @@
 // The on-chip comparator does not exist here: adc_bit_int = adc_bit_ext.
 `default_nettype none
 
-module tt_um_tmcdonagh_codec (
+module tt_um_tmcdonagh_guitar_adc (
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,
     input  wire [7:0] uio_in,

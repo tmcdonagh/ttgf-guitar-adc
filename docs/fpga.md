@@ -2,7 +2,7 @@
 
 Build: `fpga/build.sh` (yosys `synth_ice40 -DSYNTH`, `nextpnr-ice40 --freq 12.5 --package sg48 --up5k`
 with `~/tools/tt/fpga/tt_fpga_fabricfoxv2.pcf`, `icepack`). Seed defaults to 10 (`SEED=n` to override).
-Output `build/tt_um_tmcdonagh_codec.bin` (untracked; `build/` is gitignored).
+Output `build/tt_um_tmcdonagh_guitar_adc.bin` (untracked; `build/` is gitignored).
 `src/project.v` (Task-1 structural analog spike top) defines the same top module name as the stub and is excluded from the build.
 
 ## Result (2026-11-29, seed 10; Plan 2 Task 2: ADC-only codec_core, pipelined decimator)

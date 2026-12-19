@@ -42,7 +42,7 @@ refs.tol_mv refs.recovery_lsb_max refs.i_ladder_ua refs.area_um2_max
 inbuf.gain inbuf.gain_hi inbuf.noise_uvrms_max inbuf.thd_db_max
 inbuf.area_um2_max inbuf.settle_ns_max inbuf.settle_pct inbuf.cl_ff inbuf.leak_na_max
 inbuf.thd_half_db_max inbuf.guitar_vpk inbuf.gain_tol_db inbuf.loop_delta_db_max
-inbuf.gain_sel_inert_db_max inbuf.avt_nat_mv_um inbuf.avt_p_mv_um inbuf.handover_sigma
+inbuf.gain_sel_inert_db_max inbuf.avt_nat_mv_um inbuf.avt_p_mv_um inbuf.handover_sigma inbuf.thd_handover_db_max
 probebuf.gain_err_pct_max probebuf.bw_mhz_min probebuf.vout_min_v probebuf.vout_max_v
 probebuf.cin_on_ff_max probebuf.cin_off_ff_max probebuf.off_leak_na_max
 probebuf.load_pf probebuf.load_kohm probebuf.area_um2_max

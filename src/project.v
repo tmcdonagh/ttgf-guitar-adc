@@ -13,7 +13,7 @@
 
 `default_nettype none
 
-module tt_um_tmcdonagh_codec (
+module tt_um_tmcdonagh_guitar_adc (
     input  wire       VGND,
     input  wire       VDPWR,    // 3.3v core power supply
 //    input  wire       VAPWR,    // second analog power supply (VAA)

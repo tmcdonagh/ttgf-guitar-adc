@@ -34,7 +34,7 @@ the leakage test checks that no current flows). Grid: 5 MOS corners x -40/27/125
   gain_sel = 1 equals gain at 0 within inbuf.gain_sel_inert_db_max).
 - test_inbuf_handover_offset (R27): +-inbuf.handover_sigma x sigma (Pelgrom, inbuf.avt_*)
   between the native and PMOS pairs, as a series source on the PMOS pair's `in` gate; THD at
-  +-1.2 V <= inbuf.thd_db_max at typical / ss / ff, 27 C, VDD 3.0 V.
+  +-1.2 V <= inbuf.thd_handover_db_max at typical / ss / ff, 27 C, VDD 3.0 V.
 - test_loop_inbuf_front: one Task 8 loop run (typical 27 C, loop.rec_short_samples, kT/C on,
   reltol 1e-4) with inbuf + inmux driving vinp, against the cached direct run of the same
   record: |delta SNDR| <= inbuf.loop_delta_db_max + 2 loop.cm_sigma_diff_db (ruling R25 form) and the integrator
@@ -311,14 +311,11 @@ def test_inbuf_settles_cs_kick():
 
 
 @pytest.mark.slow
-@pytest.mark.xfail(strict=True, reason="R27 result: a +-3 sigma N/P pair offset gives THD "
-                   "-65..-66 dB at +-1.2 V (limit inbuf.thd_db_max); reported, not redesigned "
-                   "(Task 9 report); ruling pending")
 def test_inbuf_handover_offset():
     """R27: a +-3 sigma offset between the native and PMOS pairs (the N/P hand-over step on
-    the bottom of +-1.2 V peaks) still meets inbuf.thd_db_max. KNOWN FAIL (xfail strict)."""
+    the bottom of +-1.2 V peaks) stays within the accepted inbuf.thd_handover_db_max."""
     bad = {p: r["thd_db"] for p, r in handover_grid().items()
-           if r["thd_db"] > S["inbuf.thd_db_max"]}
+           if r["thd_db"] > S["inbuf.thd_handover_db_max"]}
     assert not bad, (handover_sigma_v(), bad)
 
 

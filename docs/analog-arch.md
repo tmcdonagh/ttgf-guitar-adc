@@ -504,7 +504,8 @@ riskiest analog block.
   VGS, which tracks the native threshold). Within ±0.6 V of VCM only the
   native pair conducts. The N/P hand-over happens only on ±1.2 V peaks. It
   is smooth in simulation; R27's ±3σ pair-offset check (Pelgrom A_VT) is in
-  `test_inbuf_handover_offset`. The top of the range uses low-VDSAT PMOS folding sources
+  `test_inbuf_handover_offset`: the worst is -65.3 dB THD at ±1.2 V, accepted for
+  the first chip (2026-12-19, `inbuf.thd_handover_db_max` = -65). The top of the range uses low-VDSAT PMOS folding sources
   (their own diode, gm/ID ~11) whose drains sit ~0.1-0.15 V below VDD
   (R5). FR-13 (gain 2) is deferred per ruling R26: `gain_sel` is tied low
   and inert. Results: `analog/results/inbuf.txt`.
