@@ -51,13 +51,14 @@ OTA_PAIR_WL_UM2 = 8.5 * 1.0 * 4
 # precheck forbids, so MIM is NOT available in a TT tile (found 2026-11-29
 # via robertliu4/501-delta-sigma-adc; matches docs/flow-notes.md "Metal5 is
 # forbidden").  The PDK has no MOM model: values come from extraction.
-# ASSUMPTION: 0.5 fF/um^2 (the low end of the 0.5-1 fF/um^2 prior-art
-# estimate), +30 % footprint for unit-cap dummies / guard / spacing,
-# smallest practical unit 10 fF.
+# Plan 2 Task 10 extracted 0.789 fF/um^2 for the bare 125 fF unit and
+# 0.414 fF/um^2 for the routed int1 array with its dummies, so the footprint
+# factor is 1.91 (analog/results/momcap.txt; extraction, not silicon).
+# ASSUMPTION: smallest practical unit 10 fF.
 PDK = ("~/.ciel/ciel/gf180mcu/versions/54435919abffb937387ec956209f9cf5fd2dfbee"
        "/gf180mcuD/libs.tech")
-MOM_FF_UM2 = 0.5
-MOM_OVH = 1.30
+MOM_FF_UM2 = 0.789
+MOM_OVH = 1.91
 MOM_C_MIN = 10e-15
 
 # Digital (docs/area.md "ADC-only harden", Plan 2 Task 2): the hardened
@@ -534,8 +535,8 @@ def report(ideal, rows, path_md, png_name, sens=(), arch=None):
       "TTGF0P3_LPCAS_FC_OTA.gds.gz, measured with gdstk (`measure_ota_gds`). "
       f"Active (COMP) layer is {OTA_COMP_FRAC:.0%} of the bbox; the 50/50 "
       "fixed/scaling split is an assumption. |")
-    w(f"| Capacitors | MOM finger caps on Metal1-Metal4, ASSUMED "
-      f"{MOM_FF_UM2} fF/um^2, footprint x{MOM_OVH} for dummies/spacing, "
+    w(f"| Capacitors | MOM finger caps on Metal1-Metal4, EXTRACTED "
+      f"{MOM_FF_UM2} fF/um^2, footprint x{MOM_OVH} for routing/dummies/spacing, "
       f"smallest unit {MOM_C_MIN * 1e15:.0f} fF | MIM (cap_mim_2f0_m4m5) "
       "needs Via4/Metal5, forbidden in TT GF tiles; no PDK MOM model, so "
       "values come from extraction (prior art: robertliu4/"

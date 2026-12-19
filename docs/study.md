@@ -36,25 +36,25 @@ Only points whose op-amp is big enough to settle in half a clock (0.1 % in 81 ns
 
 | c_samp | op-amp m (I) | m needed | m2 | caps um^2 | analog um^2 | SNR @-6 dBFS | DR (-60 dBFS) | noise 15-24 kHz | spare of 85k budget | fits 2x2 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 20 fF | 4 (60 uA) | 2.8 | 8 | 416 | 30,006 | 73.2 dB | 79.1 dB | -83.6 dBFS | 65% | yes |
-| 20 fF | 8 (120 uA) | 2.8 | 8 | 416 | 44,190 | 73.8 dB | 79.8 dB | -83.9 dBFS | 48% | yes |
-| 20 fF | 16 (240 uA) | 2.8 | 8 | 416 | 72,556 | 74.1 dB | 80.1 dB | -83.8 dBFS | 15% | yes |
-| 50 fF | 4 (60 uA) | 2.0 | 4 | 838 | 25,743 | 78.4 dB | 84.4 dB | -87.8 dBFS | 70% | yes |
-| 50 fF | 8 (120 uA) | 2.0 | 4 | 838 | 39,927 | 78.9 dB | 84.8 dB | -87.4 dBFS | 53% | yes |
-| 50 fF | 16 (240 uA) | 2.0 | 4 | 838 | 68,293 | 79.0 dB | 85.1 dB | -87.5 dBFS | 20% | yes |
-| 100 fF | 2 (30 uA) | 2.0 | 4 | 1,658 | 19,552 | 81.2 dB | 87.3 dB | -89.5 dBFS | 77% | yes |
-| 100 fF | 4 (60 uA) | 2.0 | 4 | 1,658 | 26,644 | 81.9 dB | 87.9 dB | -89.5 dBFS | 69% | yes |
-| 100 fF | 8 (120 uA) | 2.0 | 4 | 1,658 | 40,828 | 82.3 dB | 88.4 dB | -89.3 dBFS | 52% | yes |
-| 100 fF | 16 (240 uA) | 2.0 | 4 | 1,658 | 69,194 | 82.5 dB | 88.4 dB | -89.5 dBFS | 19% | yes |
-| 200 fF | 4 (60 uA) | 2.2 | 4 | 3,315 | 28,467 | 84.7 dB | 90.8 dB | -90.7 dBFS | 67% | yes |
-| 200 fF | 8 (120 uA) | 2.2 | 4 | 3,315 | 42,651 | 85.1 dB | 91.0 dB | -90.5 dBFS | 50% | yes |
-| 200 fF | 16 (240 uA) | 2.2 | 4 | 3,315 | 71,018 | 85.2 dB | 91.1 dB | -90.7 dBFS | 16% | yes |
-| 500 fF | 4 (60 uA) | 3.3 | 4 | 8,288 | 33,937 | 87.3 dB | 93.3 dB | -91.2 dBFS | 60% | yes |
-| 500 fF | 8 (120 uA) | 3.3 | 4 | 8,288 | 48,121 | 87.6 dB | 93.6 dB | -91.6 dBFS | 43% | yes |
-| 500 fF | 16 (240 uA) | 3.3 | 4 | 8,288 | 76,487 | 87.8 dB | 93.5 dB | -91.3 dBFS | 10% | yes |
-| 1000 fF | 8 (120 uA) | 5.3 | 4 | 16,575 | 57,237 | 88.7 dB | 94.5 dB | -91.5 dBFS | 33% | yes |
-| 1000 fF | 16 (240 uA) | 5.3 | 4 | 16,575 | 85,604 | 88.9 dB | 94.5 dB | -91.6 dBFS | -1% | no |
-| 2000 fF | 16 (240 uA) | 9.3 | 4 | 33,150 | 103,836 | 89.5 dB | 95.2 dB | -91.9 dBFS | -22% | no |
+| 20 fF | 4 (60 uA) | 2.8 | 8 | 387 | 29,975 | 73.2 dB | 79.1 dB | -83.6 dBFS | 65% | yes |
+| 20 fF | 8 (120 uA) | 2.8 | 8 | 387 | 44,158 | 73.8 dB | 79.8 dB | -83.9 dBFS | 48% | yes |
+| 20 fF | 16 (240 uA) | 2.8 | 8 | 387 | 72,525 | 74.1 dB | 80.1 dB | -83.8 dBFS | 15% | yes |
+| 50 fF | 4 (60 uA) | 2.0 | 4 | 781 | 25,680 | 78.4 dB | 84.4 dB | -87.8 dBFS | 70% | yes |
+| 50 fF | 8 (120 uA) | 2.0 | 4 | 781 | 39,863 | 78.9 dB | 84.8 dB | -87.4 dBFS | 53% | yes |
+| 50 fF | 16 (240 uA) | 2.0 | 4 | 781 | 68,230 | 79.0 dB | 85.1 dB | -87.5 dBFS | 20% | yes |
+| 100 fF | 2 (30 uA) | 2.0 | 4 | 1,543 | 19,427 | 81.2 dB | 87.3 dB | -89.5 dBFS | 77% | yes |
+| 100 fF | 4 (60 uA) | 2.0 | 4 | 1,543 | 26,518 | 81.9 dB | 87.9 dB | -89.5 dBFS | 69% | yes |
+| 100 fF | 8 (120 uA) | 2.0 | 4 | 1,543 | 40,702 | 82.3 dB | 88.4 dB | -89.3 dBFS | 52% | yes |
+| 100 fF | 16 (240 uA) | 2.0 | 4 | 1,543 | 69,069 | 82.5 dB | 88.4 dB | -89.5 dBFS | 19% | yes |
+| 200 fF | 4 (60 uA) | 2.2 | 4 | 3,087 | 28,216 | 84.7 dB | 90.8 dB | -90.7 dBFS | 67% | yes |
+| 200 fF | 8 (120 uA) | 2.2 | 4 | 3,087 | 42,399 | 85.1 dB | 91.0 dB | -90.5 dBFS | 50% | yes |
+| 200 fF | 16 (240 uA) | 2.2 | 4 | 3,087 | 70,766 | 85.2 dB | 91.1 dB | -90.7 dBFS | 17% | yes |
+| 500 fF | 4 (60 uA) | 3.3 | 4 | 7,716 | 33,309 | 87.3 dB | 93.3 dB | -91.2 dBFS | 61% | yes |
+| 500 fF | 8 (120 uA) | 3.3 | 4 | 7,716 | 47,492 | 87.6 dB | 93.6 dB | -91.6 dBFS | 44% | yes |
+| 500 fF | 16 (240 uA) | 3.3 | 4 | 7,716 | 75,859 | 87.8 dB | 93.5 dB | -91.3 dBFS | 11% | yes |
+| 1000 fF | 8 (120 uA) | 5.3 | 4 | 15,433 | 55,980 | 88.7 dB | 94.5 dB | -91.5 dBFS | 34% | yes |
+| 1000 fF | 16 (240 uA) | 5.3 | 4 | 15,433 | 84,347 | 88.9 dB | 94.5 dB | -91.6 dBFS | 1% | yes |
+| 2000 fF | 16 (240 uA) | 9.3 | 4 | 30,865 | 101,323 | 89.5 dB | 95.2 dB | -91.9 dBFS | -19% | no |
 
 Noiseless reference: SNR 90.8 dB, DR 97.1 dB, 15-24 kHz noise -92.5 dBFS. Analog budget 85,000 um^2 (incl. guard rings, decap, routing; Plan 2); the 2x2 has 94.1k um^2 beside the 137,253 um^2 digital region. Noise averaged over 3 seeds per point: expect about +-0.2 dB scatter.
 
@@ -67,7 +67,7 @@ The column "noise 15-24 kHz" is the integrated PCM noise between 15 kHz and 24 k
 | Block | Model | Source |
 |---|---|---|
 | Op-amp (each integrator) | reference OTA bbox 37.995 x 56.560 um = 2,149 um^2 at m=1; area(m) = 2,149 x (0.5 + 0.5 m) | chennakeshavadasa/LPCAS_TTGF0P3_TP1 @ 823d255, cell `combined$1` in SCH/XSCHEM_LAYOUT/TTGF0P3_LPCAS_FC_OTA.gds.gz, measured with gdstk (`measure_ota_gds`). Active (COMP) layer is 27% of the bbox; the 50/50 fixed/scaling split is an assumption. |
-| Capacitors | MOM finger caps on Metal1-Metal4, ASSUMED 0.5 fF/um^2, footprint x1.3 for dummies/spacing, smallest unit 10 fF | MIM (cap_mim_2f0_m4m5) needs Via4/Metal5, forbidden in TT GF tiles; no PDK MOM model, so values come from extraction (prior art: robertliu4/501-delta-sigma-adc, 0.5-1 fF/um^2). |
+| Capacitors | MOM finger caps on Metal1-Metal4, EXTRACTED 0.789 fF/um^2, footprint x1.91 for routing/dummies/spacing, smallest unit 10 fF | MIM (cap_mim_2f0_m4m5) needs Via4/Metal5, forbidden in TT GF tiles; no PDK MOM model, so values come from extraction (prior art: robertliu4/501-delta-sigma-adc, 0.5-1 fF/um^2). |
 | Cap inventory | int1: Cs = c (shared with the DAC, R14), Ci = 4c; int2: Cs2 = c2 = max(c/4, 10 fF), Cdac2 = c2/2, Ci2 = 4 c2 | the loop scaling in model/adc_behav.py (integrators peak < 1 V) |
 | Comparator, switches, clocking | 1,074 um^2 (0.5 x OTA) | assumption |
 | Input buffer + reference buffer | 2 x op-amp at the first integrator's size, 2 x area(m1) | each must re-charge Cs every 81 ns, so they need the same speed as the integrator (raised from the brief's initial 2 x OTA after review). A large off-chip-style reference decap instead would be MOS decap at ~4 fF/um^2 (~2.5k um^2 per 10 pF). |
@@ -111,25 +111,25 @@ The hardened ADC-only `codec_core` takes a 137,253 um^2 region of the 231,396 um
 
 | c_samp, m | analog um^2 (study model) | budget used | spare |
 |---|---|---|---|
-| 20 fF, m=4 | 30,006 | 35% | 65% |
-| 20 fF, m=8 | 44,190 | 52% | 48% |
-| 20 fF, m=16 | 72,556 | 85% | 15% |
-| 50 fF, m=4 | 25,743 | 30% | 70% |
-| 50 fF, m=8 | 39,927 | 47% | 53% |
-| 50 fF, m=16 | 68,293 | 80% | 20% |
-| 100 fF, m=2 | 19,552 | 23% | 77% |
-| 100 fF, m=4 | 26,644 | 31% | 69% |
-| 100 fF, m=8 | 40,828 | 48% | 52% |
-| 100 fF, m=16 | 69,194 | 81% | 19% |
-| 200 fF, m=4 | 28,467 | 33% | 67% |
-| 200 fF, m=8 | 42,651 | 50% | 50% |
-| 200 fF, m=16 | 71,018 | 84% | 16% |
-| 500 fF, m=4 | 33,937 | 40% | 60% |
-| 500 fF, m=8 | 48,121 | 57% | 43% |
-| 500 fF, m=16 | 76,487 | 90% | 10% |
-| 1000 fF, m=8 | 57,237 | 67% | 33% |
-| 1000 fF, m=16 | 85,604 | 101% | -1% |
-| 2000 fF, m=16 | 103,836 | 122% | -22% |
+| 20 fF, m=4 | 29,975 | 35% | 65% |
+| 20 fF, m=8 | 44,158 | 52% | 48% |
+| 20 fF, m=16 | 72,525 | 85% | 15% |
+| 50 fF, m=4 | 25,680 | 30% | 70% |
+| 50 fF, m=8 | 39,863 | 47% | 53% |
+| 50 fF, m=16 | 68,230 | 80% | 20% |
+| 100 fF, m=2 | 19,427 | 23% | 77% |
+| 100 fF, m=4 | 26,518 | 31% | 69% |
+| 100 fF, m=8 | 40,702 | 48% | 52% |
+| 100 fF, m=16 | 69,069 | 81% | 19% |
+| 200 fF, m=4 | 28,216 | 33% | 67% |
+| 200 fF, m=8 | 42,399 | 50% | 50% |
+| 200 fF, m=16 | 70,766 | 83% | 17% |
+| 500 fF, m=4 | 33,309 | 39% | 61% |
+| 500 fF, m=8 | 47,492 | 56% | 44% |
+| 500 fF, m=16 | 75,859 | 89% | 11% |
+| 1000 fF, m=8 | 55,980 | 66% | 34% |
+| 1000 fF, m=16 | 84,347 | 99% | 1% |
+| 2000 fF, m=16 | 101,323 | 119% | -19% |
 
 ## Risks / what Plan 2 must confirm in ngspice
 
@@ -149,12 +149,12 @@ The chosen architecture is fully differential with a separate first-integrator C
 | noise included | SNR @-6 dBFS | DR (-60 dBFS) |
 |---|---|---|
 | kT/C only (what the Task 8 loop test includes) | 88.0 dB | 94.0 dB |
-| + OTA1 thermal (folded) and in-band noise at spec | 85.5 dB | 91.6 dB |
-| + input buffer at spec | 85.0 dB | 90.9 dB |
-| all of the above at 125 C | 84.3 dB | 90.1 dB |
+| + OTA1 thermal (folded) and in-band noise at spec | 84.1 dB | 90.2 dB |
+| + input buffer at spec | 83.6 dB | 89.7 dB |
+| all of the above at 125 C | 83.2 dB | 89.2 dB |
 
-Targets: loop SNDR >= 84 dB typical (>= 80 dB at every corner), measured in Task 8 with kT/C only (first row). Area: the per-block allocation in specs.yaml sums to 75,000 um^2 (88% of the 85,000 um^2 budget, 10,000 um^2 unallocated), including decap, guard rings and routing; docs/analog-arch.md (f) has the table and the best estimate of what the blocks will really take.
+Targets: loop SNDR >= 84 dB typical (>= 80 dB at every corner), measured in Task 8 with kT/C only (first row). Area: the per-block allocation in specs.yaml sums to 76,500 um^2 (90% of the 85,000 um^2 budget, 8,500 um^2 unallocated), including decap, guard rings and routing; docs/analog-arch.md (f) has the table and the best estimate of what the blocks will really take.
 
 ## Recommendation
 
-Target **c_samp = 500 fF with an op-amp of m = 4 (60 uA)** for the first integrator (second integrator m = 4). The model gives 87.3 dB SNR at -6 dBFS and 93.3 dB dynamic range, 8 dB above the 85 dB bench pass mark (target was DR >= 91 dB, 6 dB of margin) and within 3.5 dB of the noiseless ceiling, for about 33,937 um^2 of analog including allowances. Going bigger buys little because the 1-bit modulator and 16-bit output already limit the result, and a bigger op-amp costs three times over (integrator + input buffer + reference buffer); going smaller saves almost no area (the caps are a small part) but loses ~2.5 dB at 200 fF. With a pessimistic 100 kHz flicker corner this point drops to 90.2 dB DR, still above the pass mark; chopping the first op-amp is the contingency, not upsizing. With the ADC-only digital region (137,253 um^2, Plan 2 Task 2) the 2x2 leaves 94.1k um^2; this point's 33,937 um^2 uses 40% of the 85,000 um^2 analog budget, so **it fits 2x2 with 60% of the budget spare** (target >= 30%). docs/analog-arch.md re-prices it as the real fully differential architecture, block by block (section "Architecture check" above). Plan 2 confirms it in ngspice block by block (Tasks 5-9) against analog/specs.yaml: first op-amp settling/slew and flicker noise, reference and input-buffer settling; the fully differential loop is now decided (docs/analog-arch.md (a)).
+Target **c_samp = 500 fF with an op-amp of m = 4 (60 uA)** for the first integrator (second integrator m = 4). The model gives 87.3 dB SNR at -6 dBFS and 93.3 dB dynamic range, 8 dB above the 85 dB bench pass mark (target was DR >= 91 dB, 6 dB of margin) and within 3.5 dB of the noiseless ceiling, for about 33,309 um^2 of analog including allowances. Going bigger buys little because the 1-bit modulator and 16-bit output already limit the result, and a bigger op-amp costs three times over (integrator + input buffer + reference buffer); going smaller saves almost no area (the caps are a small part) but loses ~2.5 dB at 200 fF. With a pessimistic 100 kHz flicker corner this point drops to 90.2 dB DR, still above the pass mark; chopping the first op-amp is the contingency, not upsizing. With the ADC-only digital region (137,253 um^2, Plan 2 Task 2) the 2x2 leaves 94.1k um^2; this point's 33,309 um^2 uses 39% of the 85,000 um^2 analog budget, so **it fits 2x2 with 61% of the budget spare** (target >= 30%). docs/analog-arch.md re-prices it as the real fully differential architecture, block by block (section "Architecture check" above). Plan 2 confirms it in ngspice block by block (Tasks 5-9) against analog/specs.yaml: first op-amp settling/slew and flicker noise, reference and input-buffer settling; the fully differential loop is now decided (docs/analog-arch.md (a)).

@@ -18,7 +18,7 @@ you override a decision, Steps 4-6 of Task 3 are re-run before Task 6
 starts.
 
 **Your decision on area (Step 6):** the "≥ 30 % of the analog budget
-spare" criterion is **met on the study model only** (60 % spare). That
+spare" criterion is **met on the study model only** (61 % spare). That
 model under-prices this design: it has no FD caps, decap, probe buffer
 or guard rings. On this document's block estimate the spare is **27 %**,
 and 12 % on the allocation (75k of 85k). With a pessimistic MOM density
@@ -580,7 +580,7 @@ is a **ceiling per block** (`<block>.area_um2_max`). Layout tests (Tasks
 
 | block | estimate µm² | allocation µm² | basis |
 |---|---|---|---|
-| `loop` MOM signal caps, both sides, int1 + int2 | 18,400 | 21,000 | 7.09 pF at 0.5 fF/µm² × 1.3 (study MOM model); Task 10 measures the real density |
+| `loop` MOM signal caps, both sides, int1 + int2 | 18,400 | 21,000 | 7.09 pF at 0.5 fF/µm² × 1.3 (first study MOM model). Task 10 drew and extracted the arrays: 16,700 µm² with routing and dummies |
 | `ota1` (FD folded cascode, long-L sources, guard ring) | 4,500 | 6,000 | prior-art OTA1 sizes at ~2× its current |
 | `ota2` (scale 0.25) | 1,500 | 2,000 | |
 | `cmfb` (2 × SC CMFB: 0.75 pF MOM + switches) | 2,000 | 2,500 | Cc 200 / Cs 100 fF per side for OTA1, ×0.25 for OTA2 |
@@ -598,13 +598,12 @@ is a **ceiling per block** (`<block>.area_um2_max`). Layout tests (Tasks
 - Spare against the 85k budget: **27 % on the estimate** and 12 % on the
   allocation. The Step 6 "≥ 30 %" is met only on the study model (see
   Status). The study's own (single-ended, shared-cap) area model gives
-  33.9k µm² for the recommended point, 60 % spare (`docs/study.md`). The
+  33.3k µm² for the recommended point, 61 % spare (`docs/study.md`). The
   gap is the FD caps, the decap, the probe buffer and the guard rings,
   which that model never priced.
-- The biggest single lever is the MOM density. At the prior art's upper
-  estimate (1 fF/µm²), `loop` drops to ~9k. At a pessimistic 0.35
-  fF/µm², it grows to ~26k and eats most of the reserve. Task 10 Step 4
-  re-runs this.
+- MOM density (Task 10, Magic extraction, not silicon): 0.789 fF/µm² for
+  the bare 125 fF unit, 0.414 fF/µm² for the routed int1 array. The loop's
+  arrays take 16.7k of the 21k (`analog/results/momcap.txt`).
 
 **Cost if wrong:** if a block overruns its allocation, the 10k
 unallocated reserve absorbs it first, and the 9.1k between the 85k budget
@@ -650,4 +649,12 @@ gain error and is not counted.
   falls short.
 - TT supply noise in band (c) is unknown. Ratiometric references make it
   a gain modulation.
-- The MOM density sets a third of the area (f).
+- `loop.cp_ff` (200 fF, assumed) is too low. The Ci array alone puts about
+  182 fF on each OTA1 summing node (84 fF to substrate, the rest to
+  neighbours), against the 80 fF left after the OTA's own 120 fF. With
+  about 302 fF the hand estimate is: feedback factor 0.650 → 0.630 (about
+  3 % slower settling) and typical all-in SNDR 85.1 → about 84.7 dB
+  (limit 84). `cp_ff` stays at 200 until the Task 8 campaign is done,
+  because it is in the loop deck and a change would orphan the cached
+  runs. Task 11 must re-check settling and noise with the extracted value,
+  or lower the parasitic (Ci shape, shielding).

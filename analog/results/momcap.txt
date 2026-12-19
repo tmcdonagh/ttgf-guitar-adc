@@ -1,0 +1,11 @@
+# MOM unit capacitor, Metal1-Metal4 (analog/layout/momcap.py; Magic extraction, not silicon)
+unit: 125.01 fF in 9.80 x 16.17 um = 0.789 fF/um2 (unit alone, no routing)
+int1 array, one side: 2875 fF in 62.36 x 111.41 um = 6948 um2, 0.414 fF/um2 with routing, dummies and 2 spare units
+all loop caps, both sides, int1 + int2: 16707 um2
+
+cap    extracted fF   nominal   error %   a-plate other fF   b-plate other fF
+cs           500.02       500     +0.00               63.3               63.3
+ci          2016.25      2000     +0.81              182.2              182.2
+cdac         375.02       375     +0.01               59.4               59.4
+ci/cs: 4.0323, +0.81 % from nominal
+ci/cdac: 5.3764, +0.81 % from nominal
