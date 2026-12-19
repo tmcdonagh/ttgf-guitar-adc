@@ -40,7 +40,11 @@ bias.i_spread_lo_pct_max bias.i_spread_hi_pct_max
 bias.fom_id_ua bias.fom_gm_id bias.fom_l_um
 refs.tol_mv refs.recovery_lsb_max refs.i_ladder_ua refs.area_um2_max
 inbuf.gain inbuf.gain_hi inbuf.noise_uvrms_max inbuf.thd_db_max
-inbuf.area_um2_max
+inbuf.area_um2_max inbuf.settle_ns_max inbuf.settle_pct inbuf.cl_ff inbuf.leak_na_max
+inbuf.thd_half_db_max inbuf.guitar_vpk inbuf.gain_tol_db inbuf.loop_delta_db_max
+inbuf.gain_sel_inert_db_max inbuf.avt_nat_mv_um inbuf.avt_p_mv_um inbuf.handover_sigma
+probebuf.gain_err_pct_max probebuf.bw_mhz_min probebuf.vout_min_v probebuf.vout_max_v
+probebuf.cin_on_ff_max probebuf.cin_off_ff_max probebuf.off_leak_na_max
 probebuf.load_pf probebuf.load_kohm probebuf.area_um2_max
 loop.cs_ff loop.ci_ff loop.cdac_ff loop.vrefp_v loop.vcm_v loop.vrefn_v
 loop.fs_hz loop.sndr_db_typ_min loop.sndr_db_corner_min loop.area_um2_max
@@ -100,6 +104,17 @@ def test_ota1_settling_uses_the_real_budget(s):
             <= s["clockgen.window_ns_min"])
     assert s["clockgen.window_guard_ns"] >= 0.5
     assert (s["clockgen.window_ns_min"] <= t_half - s["clockgen.nonoverlap_ns_min"]
+            - 2 * s["clockgen.advance_ns_min"])
+
+
+def test_inbuf_settling_uses_the_sampling_window(s):
+    """Task 9 (R21 method): inbuf.settle_ns_max sits a guard below the measured p1 / p1d
+    conduction window (clockgen.window_ns_min is the minimum over both phase pairs) and
+    cannot exceed the window at the strict minimums."""
+    t_half = 0.5 / s["loop.fs_hz"] * 1e9
+    assert (s["inbuf.settle_ns_max"] + s["clockgen.window_guard_ns"]
+            <= s["clockgen.window_ns_min"])
+    assert (s["inbuf.settle_ns_max"] <= t_half - s["clockgen.nonoverlap_ns_min"]
             - 2 * s["clockgen.advance_ns_min"])
 
 

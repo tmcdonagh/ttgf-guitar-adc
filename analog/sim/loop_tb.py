@@ -63,6 +63,7 @@ sys.path[:0] = [HERE, ANALOG, os.path.join(ANALOG, "blocks"), REPO]
 import specs  # noqa: E402
 import spice  # noqa: E402
 import bias  # noqa: E402
+import inbuf  # noqa: E402
 import modulator  # noqa: E402
 import refs  # noqa: E402
 from model.analysis import snr_db_pcm  # noqa: E402
@@ -198,9 +199,15 @@ def _codec_flop(vdd):
 # ---------------------------------------------------------------- deck
 def deck(vin_fn, n: int, temp: float = 27, clocks: str = "ideal", vdd: float = 3.3,
          noise: bool = True, seed: int = 1, cm_v: float = 0.0, force=None,
-         reltol: float | None = None, opts: str = "") -> str:
+         reltol: float | None = None, opts: str = "", front: str = "direct") -> str:
     """force: None, or (t_release, {"o1p": v, ...}) to clamp dsm internal nodes to ideal
-    voltages through 100 ohm until t_release (test_loop_recovers_from_rail)."""
+    voltages through 100 ohm until t_release (test_loop_recovers_from_rail).
+    front="inbuf" (Task 9): the stimulus (v(vcm) + u + kT/C) drives the guitar buffer
+    (inbuf.py, real bias ibn_inbuf) instead of vinp; its output reaches vinp through the
+    ui[5] bypass mux (sel = 0), with inbuf.cl_ff - loop.cs_ff of routing at the buffer
+    output. front="direct" (default) leaves the deck text, and so the cache key, unchanged."""
+    if front not in ("direct", "inbuf"):
+        raise ValueError(f"front {front!r} (want 'direct' or 'inbuf')")
     fns = _sources(vin_fn)
     reltol = reltol or RELTOL
     t_stop = (n - 1) * T + T / 4
@@ -209,13 +216,14 @@ def deck(vin_fn, n: int, temp: float = 27, clocks: str = "ideal", vdd: float = 3
     conn = {"vdd": "vdd", "vss": "0", "vinp": "vinp", "vinn": vinn, "vrefp": "vrefp",
             "vcm": "vcm", "vrefn": "vrefn", "mod_clk": "mod_clk", "bit": "bit",
             "ibias": "ib1", "ibias2": "ib2", "fb": "fb"}
+    n_bias = 2 if front == "direct" else 3
     L = [modulator.INCLUDE, modulator.netlist(clocks), refs.netlist(),
-         bias.netlist(outputs=bias.OUTPUTS[:2]),
+         bias.netlist(outputs=bias.OUTPUTS[:n_bias]),
          "Vdd vdd 0 {vdd}",
          "Xr vdd 0 vrefp vcm vrefn vcm_pad refs",
          f"Rpath vcm_pad padx {S['refs.pad_path_r_ohm']}",
          f"Cext padx 0 {S['refs.vcm_ext_uf_min']}u",
-         "Xb vdd 0 ib1 ib2 bias",
+         "Xb vdd 0 ib1 ib2 bias" if front == "direct" else "Xb vdd 0 ib1 ib2 ib3 bias",
          "Xm " + " ".join(conn.get(p, p) for p in ports) + " " + modulator.NAME,
          # vinp = v(vcm) + cm + u (+ kT/C): series sources on an ideal copy of vcm
          "Evp vp0 0 vcm 0 1"]
@@ -227,10 +235,15 @@ def deck(vin_fn, n: int, temp: float = 27, clocks: str = "ideal", vdd: float = 3
     for i, f in enumerate(fns):
         L.append(f"Vu{i} vu{i} {node} dc 0 {f.spice()}")
         node = f"vu{i}"
+    vin = "vinp" if front == "direct" else "gin"
     if noise:
-        L.append(f"Vkt vinp {node} dc 0 trnoise({ktc_sigma_v(temp):.6g} {T:.9g} 0 0)")
+        L.append(f"Vkt {vin} {node} dc 0 trnoise({ktc_sigma_v(temp):.6g} {T:.9g} 0 0)")
     else:
-        L.append(f"Vkt vinp {node} dc 0")
+        L.append(f"Vkt {vin} {node} dc 0")
+    if front == "inbuf":
+        L += [inbuf.netlist(), "Xin vdd 0 gin bout vcm vdd 0 ib3 inbuf",
+              f"Crt bout 0 {S['inbuf.cl_ff'] - S['loop.cs_ff']:g}f",
+              "Xmx vdd 0 bout vcm 0 vinp inmux"]
     L += _clock_lines(clocks, vdd) + _codec_flop(vdd)
     # CMFB start: ideal CMFB on each ctl until t_init (test_ota.py), then the SC CMFB alone
     t_init = 2 * T

@@ -246,7 +246,9 @@ refs:                    # ppolyf_u_1k ladder from VDPWR + MOS decap
 inbuf:                   # guitar input buffer, ua[0] -> modulator +input
   guitar_vpk: 1.2        # hard-strummed humbucker peak at ua[0]
   gain: 1.0              # V/V, gain_sel = 0 (humbucker)
-  gain_hi: 2.0           # V/V, gain_sel = 1 (single coil, FR-13 stretch)
+  gain_hi: 2.0           # V/V, gain_sel = 1 (single coil, FR-13 stretch): deferred, R26 (not
+                         # built, gain_sel tied low; kept for the later gain step)
+  gain_sel_inert_db_max: 0.1 # R26: gain at gain_sel = 1 equals gain at gain_sel = 0 within this
   gain_tol_db: 0.2
   thd_db_max: -80        # PASS at +-1.2 V peak 1 kHz (full guitar range)
   thd_half_db_max: -90   # PASS at +-0.6 V peak (-6 dB re the guitar max);
@@ -256,7 +258,20 @@ inbuf:                   # guitar input buffer, ua[0] -> modulator +input
   noise_uvrms_max: 12    # input-referred, 20 Hz-15 kHz
   leak_na_max: 1         # input leakage at 125 C (1 Mohm external bias)
   settle_pct: 0.1        # Cs kick in the sampling phase
-  settle_ns_max: 66
+  settle_ns_max: 67.8    # Task 9 (R21 method): the sampling window is p1 AND p1d both
+                         # conducting (input TG on p1d, bottom plate on p1; the sample is taken
+                         # when p1 opens), measured in test_clockgen (win21 is in win_min:
+                         # clockgen.window_ns_min 68.3) minus clockgen.window_guard_ns. No
+                         # comparator term: the comparator does not act on the sampling network.
+                         # Was 66 = T/2 - no - adv - cmp (the pre-R21 formula)
+  avt_nat_mv_um: 11.55   # R27, ASSUMED: Pelgrom A_VT of the native pair (sigma of a pair's
+                         # dVT = A_VT / sqrt(W L)). The PDK has no mismatch model for
+                         # nfet_06v0_nvt; this is nfet_06v0's par_vth (sm141064.ngspice fets_mm)
+  avt_p_mv_um: 6.66      # R27: pfet_03v3 par_vth (sm141064.ngspice fets_mm), same convention
+  handover_sigma: 3      # R27: test_inbuf_handover_offset injects +-this x sigma between the
+                         # native and PMOS pairs (sigma = RSS of both pairs' dVT sigma)
+  loop_delta_db_max: 1   # Task 9 loop run with inbuf in front vs the direct run (typical,
+                         # loop.rec_short_samples): |delta SNDR| <= this + 2 loop.cm_sigma_diff_db
   cl_ff: 700             # Cs1 + bypass mux + routing
   area_um2_max: 7000
 
@@ -269,6 +284,8 @@ probebuf:                # ua[3]: first-integrator output (one side)
   vout_max_v: 2.4
   cin_on_ff_max: 20      # load it adds to OTA1's output when on
   cin_off_ff_max: 5      # ... and when off (plan Task 9)
+  off_leak_na_max: 100   # Task 9: |out current| when off, out forced over vout_min..max_v
+                         # (100 nA into the 10 kohm pull-down = 1 mV)
   area_um2_max: 2500
 
 decap:                   # analog supply MOS decap (VDPWR-VGND, local)

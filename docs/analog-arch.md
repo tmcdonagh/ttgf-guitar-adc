@@ -495,6 +495,19 @@ riskiest analog block.
      1 MΩ to VCM. Its thermal noise is ~8 µV rms for a 250 kΩ source,
      against the 12 µV `inbuf` budget.
   3. The existing external-buffer bypass on `ua[1]` (`ui[5]`).
+- **Task 9 outcome (`analog/blocks/inbuf.py`):** the native pair alone does
+  not cover 0.3-2.7 V at every corner. Its VGS spreads by ~0.65 V over the
+  MOS corners and −40..125 °C (+0.47 V at ss/−40 °C, −0.18 V at
+  ff/125 °C, at 10 µA). At ss/−40 °C a 0.3 V input would need the pair's
+  source below ground. The built buffer therefore adds a PMOS pair that a
+  steering transistor switches on only below `vs` ≈ 0.66-0.92 V (an NMOS
+  VGS, which tracks the native threshold). Within ±0.6 V of VCM only the
+  native pair conducts. The N/P hand-over happens only on ±1.2 V peaks. It
+  is smooth in simulation; R27's ±3σ pair-offset check (Pelgrom A_VT) is in
+  `test_inbuf_handover_offset`. The top of the range uses low-VDSAT PMOS folding sources
+  (their own diode, gm/ID ~11) whose drains sit ~0.1-0.15 V below VDD
+  (R5). FR-13 (gain 2) is deferred per ruling R26: `gain_sel` is tied low
+  and inert. Results: `analog/results/inbuf.txt`.
 - A gain below 1 by itself (e.g. 0.75 with FS 1.4 V) only shrinks the
   output swing, not the input range. It is not an escape.
 - The TG switches must pass 0.3-3.0 V (`switches.vmin_v`/`vmax_v`).
@@ -612,7 +625,7 @@ digital's routing margin). Moving Cs to 750 fF (+9k) or doubling OTA1
 | clockgen | non-overlap ≥ 1.5 ns strict, ≤ 6 ns at 50 %; advance ≥ 0.6 ns strict, ≤ 4 ns at 50 %; φ2 window ≥ 71 ns at every PVT point (R16); q setup ≥ 10 ns, hold ≥ 5 ns; adc_fb leads φ2 by ≥ 1 ns |
 | bias | 10 µA core; spread ≤ 30 %; startup ≤ 50 µs |
 | refs | taps within 15 mV; bit-pattern-dependent error ≤ 0.5 LSB; 100 µA; 10 + 10 pF decap; VCM 500 Ω to ua[2], ≥ 1 µF mandatory; VCM noise ≤ 3 µV, VDPWR→VCM ≥ 30 dB at 1 kHz |
-| inbuf | gain 1 / 2; native-NMOS input, 0.3-2.7 V input range; THD ≤ −80 dB at ±1.2 V, ≤ −90 dB at ±0.6 V; ≤ 12 µV rms; leakage ≤ 1 nA at 125 °C; 0.1 % Cs-kick settling in 66 ns |
+| inbuf | gain 1 (gain 2 / FR-13 deferred, R26); native-NMOS input + steered PMOS pair, 0.3-2.7 V input range; THD ≤ −80 dB at ±1.2 V, ≤ −90 dB at ±0.6 V; ≤ 12 µV rms; leakage ≤ 1 nA at 125 °C; 0.1 % Cs-kick settling in 67.8 ns (R21 window) |
 | probebuf | 5 pF + 10 kΩ load; ≥ 1 MHz; 0.8-2.4 V; input load 20 fF on / 5 fF off |
 
 `refs.recovery_lsb_max` (ruling R2): Plan Task 5's `test_refs_recovery`
