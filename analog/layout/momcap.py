@@ -57,12 +57,13 @@ INT2 = [["ci2", "ci2", "cs2", "ci2", "ci2"]]
 CDAC2_FF = 46.875                    # 3/8 of a unit: its own short cell, so it only matches roughly
 
 
-def _overlap(unit_ff):
-    return round((unit_ff - FF_END) / FF_PER_UM * 100) * 10
+def _overlap(unit_ff, gaps=NF - 1):
+    k = gaps / (NF - 1)
+    return round((unit_ff - k * FF_END) / (k * FF_PER_UM) * 100) * 10
 
 
-def _size(unit_ff, nf=NF):
-    return nf * P - SP, _overlap(unit_ff) + 2 * (BUS + SP)
+def _size(unit_ff, nf=NF, gaps=NF - 1):
+    return nf * P - SP, _overlap(unit_ff, gaps) + 2 * (BUS + SP)
 
 
 def unit_size(unit_ff):
@@ -83,10 +84,10 @@ def _label(cell, text, metal, x, y):
     cell.add(gdstk.Label(text, (x / 1e3, y / 1e3), layer=M[metal], texttype=10))
 
 
-def _unit(lib, unit_ff, nf, dummy):
-    """Finger cell. dummy: every finger spans both buses, so the cell is one net."""
+def _unit(lib, unit_ff, nf, dummy, gaps=NF - 1):
+    """Finger cell; gaps (finger gaps of the real unit) sets the length. dummy: every finger spans both buses, so the cell is one net."""
     c = lib.new_cell(f"momcap_{'d' if dummy else 'u'}{round(unit_ff * 1000)}_{nf}")
-    w, h = _size(unit_ff, nf)
+    w, h = _size(unit_ff, nf, gaps)
     for m, layer in M.items():
         _rect(c, layer, 0, 0, w, BUS)
         _rect(c, layer, 0, h - BUS, w, h)

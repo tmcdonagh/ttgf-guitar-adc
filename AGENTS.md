@@ -57,7 +57,7 @@ Full commands, tool versions and gotchas: `docs/flow-notes.md`.
 - Assemble the top layout (Magic): `python3 scripts/assemble_top.py` -> `gds/`, `lef/`
 - Precheck (TT, local, no Nix): `scripts/precheck_local.sh`
 - Top-level LVS (Magic + netgen): `scripts/lvs_top.sh`
-- Block layout checks: `scripts/drc_block.sh <gds> <cell>`, `scripts/lvs_block.sh <gds> <cell> <spice>`, `scripts/pex_block.sh <gds> <cell>` (exit 0 = clean); MOM caps: `.venv/bin/python analog/layout/momcap.py` (writes `analog/results/momcap.txt`, GDS in `build/layout/`)
+- Block layout checks: `scripts/drc_block.sh <gds> <cell>`, `scripts/lvs_block.sh <gds> <cell> <spice>`, `scripts/pex_block.sh <gds> <cell>` (exit 0 = clean); MOM caps: `.venv/bin/python analog/layout/momcap.py` (writes `analog/results/momcap.txt`, GDS in `build/layout/`); OTA / CMFB: `analog/layout/{ota,cmfb}_layout.py` on the `lay.py` row + router toolkit, results `.venv/bin/python analog/layout/test_ota_layout.py`
 - Analog toolchain (ngspice/xschem/magic/klayout in IIC-OSIC-TOOLS, digest-pinned): `scripts/tooling/iic.sh <cmd>`; versions `iic.sh --versions`; GUI `iic.sh xschem` / `iic.sh klayout`
 - Analog sim harness tests (`analog/sim/spice.py`): `.venv/bin/pytest analog/ -q` (add `-m "not slow"` for the fast gate); smoke `python analog/sim/smoke_inv.py`
 - Clean: `rm -rf macro/*/runs tt_submission lvs mag`

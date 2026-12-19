@@ -659,3 +659,7 @@ gain error and is not counted.
   because it is in the loop deck and a change would orphan the cached
   runs. Task 11 must re-check settling and noise with the extracted value,
   or lower the parasitic (Ci shape, shielding).
+  Task 11 result: with the extracted OTA1 plus the 182 fF, settling at ss
+  125 °C is 41.0 ns (limit 62) and 65.7 ns at the low bias limit (limit
+  67.8), so the Ci shape can stay. Noise is still the hand estimate until
+  the loop is re-run with the extracted value.

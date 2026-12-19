@@ -45,7 +45,7 @@ TCL
 if [ -f feedback.txt ] && grep -h "more than one unconnected node" feedback.txt; then
   echo "LVS FAIL (open between equal labels, $OUT/feedback.txt)"; exit 1
 fi
-if grep -q "Final result: Circuits match uniquely" lvs.rpt && ! grep -qE "do not match|failed pin matching|Mismatch" lvs.rpt; then
+if grep -q "Final result: Circuits match uniquely" lvs.rpt && ! grep -qE "do not match|failed pin matching|Mismatch|[Pp]roperty errors" lvs.rpt; then
   echo "LVS PASS ($OUT/lvs.rpt)"; exit 0
 fi
 echo "LVS FAIL ($OUT/lvs.rpt)"; tail -n 40 lvs.rpt; exit 1
