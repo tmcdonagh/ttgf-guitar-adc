@@ -1,0 +1,138 @@
+# Analog blocks: what is designed, simulated and drawn
+
+Summary of Plan 2: every analog block of the ADC, with its limit, its simulated
+result and the result after layout. The limits live in `analog/specs.yaml`, the
+reasoning in `docs/analog-arch.md`, the full tables in `analog/results/`.
+
+**Nothing here is measured silicon.** "Schematic" is ngspice with the PDK's
+transistor models. "Layout" is the same testbench on the netlist extracted
+from the drawn layout, with its wiring resistance and capacitance. "-" means not
+simulated after layout. Values are the worst of the simulated corners unless noted.
+
+## Status
+
+- All blocks are drawn. Each passes the design-rule check (DRC) and the
+  layout-versus-schematic check (LVS) on its own.
+- The blocks are not placed or wired together yet. That is Plan 3.
+- The corner runs of the complete modulator loop are still running, and they
+  use schematic netlists, not extracted ones.
+
+## Modulator loop (`dsm`)
+
+Transistor-level, 1 kHz at -6 dBFS, noise on, ideal clock phases.
+"All-in" adds the amplifier noise conservatively and is the binding number.
+
+| Corner | SNDR | All-in | Limit |
+|---|---|---|---|
+| typical, 27 °C (1024 samples) | 88.1 dB | 85.1 dB | 84 dB |
+| ss, 125 °C (256 samples) | 87.5 dB | 84.2 dB | 80 dB |
+| the other seven corners | running | running | 80 dB |
+
+Also still to come: the real clock generator in the loop, input common-mode
+offset, idle tones, and recovery from overload.
+
+Schematic: [dsm](../analog/xschem/png/dsm.png). `Cp` is the wiring
+capacitance assumed at the amplifier inputs, `Rdc` only helps the simulator start;
+neither is a drawn component.
+
+## Blocks
+
+| Block | What is checked | Limit | Schematic | Layout |
+|---|---|---|---|---|
+| **OTA1** [ota_fc](../analog/xschem/png/ota_fc.png) | DC gain over the full swing | ≥ 60 dB | 63.0 dB | - |
+| | unity-gain frequency | ≥ 55 MHz | 65.2 MHz | 65.1 MHz ¹ |
+| | phase margin | ≥ 60° | 80.8° | 79.4° ¹ |
+| | settling to 0.1 % | ≤ 62 ns | 49.1 ns | 41.0 ns ¹ |
+| | settling at the lowest bias current | ≤ 67.8 ns | 64.4 ns | 65.7 ns ¹ |
+| | input noise, 20 Hz-15 kHz | ≤ 11 µV | 10.2 µV | 10.2 µV ¹ |
+| **OTA2** [ota_fc2](../analog/xschem/png/ota_fc2.png) | unity-gain frequency | ≥ 30 MHz | 70.7 MHz | 63.9 MHz ¹ |
+| | settling to 1 % | ≤ 62 ns | 35.0 ns | 26.1 ns ¹ |
+| **CMFB** [sc_cmfb](../analog/xschem/png/sc_cmfb.png), [sc_cmfb2](../analog/xschem/png/sc_cmfb2.png) | output common-mode error | ≤ 20 mV | 3.9 mV | - |
+| | settling after a 200 mV step | ≤ 3000 ns | 2110 ns | - |
+| **Comparator** [cmp](../analog/xschem/png/cmp.png) | decision time at 100 µV | ≤ 5 ns | 0.90 ns | 1.57 ns ¹ |
+| | offset | ≤ 20 mV | 0 (symmetric) | about 8 mV ¹ |
+| **Switches** [tg](../analog/xschem/png/tg.png) | on-resistance x sampling capacitor | ≤ 1.5 ns | 1.23 ns | - |
+| **Clock phases** [clkgen](../analog/xschem/png/clkgen.png), [dacsel](../analog/xschem/png/dacsel.png) | charge-transfer window | ≥ 68.3 ns | passes ² | 68.36 ns ¹ |
+| **Bias** [bias](../analog/xschem/png/bias.png) | amplifier gm spread | ± 30 % | -19 / +28 % | - |
+| | output current spread | -45 / +110 % | -39 / +90 % | within 1 % of schematic |
+| **References** [refs](../analog/xschem/png/refs.png), [refs_cdiff](../analog/xschem/png/refs_cdiff.png), [refs_cvcm](../analog/xschem/png/refs_cvcm.png) | level error under load | ≤ 15 mV | 14.2 mV | - |
+| | bit-dependent error | ≤ 0.5 LSB | 0.32 LSB | passes |
+| | supply rejection of VCM, 1 kHz | ≥ 30 dB | 43.2 dB | - |
+| | noise on VCM | ≤ 3 µV | 0.87 µV | - |
+| **Input buffer** [inbuf](../analog/xschem/png/inbuf.png), [inmux](../analog/xschem/png/inmux.png) | distortion, ± 1.2 V | ≤ -80 dB | -89.5 dB | -93.7 dB ³ |
+| | distortion, ± 0.6 V | ≤ -90 dB | -101.8 dB | -97.4 dB ³ |
+| | settling | ≤ 67.8 ns | 54.1 ns | 53.8 ns ³ |
+| | input noise, 20 Hz-15 kHz | ≤ 12 µV | 8.4 µV | - |
+| **Probe buffer** [probebuf](../analog/xschem/png/probebuf.png) | gain error, 0.8-2.4 V | ≤ 2 % | 0.26 % | - |
+| | bandwidth into the load | ≥ 1 MHz | 1.33 MHz | - |
+| | load on OTA1, on / off | ≤ 20 / 5 fF | 8.2 / 1.5 fF | 18.9 / 4.9 fF ³ |
+| **Loop capacitors** | ratio Ci/Cs | 4 | 4 | 4.032 (+0.8 %) |
+
+¹ Fewer corners than the schematic column: typical 27 °C and ss 125 °C
+(the clock also at ff -40 °C). So a layout value can look better than the
+schematic one. At the same corner, layout is about equal or worse.
+² The full corner grid passes with the current cells and the 200 fF load. The
+table in `analog/results/clockgen.txt` is being regenerated and may still show
+the previous cells.
+³ typical 27 °C, ss 125 °C and ff -40 °C.
+
+## Area
+
+Drawn area of each block on its own, in µm².
+
+| Block | Drawn | Limit |
+|---|---|---|
+| loop capacitors | 16,707 | 21,000 |
+| references | 7,668 | 8,500 |
+| supply decoupling, 20 pF | 6,433 | 6,500 |
+| input buffer + mux | 6,107 | 7,000 |
+| OTA1 | 4,608 | 6,000 |
+| probe buffer | 2,871 | 3,000 |
+| bias | 2,559 | 3,000 |
+| CMFB, both | 1,971 | 2,500 |
+| OTA2 | 1,917 | 2,000 |
+| clock generator | 1,617 | 2,500 |
+| switch banks + DAC select | 1,146 | 3,000 |
+| comparator | 552 | 1,500 |
+| **sum of the blocks** | **54,156** | 66,500 |
+| routing and guard rings (allowance, not drawn) | | 12,000 |
+| **total** | **about 66,200** | 85,000 budget |
+
+## Open risks for Plan 3
+
+In rough order of importance.
+
+1. **Extra capacitance at OTA1's inputs.** The drawn integrating capacitors add
+   about 182 fF per input, and the loop simulation allows 80 fF. The estimate
+   is -0.4 dB at typical. Rerun the loop with the extracted value, ss 125 °C first.
+2. **The clock window has almost no margin**: 68.36 ns against 68.3 ns at ss
+   125 °C. The load on each phase must stay under the assumed 200 fF
+   once the phases are routed across the floorplan.
+3. **Noise from the digital core.** Nothing simulated so far includes it. The
+   floorplan needs distance, guard rings and separate supply routing between the
+   core and the capacitors, references and input buffer.
+4. **Voltage drops in shared wires.** The input buffer lost 13 dB of distortion
+   margin until its output got a separate sense wire. Supplies, references and
+   outputs need the same care at the top level.
+5. **Input buffer mismatch.** At full guitar level, random mismatch between its two
+   input pairs can raise distortion to -65 dB (3 sigma). Accepted for the first chip.
+6. **The reference level error** is close to its limit (14.2 of 15 mV) before any
+   top-level wiring resistance.
+7. **The VCM pin needs its external 1 µF capacitor.** Without it the VCM noise and
+   supply-rejection numbers do not hold.
+8. **Long input wire.** The wire from pin `ua[0]` to the input gates needs the
+   antenna check.
+9. **No extracted simulation of the whole modulator exists.** Plan 3 needs at least
+   one, with the real clock generator, plus the Tiny Tapeout precheck.
+
+## Schematics
+
+The xschem schematics in `analog/xschem/` are generated from the blocks'
+`netlist()`, so the simulated circuit, the LVS reference and the drawing cannot
+drift apart. `analog/xschem/test_schematics.py` checks that xschem's netlist of each
+drawing has the same devices, sizes and connections. To open one:
+
+    cd analog/xschem && ../../scripts/tooling/iic.sh xschem dsm.sch
+
+Do not edit the `.sch` files by hand. Change sizes in `analog/blocks/` and positions in
+`analog/xschem/make_schematics.py`, then run that script.

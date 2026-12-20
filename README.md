@@ -17,11 +17,12 @@ The project began as a full codec (`ttgf-codec`). The DAC modulator
 - **Digital core and models:** done. RTL (`src/`), cocotb tests (`test/`),
   golden models (`model/`), hardened macro, FPGA build (`docs/fpga.md`).
 - **Analog circuits:** designed and simulated at transistor level
-  (`analog/blocks/`, `analog/results/`). The modulator with conservative
-  amplifier noise simulates at 85 dB SNDR at the typical corner; the
-  other corners are still running.
-- **Analog layout:** started. The capacitor arrays are drawn and checked
-  (`analog/layout/`); the amplifiers are next.
+  (`analog/blocks/`, `analog/results/`), with readable schematics
+  (`analog/xschem/`). The modulator with conservative amplifier noise simulates
+  at 85 dB SNDR at the typical corner; most other corners are still running.
+- **Analog layout:** every block is drawn and passes DRC and LVS on its own
+  (`analog/layout/`). Results per block, area and open risks:
+  `docs/analog-blocks.md`.
 - **Not done:** the analog top level and tapeout. The committed GDS and
   `info.yaml` are still an early flow test (`src/project.v`,
   `src/spike_core.v`), not the ADC.

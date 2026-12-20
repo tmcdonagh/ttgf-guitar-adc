@@ -1,0 +1,17 @@
+v {xschem version=3.4.5 file_version=1.2}
+G {}
+K {type=primitive
+format="@name @pinlist vdd vdd vss vss @symname"
+template="name=x1"}
+V {}
+S {}
+E {}
+L 4 -20 -20 -20 20 {}
+L 4 -20 20 16 0 {}
+L 4 -20 -20 16 0 {}
+L 4 -40 0 -20 0 {}
+L 4 16 0 40 0 {}
+B 5 -42.5 -2.5 -37.5 2.5 {name=i dir=in}
+B 5 37.5 -2.5 42.5 2.5 {name=z dir=in}
+T {@name} 0 -40 0 0 0.2 0.2 {hcenter=true vcenter=true}
+T {dlyb_1} 0 -26 0 0 0.17 0.17 {hcenter=true vcenter=true}

@@ -1,0 +1,38 @@
+v {xschem version=3.4.5 file_version=1.2}
+G {}
+K {type=subcircuit
+format="@name @pinlist @symname"
+template="name=x1"}
+V {}
+S {}
+E {}
+L 4 -60 -60 60 -60 {}
+L 4 60 -60 60 60 {}
+L 4 -60 60 60 60 {}
+L 4 -60 -60 -60 60 {}
+L 4 -30 -80 -30 -60 {}
+L 4 -30 60 -30 80 {}
+L 4 -80 40 -60 40 {}
+L 4 -80 -40 -60 -40 {}
+L 4 60 -40 80 -40 {}
+L 4 60 40 80 40 {}
+L 4 40 60 40 80 {}
+L 4 0 60 0 80 {}
+B 5 -32.5 -82.5 -27.5 -77.5 {name=vdd dir=inout}
+T {vdd} -30 -50 0 0 0.2 0.2 {hcenter=true vcenter=true}
+B 5 -32.5 77.5 -27.5 82.5 {name=vss dir=inout}
+T {vss} -30 50 0 0 0.2 0.2 {hcenter=true vcenter=true}
+B 5 -82.5 37.5 -77.5 42.5 {name=inp dir=in}
+T {inp} -55 34 0 0 0.2 0.2 {}
+B 5 -82.5 -42.5 -77.5 -37.5 {name=inn dir=in}
+T {inn} -55 -46 0 0 0.2 0.2 {}
+B 5 77.5 -42.5 82.5 -37.5 {name=outp dir=out}
+T {outp} 55 -46 0 1 0.2 0.2 {}
+B 5 77.5 37.5 82.5 42.5 {name=outn dir=out}
+T {outn} 55 34 0 1 0.2 0.2 {}
+B 5 37.5 77.5 42.5 82.5 {name=cmfb_ctl dir=in}
+T {ctl} 40 50 0 0 0.2 0.2 {hcenter=true vcenter=true}
+B 5 -2.5 77.5 2.5 82.5 {name=ibias dir=in}
+T {ibias} 0 50 0 0 0.2 0.2 {hcenter=true vcenter=true}
+T {@name} 0.0 -8.0 0 0 0.2 0.2 {hcenter=true vcenter=true}
+T {ota_fc} 0.0 6.0 0 0 0.17 0.17 {hcenter=true vcenter=true}
