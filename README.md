@@ -19,7 +19,7 @@ The project began as a full codec (`ttgf-codec`). The DAC modulator
 - **Analog circuits:** designed and simulated at transistor level
   (`analog/blocks/`, `analog/results/`), with readable schematics
   (`analog/xschem/`). The modulator with conservative amplifier noise simulates
-  at 85 dB SNDR at the typical corner; most other corners are still running.
+  at 85 dB SNDR at the typical corner and 84 dB or better in the eight others.
 - **Analog layout:** every block is drawn and passes DRC and LVS on its own
   (`analog/layout/`). Results per block, area and open risks:
   `docs/analog-blocks.md`.

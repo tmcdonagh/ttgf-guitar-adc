@@ -15,8 +15,8 @@ simulated after layout. Values are the worst of the simulated corners unless not
   layout-versus-schematic check (LVS) on its own.
 - The blocks are placed and wired into one macro, which passes DRC and LVS, and sits in the tile
   next to the digital core ([floorplan](../analog/results/floorplan.png)).
-- The corner runs of the complete modulator loop are still running, and they
-  use schematic netlists, not extracted ones. Runs with the drawn wiring are under way.
+- The complete modulator loop meets its limit in all nine simulated corners, on schematic
+  netlists, not extracted ones. Runs with the drawn wiring are under way.
 
 ## Modulator loop (`dsm`)
 
@@ -26,8 +26,17 @@ Transistor-level, 1 kHz at -6 dBFS, noise on, ideal clock phases.
 | Corner | SNDR | All-in | Limit |
 |---|---|---|---|
 | typical, 27 °C (1024 samples) | 88.1 dB | 85.1 dB | 84 dB |
-| ss, 125 °C (256 samples) | 87.5 dB | 84.2 dB | 80 dB |
-| the other seven corners | running | running | 80 dB |
+| ff, 27 °C | 87.7 dB | 84.9 dB | 80 dB |
+| ss, 27 °C | 88.0 dB | 85.0 dB | 80 dB |
+| fs, 27 °C | 88.7 dB | 85.3 dB | 80 dB |
+| sf, 27 °C | 88.4 dB | 85.3 dB | 80 dB |
+| ss, -40 °C | 89.8 dB | 86.4 dB | 80 dB |
+| ss, 125 °C | 87.5 dB | 84.2 dB | 80 dB |
+| ff, -40 °C | 87.2 dB | 85.0 dB | 80 dB |
+| ff, 125 °C | 88.7 dB | 84.7 dB | 80 dB |
+
+The corners use 256 output samples each, so one SNDR value scatters by about 0.9 dB
+(1 sigma); differences between corners of that size mean nothing.
 
 Also still to come: the real clock generator in the loop, input common-mode
 offset, idle tones, and recovery from overload.
