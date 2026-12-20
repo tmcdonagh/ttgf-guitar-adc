@@ -73,6 +73,7 @@ neither is a drawn component.
 schematic one. At the same corner, layout is about equal or worse.
 ² Worst of the full corner grid (ss, 125 °C, 3.0 V) with a 200 fF load on every phase;
 table in `analog/results/clockgen.txt`.
+³ typical 27 °C, ss 125 °C and ff -40 °C.
 
 ## Area
 
