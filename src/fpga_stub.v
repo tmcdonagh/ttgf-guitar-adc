@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: © 2026 Thomas McDonagh
 // SPDX-License-Identifier: Apache-2.0
 //
-// Digital-only stub top of the guitar ADC (cocotb and FPGA). Plan 3 replaces it
-// with the analog top. NOT listed in info.yaml; src/project.v (the Task 1
-// spike top) has the same module name for the committed spike GDS, so never
-// compile the two together.
+// Digital-only stub top of the guitar ADC (cocotb test_top and FPGA,
+// src/fpga_stub.v). NOT listed in info.yaml; src/project.v (the mixed-signal
+// ASIC top) has the same module name, so never compile the two together.
 //
 // Pin map (spec Revision 1, ADC only):
 //   ui[0] BCLK   ui[1] LRCLK   ui[2] spare (unused)   ui[3] external loop bit

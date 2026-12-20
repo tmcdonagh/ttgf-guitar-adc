@@ -96,6 +96,8 @@ def instances() -> dict[str, tuple[str, dict[str, str]]]:
     put("XQ", comparator.NAME, comparator.PORTS, inp="o2p", inn="o2n", clk="cmp_clk",
         q="adc_bit")
     put("XDS", "dacsel", switches.DACSEL_PORTS, fb="adc_fb", ph="p2d")
+    # config pins that reach only a small gate: diodes for the charge of the etching plasma
+    put("XANT", clockgen.ANTENNA, ("a", "b", "vdd", "vss"), a="sel_ext", b="probe_en")
     for i, (cols, rows) in enumerate(DECAPS):
         put(f"XDEC{i}", f"decap_{cols}x{rows}", ("vdd", "vss"))
     return out
@@ -141,7 +143,7 @@ def _blocks(view):
     if view == "sim":
         # the buffers as drawn: their wide devices in fingers (same total widths)
         txt += [*(buf_layout.CELLS[n]["source"]() for n in (inbuf.NAME, inbuf.MUX, probebuf.NAME)),
-                clockgen.netlist(), switches.netlist(),
+                clockgen.netlist(), switches.netlist(), clockgen.antenna_netlist(),
                 cmfb.netlist(c["cc1"], c["ccs1"]),
                 rename(cmfb.netlist(c["cc2"], c["ccs2"]), cmfb.NAME, modulator.CMFB2),
                 _array(INT1, {"cs": c["cs1"], "ci": c["ci1"], "cdac": c["cd1"]}),
@@ -150,6 +152,7 @@ def _blocks(view):
     else:
         txt += [*(buf_layout.netlist(n) for n in (inbuf.NAME, inbuf.MUX, probebuf.NAME)),
                 clockgen_layout.netlist("clkgen"), clockgen_layout.netlist("dacsel"),
+                clockgen_layout.netlist(clockgen.ANTENNA),
                 cmfb_layout.netlist(1.0),
                 rename(cmfb_layout.netlist(k), cmfb.NAME, modulator.CMFB2),
                 momcap.netlist(momcap.INT1, INT1), momcap.netlist(momcap.INT2, INT2),

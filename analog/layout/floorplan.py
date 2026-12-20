@@ -26,6 +26,7 @@ sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "blocks")]
 import analog_top  # noqa: E402
 import bias_layout  # noqa: E402
 import buf_layout  # noqa: E402
+import clockgen  # noqa: E402
 import clockgen_layout  # noqa: E402
 import cmfb_layout  # noqa: E402
 import comparator_layout  # noqa: E402
@@ -69,6 +70,7 @@ PLACE = {                              # instance: (x, y of the lower left corne
     "XD2n": (159.0, 264.0, "MX"),
     "XDS": (94.0, 189.0, "R0"),
     "XDEC1": (14.0, 307.0, "R0"),
+    "XANT": (230.0, 247.0, "R0"),
 }
 
 
@@ -81,6 +83,7 @@ def _drawn():
            modulator.CMFB2: lambda: cmfb_layout.generate(_K2),
            "clkgen": lambda: clockgen_layout.generate("clkgen"),
            "dacsel": lambda: clockgen_layout.generate("dacsel"),
+           clockgen.ANTENNA: lambda: clockgen_layout.generate(clockgen.ANTENNA),
            "swbank1": lambda: switches_layout.generate(1),
            "swbank2": lambda: switches_layout.generate(2),
            "momcap_int1": lambda: momcap.generate(momcap.UNIT_FF, 5, 5, momcap.INT1,

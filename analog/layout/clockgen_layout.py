@@ -26,12 +26,14 @@ ROWS = {
                ["Xcc", "Xno11", "Xad10", "Xad11", *_group("1d")],
                ["Xn2", "Xno21", "Xad20", "Xad21", *_group("2d")],
                ["Xno20", *_group("2")]],
+    clockgen.ANTENNA: [["Xa", "Xb"]],
     "dacsel": [["Xnp", "Xbf", "Xip"], ["Xif", "Xnn", "Xin"]],
 }
 
 
 def _source(name):
     txt = clockgen.netlist() if name == "clkgen" else \
+        clockgen.antenna_netlist() if name == clockgen.ANTENNA else \
         switches.netlist()[switches.netlist().index(".subckt dacsel"):]
     return txt, {ln.split()[0]: ln for ln in txt.splitlines() if ln.startswith("X")}
 

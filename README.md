@@ -23,9 +23,11 @@ The project began as a full codec (`ttgf-codec`). The DAC modulator
 - **Analog layout:** every block is drawn and passes DRC and LVS on its own
   (`analog/layout/`). Results per block, area and open risks:
   `docs/analog-blocks.md`.
-- **Not done:** the analog top level and tapeout. The committed GDS and
-  `info.yaml` are still an early flow test (`src/project.v`,
-  `src/spike_core.v`), not the ADC.
+- **Complete tile:** the analog part and the digital core are placed and wired
+  together (`gds/`). The tile passes the Tiny Tapeout precheck, DRC in two
+  tools, the antenna check and LVS.
+- **Not done:** noise and distortion simulations of the analog part with its
+  drawn wiring, and the submission to a shuttle. No silicon exists yet.
 
 ## Pointers
 

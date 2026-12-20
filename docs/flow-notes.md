@@ -87,15 +87,15 @@ The project venv (`.venv`, models + cocotb) is separate: `python3 -m venv
 python3 -m venv .venv && .venv/bin/pip install -r model/requirements.txt
 .venv/bin/python -c "import numpy, scipy, cocotb"        # exits 0
 
-scripts/harden_macro.sh spike_core     # LibreLane, ~45 s -> macro/spike_core/out/
-python3 scripts/assemble_top.py        # Magic, ~1 s     -> gds/, lef/ (and mag/, ignored)
-scripts/precheck_local.sh              # TT precheck, ~15 s -> tt_submission/precheck_results.md
-scripts/lvs_top.sh                     # Magic extract + netgen, ~2 s -> lvs/lvs.rpt
+scripts/harden_macro.sh codec_core     # LibreLane, ~7 min -> macro/codec_core/out/
+.venv/bin/python scripts/assemble_top.py   # ~30 s       -> gds/, lef/ (and mag/, ignored)
+scripts/precheck_local.sh              # TT precheck, ~2 min -> tt_submission/precheck_results.md
+scripts/lvs_top.sh                     # Magic extract + netgen, ~10 s -> lvs/lvs.rpt
 ```
 
 ### 1. Harden the macro (`scripts/harden_macro.sh`)
 
-Runs, in `macro/spike_core/`:
+Runs, in `macro/codec_core/`:
 
 ```
 python -m librelane --docker-no-tty --dockerized \
@@ -103,11 +103,11 @@ python -m librelane --docker-no-tty --dockerized \
   --manual-pdk --pdk gf180mcuD --run-tag harden --overwrite config.json
 ```
 
-and copies `runs/harden/final/{gds,lef,pnl,spice}/spike_core.*` and
-`metrics.json` to `macro/spike_core/out/` (committed: the top-level assembly
+and copies `runs/harden/final/{gds,lef,pnl,spice}/codec_core.*` and
+`metrics.json` to `macro/codec_core/out/` (committed: the top-level assembly
 needs them, and they are small).
 
-`macro/spike_core/config.json` essentials:
+`macro/codec_core/config.json` essentials:
 
 - the TT gf180mcuD 3.3 V settings copied from `tt-support-tools/tech.py`
   (`GF180MCUDTech.librelane_config`): 7-track `gf180mcu_fd_sc_mcu7t5v0`,
@@ -116,51 +116,33 @@ needs them, and they are small).
   project rail names, so the top level just overlaps them;
 - `PDN_MULTILAYER false`: Metal4 vertical straps only (no Metal5; Metal5 is a
   forbidden layer in TT gf180 projects), `PDN_VWIDTH 2`, `PDN_VSPACING 2`,
-  `PDN_VOFFSET 5`, `PDN_VPITCH 20` -> VDPWR straps at x = 10.72/30.72/50.72,
-  VGND at 14.72/34.72/54.72 (macro coordinates);
+  `PDN_VOFFSET 5`, `PDN_VPITCH 20`;
 - `RT_MAX_LAYER Metal3` (Metal4 above the macro stays free for top-level use);
-- `IO_PIN_ORDER_CFG` (`pin_order.cfg`): clk, rst_n on the north edge, q on the
-  south edge (Metal2 pins);
+- `IO_PIN_ORDER_CFG` (`pin_order.cfg`): signals for the tile's pins on the north edge,
+  signals for the analog macro on the west edge;
 - `DIODE_ON_PORTS "in"` (antenna safety for the long top-level input wires);
-- `DIE_AREA [0 0 67.2 62.72]`, `CLOCK_PERIOD 40`.
+- `DIE_AREA [0 0 454.72 301.84]`, `CLOCK_PERIOD 40.69`;
+- `DESIGN_REPAIR_*` and `LAYERS_RC`: buffer for wires about 1.3 x as resistive and capacitive
+  as the placer assumes by default. This cut the slow edges; more margin than this does not route.
 
-Result (spike_core): 32 stdcells, 259 um^2 stdcell area, util 15 %, setup WS
-+27.2 ns, hold WS +0.50 ns, 0 route DRC, 0 Magic DRC, 0 LVS errors, 0
-antenna violations. (LibreLane skips its KLayout DRC step on gf180mcuD:
-`KLAYOUT_DRC_RUNSET is unset`; the precheck runs the full KLayout deck.)
+Result (2026-12-20, `out/metrics.json`): setup slack +10.9 ns at max ss 125 C 3.0 V, hold slack
+>= +0.10 ns at all nine corners, 88 % utilization, 0 DRC, 0 LVS, 0 antenna errors. Left over:
+59 pins with edges slower than the 3 ns limit (slow corner only; 196 before), 51 nets over the
+fanout guideline, one pin over the capacitance limit. (LibreLane skips its KLayout DRC step on
+gf180mcuD; the precheck runs the full KLayout deck.)
 
 ### 2. Assemble the top (`scripts/assemble_top.py`)
 
-Generates `mag/assemble_top.tcl` and runs Magic (docker wrapper, precheck
-PDK). The Tcl does what TT's `magic_init_project.tcl` does, plus the macro:
+Draws the analog macro (`analog/layout/analog_top_layout.py`), places it at (0, 0) and
+`codec_core` at (256.48, 14.0) um, and routes the signals between them and the tile's pins with
+`analog/layout/router.py` on Metal2-4. All pin positions come from the macro LEF and the template
+DEF, so a macro with moved pins still lines up. Then:
 
-```
-gds readonly true ; gds rescale false
-gds read macro/spike_core/out/spike_core.gds     # LibreLane cells kept byte-for-byte
-def read def/tt_analog_2x2.def                   # copy of tt-support-tools tech/gf180mcuD/def/analog (ad17dca)
-cellname rename tt_um_template tt_um_tmcdonagh_guitar_adc
-box 294.56um 101.92um ... ; getcell spike_core child 0 0
-paint metal2/via2/via3/metal4 ...                # routes, see below
-label VDPWR|VGND ... ; port make ; port use power|ground ; port class bidirectional
-gds write gds/tt_um_tmcdonagh_guitar_adc.gds
-lef write lef/tt_um_tmcdonagh_guitar_adc.lef -hide -pinonly
-```
-
-All coordinates come from the macro LEF and the template DEF, with asserts.
-
-- Macro at (294.56, 101.92) um, so its q pin (x 327.04-327.60) is above the
-  `ua[0]` pad (Metal4, x 325.82-328.82, y 0-1).
-- q -> ua[0]: Metal2 down 6 um out of the macro, 2x2 um via2+via3 stack,
-  3 um wide Metal4 down onto the pad.
-- clk, rst_n -> TT pins (Metal4, top edge): Metal2 up out of the macro, via2,
-  a Metal3 horizontal jog (7 um / 13 um above the macro, so the two jogs never
-  cross), via3, Metal4 up to the 0.6 um pin. (The brief asked only for q; the
-  inputs are wired so the macro has no floating gates.)
-- Power: the macro's right-most VDPWR (x 345.28-347.28) and VGND
-  (x 349.28-351.28) Metal4 straps extended to full-height stripes
-  y 5-320.36, labelled as ports. Same layer and net as the macro straps, so
-  they merge. The other straps connect through the macro's Metal1 rails.
-- `ua[1]`..`ua[4]`: 3 um Metal4 stubs on the pads (see gotcha 4).
+- Unused digital outputs are wired to VGND.
+- Power ports are full-height Metal4 stripes (y 5-320.36): one VGND and one VDPWR stripe of the
+  analog macro, and the digital macro's straps right of x = 365 um. The analog and the digital
+  supply are not joined inside the tile; TT's Metal5 grid joins them.
+- Magic only writes the LEF. The GDS has a fixed timestamp: the same input gives the same file.
 
 ### 3. Precheck (`scripts/precheck_local.sh`)
 
@@ -175,41 +157,23 @@ PDK_ROOT=~/.ciel/ciel/gf180mcu/versions/e8daeda73ca8f5814dbc0b11d1d05802251a3750
 ```
 
 (`venv-ll` provides gdstk / klayout python / yowasp-yosys / pyyaml.)
-Result, 2026-11-28:
-
-| Check | Result |
-|---|---|
-| KLayout pin label overlapping drawing | pass |
-| KLayout zero area | pass |
-| KLayout Checks | pass |
-| Pin check | pass |
-| Boundary check | pass |
-| Power pin check | pass |
-| Layer check | pass |
-| Cell name check | pass |
-| KLayout GF180MCU DRC (full deck minus density/antenna, 163 decks) | pass |
-| Antenna check | pass |
-| Analog pin check | pass |
-| Verilog syntax check | pass |
-
-`INFO: Precheck passed for .../tt_um_tmcdonagh_guitar_adc.gds!`
+Result, 2026-12-20: all 13 checks pass, including the full KLayout DRC deck and the antenna
+check. Magic's DRC (`scripts/drc_block.sh gds/<top>.gds <top>`) also reports 0.
 
 ### 4. Top-level LVS (`scripts/lvs_top.sh`)
 
-TT precheck does **no LVS** on gf180mcuD, so this is our own check. Magic
-(LibreLane image) reads `gds/<top>.gds` (not read-only), extracts
-hierarchically at transistor level (`extract all; ext2spice lvs`), and netgen
-compares with `stdcell spice + macro/spike_core/out/spike_core.pnl.v +
-src/project.v`, using the PDK's `gf180mcuD_setup.tcl`. Result: `Final
-result: Circuits match uniquely.`; the extracted top has
-`Xspike_core_0 VDPWR clk ua[0] rst_n VGND spike_core`.
+TT precheck does **no LVS** on gf180mcuD, so this is our own check. Magic extracts the tile at
+transistor level and netgen compares it with `src/project.v`, the digital macro's netlist and
+`analog/blocks/analog_top.py`. MOM capacitors are black boxes (checked in their own tests).
 
-### Negative controls (run once, scratch copies)
+- Magic joins equal labels, which would hide an open between supply stripes. The script therefore
+  labels one VGND stripe only and gives the digital VDPWR its own name.
+- netgen always ends with `Top level cell failed pin matching`, because the 19 grounded outputs
+  are one net with VGND in the layout. The script accepts exactly those 19 and nothing else.
 
-- A 0.1 um wide Metal2 rectangle added to the top cell: precheck
-  `KLayout GF180MCU DRC ... failed with 1 DRC violations`, exit 1.
-- The 9 Via3 cuts of the q -> ua[0] stack deleted: `lvs_top.sh` reports
-  `Top level cell failed pin matching`, `LVS FAIL`, exit 1.
+Negative controls (2026-12-20): two config pins swapped, and one unused output left unconnected.
+Both give `LVS FAIL`. The first version of the script passed the swap, so rerun these controls
+after any change to its pass rule.
 
 ## First push / CI checklist
 
@@ -241,20 +205,15 @@ When Thomas pushes plan-1 (or main), the template's workflows run
 3. The gf180 precheck DRC deck needs KLayout >= 0.30.8; the LibreLane 3.0.14
    image has 0.30.7. Hence the separate `tt-klayout:0.30.12` image for the
    precheck `klayout` wrapper (CI uses Nix for this).
-4. `analog_pins: 5` means precheck requires `ua[0]`..`ua[4]` each to touch
+4. `analog_pins: 4` means precheck requires `ua[0]`..`ua[3]` each to touch
    metal (Metal4 in a 0.1-0.5 um ring around the pad, or Via3 on it) **and**
-   to have a non-empty `pinout` description. Unused-yet pins therefore get
-   dangling Metal4 stubs in the spike. Fewer pins than declared = precheck
-   fail; metal on a pin above `analog_pins` = fail too.
+   to have a non-empty `pinout` description. Metal on a pin above `analog_pins` = fail too.
 5. Power ports: Metal4, width >= 0.8 um, each port rectangle within 10 um of
    the bottom and top edges (we use y 5-320.36). Metal5 is forbidden.
 6. The GF analog DEF names the power special net `VPWR`; TT accepts `VPWR`
    as an alias of `VDPWR`. We use `VDPWR` everywhere.
-7. `gds readonly true` makes Magic copy the macro's cells straight from its
-   GDS (log: "Copying output for cell ... from spike_core.gds"). The saved
-   `mag/*.mag` then refers to a cell that exists only in memory, so the .mag is
-   not usable on its own; the scripts rebuild everything from the GDS (mag/
-   is git-ignored).
+7. Pins need a rectangle on the Metal4 label layer (46/10) as well as the text. With the text
+   alone Magic writes a 0.01 um pin into the LEF and the pin check fails.
 8. The `Power pin check` and `Verilog syntax check` read `src/project.v`
    (the workflow's `verilog_path`): it must mention `VGND` and `VDPWR`, and
    it only has to parse (yosys `read_verilog`, no elaboration).
@@ -263,21 +222,10 @@ When Thomas pushes plan-1 (or main), the template's workflows run
    `results.md` to `tt_submission/precheck_results.md`.
 10. The template's `.gitignore` does not ignore `gds/` or `lef/`, and the gds
     workflow reads `gds/<top>.gds` / `lef/<top>.lef`: layout lives in-repo.
-11. Re-running `assemble_top.py` rewrites `gds/<top>.gds` with new GDS
-    timestamps (different md5, identical geometry per KLayout `LayoutDiff`).
-    Don't commit a rebuild that changes nothing; `git checkout gds/` instead.
+11. A config pin that ends on one small gate needs an antenna diode, connected no higher than the
+   metal layer that collects the charge (`XANT` in `analog_top.py`, joined on Metal3).
 12. `tt_tool.py --check-docs` fails on the template's placeholder
     `docs/info.md`; it now has real (short) sections and passes.
-
-## Open items for later tasks
-
-- TT digital outputs (`uo_out`, `uio_out`, `uio_oe`) are undriven in the
-  spike (`TODO(Plan 3)` in `src/project.v`). The real design must drive them
-  (from codec_core, or tie cells).
-- The GitHub `gds`/`precheck` workflows have not run yet (needs a push by
-  Thomas); see the checklist above.
-- Analog layout will be drawn into this same top cell; `assemble_top.py` is
-  the place where macro placement, routes and analog sub-cells get stitched.
 
 ## Hand-off to Plans 2/3
 
@@ -304,11 +252,6 @@ Analog-facing timing contract of `codec_core` (also in the
 
 Open rulings and decisions:
 
-- R5: the spike top leaves `uo_out` / `uio_out` / `uio_oe` undriven; the
-  real top must drive all of them (codec_core or tie cells).
-- R21: `src/project.v` (the Task 1 spike top) and the digital stub
-  `src/tt_um_tmcdonagh_guitar_adc.v` share the module name; Plan 3 renames or
-  replaces the spike top.
 - R22(b): DONE 2026-11-29, 2x2 GO (docs/area.md "Trial harden"): codec_core routes in 180k um^2 (cliff ~165k), ~51k left for analog. Original note: trial-harden `codec_core` (CTS, buffers, real utilization) before
   committing to 2x2; the as-built 104.1k um^2 of cells leaves ~16 % digital
   margin at m = 4 and ~8 % at m = 8 before CTS/buffers (+5-15 %), and the
@@ -320,9 +263,6 @@ Open rulings and decisions:
   launched on the detected BCLK rising edge (~3 clk after the pad edge,
   R15) for B7's next rising-edge sample; BCLK/LRCLK/DIN pass 2-FF
   synchronizers).
-- `info.yaml` is still the spike's: `clock_hz: 0`, empty pinout,
-  `source_files` = the spike (`project.v`, `spike_core.v`). Plan 3 fills
-  these in.
 
 ## Analog flow (Plan 2): ngspice / xschem / magic in IIC-OSIC-TOOLS
 

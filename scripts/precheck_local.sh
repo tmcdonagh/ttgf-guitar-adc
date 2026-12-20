@@ -18,7 +18,7 @@ source "$REPO/scripts/tooling/preflight.sh"
 need_venv "$VENV"
 need_file "$PC/precheck.py" "TT precheck" "run scripts/tooling/setup_tools.sh"
 need_dir "$PDKDIR/gf180mcuD" "gf180mcu PDK $PRECHECK_PDK"
-need_file "$REPO/gds/$TOP.gds" "top GDS" "run python3 scripts/assemble_top.py"
+need_file "$REPO/gds/$TOP.gds" "top GDS" "run .venv/bin/python scripts/assemble_top.py"
 need_docker ghcr.io/librelane/librelane:3.0.14 tt-klayout:0.30.12
 # tt_submission/ mirrors the custom_gds action: gds, lef, verilog (src/project.v)
 SUB="$REPO/tt_submission"

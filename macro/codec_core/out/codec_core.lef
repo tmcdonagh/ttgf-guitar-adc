@@ -197,8 +197,8 @@ MACRO codec_core
     ANTENNAGATEAREA 0.498500 ;
     ANTENNADIFFAREA 0.410400 ;
     PORT
-      LAYER Metal3 ;
-        RECT 0.000 24.640 0.560 25.200 ;
+      LAYER Metal2 ;
+        RECT 42.560 301.280 43.120 301.840 ;
     END
   END adc_bit_ext
   PIN adc_bit_int
@@ -208,7 +208,7 @@ MACRO codec_core
     ANTENNADIFFAREA 0.410400 ;
     PORT
       LAYER Metal3 ;
-        RECT 0.000 20.160 0.560 20.720 ;
+        RECT 0.000 237.440 0.560 238.000 ;
     END
   END adc_bit_int
   PIN adc_fb
@@ -217,7 +217,7 @@ MACRO codec_core
     ANTENNADIFFAREA 1.182800 ;
     PORT
       LAYER Metal3 ;
-        RECT 0.000 22.400 0.560 22.960 ;
+        RECT 0.000 224.000 0.560 224.560 ;
     END
   END adc_fb
   PIN adc_raw
@@ -225,8 +225,8 @@ MACRO codec_core
     USE SIGNAL ;
     ANTENNADIFFAREA 1.182800 ;
     PORT
-      LAYER Metal3 ;
-        RECT 0.000 23.520 0.560 24.080 ;
+      LAYER Metal2 ;
+        RECT 15.680 301.280 16.240 301.840 ;
     END
   END adc_raw
   PIN adc_sd
@@ -235,7 +235,7 @@ MACRO codec_core
     ANTENNADIFFAREA 1.182800 ;
     PORT
       LAYER Metal2 ;
-        RECT 145.600 301.280 146.160 301.840 ;
+        RECT 24.640 301.280 25.200 301.840 ;
     END
   END adc_sd
   PIN bclk
@@ -245,7 +245,7 @@ MACRO codec_core
     ANTENNADIFFAREA 0.410400 ;
     PORT
       LAYER Metal2 ;
-        RECT 147.840 301.280 148.400 301.840 ;
+        RECT 60.480 301.280 61.040 301.840 ;
     END
   END bclk
   PIN cfg_adc_ext
@@ -254,8 +254,8 @@ MACRO codec_core
     ANTENNAGATEAREA 0.498500 ;
     ANTENNADIFFAREA 0.410400 ;
     PORT
-      LAYER Metal3 ;
-        RECT 0.000 21.280 0.560 21.840 ;
+      LAYER Metal2 ;
+        RECT 33.600 301.280 34.160 301.840 ;
     END
   END cfg_adc_ext
   PIN clip
@@ -263,8 +263,8 @@ MACRO codec_core
     USE SIGNAL ;
     ANTENNADIFFAREA 1.182800 ;
     PORT
-      LAYER Metal3 ;
-        RECT 0.000 239.680 0.560 240.240 ;
+      LAYER Metal2 ;
+        RECT 6.720 301.280 7.280 301.840 ;
     END
   END clip
   PIN clk
@@ -273,8 +273,8 @@ MACRO codec_core
     ANTENNAGATEAREA 4.738000 ;
     ANTENNADIFFAREA 0.410400 ;
     PORT
-      LAYER Metal3 ;
-        RECT 0.000 280.000 0.560 280.560 ;
+      LAYER Metal2 ;
+        RECT 78.400 301.280 78.960 301.840 ;
     END
   END clk
   PIN lrclk
@@ -284,7 +284,7 @@ MACRO codec_core
     ANTENNADIFFAREA 0.410400 ;
     PORT
       LAYER Metal2 ;
-        RECT 4.480 301.280 5.040 301.840 ;
+        RECT 51.520 301.280 52.080 301.840 ;
     END
   END lrclk
   PIN mod_clk
@@ -293,7 +293,7 @@ MACRO codec_core
     ANTENNADIFFAREA 1.182800 ;
     PORT
       LAYER Metal3 ;
-        RECT 0.000 28.000 0.560 28.560 ;
+        RECT 0.000 210.560 0.560 211.120 ;
     END
   END mod_clk
   PIN rst_n
@@ -302,8 +302,8 @@ MACRO codec_core
     ANTENNAGATEAREA 0.498500 ;
     ANTENNADIFFAREA 0.410400 ;
     PORT
-      LAYER Metal3 ;
-        RECT 454.160 21.280 454.720 21.840 ;
+      LAYER Metal2 ;
+        RECT 69.440 301.280 70.000 301.840 ;
     END
   END rst_n
   OBS
@@ -312,23 +312,25 @@ MACRO codec_core
       LAYER Metal1 ;
         RECT 6.720 15.380 448.000 286.460 ;
       LAYER Metal2 ;
-        RECT 0.140 300.980 4.180 301.280 ;
-        RECT 5.340 300.980 145.300 301.280 ;
-        RECT 146.460 300.980 147.540 301.280 ;
-        RECT 148.700 300.980 450.100 301.280 ;
-        RECT 0.140 7.930 450.100 300.980 ;
+        RECT 0.700 300.980 6.420 301.280 ;
+        RECT 7.580 300.980 15.380 301.280 ;
+        RECT 16.540 300.980 24.340 301.280 ;
+        RECT 25.500 300.980 33.300 301.280 ;
+        RECT 34.460 300.980 42.260 301.280 ;
+        RECT 43.420 300.980 51.220 301.280 ;
+        RECT 52.380 300.980 60.180 301.280 ;
+        RECT 61.340 300.980 69.140 301.280 ;
+        RECT 70.300 300.980 78.100 301.280 ;
+        RECT 79.260 300.980 451.220 301.280 ;
+        RECT 0.700 2.330 451.220 300.980 ;
       LAYER Metal3 ;
-        RECT 0.090 280.860 454.160 286.300 ;
-        RECT 0.860 279.700 454.160 280.860 ;
-        RECT 0.090 240.540 454.160 279.700 ;
-        RECT 0.860 239.380 454.160 240.540 ;
-        RECT 0.090 28.860 454.160 239.380 ;
-        RECT 0.860 27.700 454.160 28.860 ;
-        RECT 0.090 25.500 454.160 27.700 ;
-        RECT 0.860 22.140 454.160 25.500 ;
-        RECT 0.860 20.980 453.860 22.140 ;
-        RECT 0.860 19.860 454.160 20.980 ;
-        RECT 0.090 7.980 454.160 19.860 ;
+        RECT 0.560 238.300 451.270 289.940 ;
+        RECT 0.860 237.140 451.270 238.300 ;
+        RECT 0.560 224.860 451.270 237.140 ;
+        RECT 0.860 223.700 451.270 224.860 ;
+        RECT 0.560 211.420 451.270 223.700 ;
+        RECT 0.860 210.260 451.270 211.420 ;
+        RECT 0.560 2.380 451.270 210.260 ;
   END
 END codec_core
 END LIBRARY

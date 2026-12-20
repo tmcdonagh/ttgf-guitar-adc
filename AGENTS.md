@@ -9,8 +9,7 @@ src/dac_dsm.v is kept for a later project) next to hand-drawn analog (delta-sigm
 amplifiers, input buffer), all in one analog project built from
 TinyTapeout/ttgf-analog-template. Replaces the ADC side of the B7 pedal's
 external codec, and its input preamp (B7 = `/home/tom/dev/tt26d-guitar-pedal`).
-Top module `tt_um_tmcdonagh_guitar_adc`; digital macro `codec_core` (Task 1 used a
-throw-away `spike_core`).
+Top module `tt_um_tmcdonagh_guitar_adc`; digital macro `codec_core`, analog macro `adc_analog`.
 
 ## Archive
 
@@ -31,9 +30,9 @@ Full commands, tool versions and gotchas: `docs/flow-notes.md`.
 - One-time toolchain setup (venv-ll, TT repos, PDKs, docker images): `scripts/tooling/setup_tools.sh`
 
 - Python venv (models, cocotb): `python3 -m venv .venv && .venv/bin/pip install -r model/requirements.txt`
-- RTL tests (cocotb + Icarus, ~10 min for all three modules):
+- RTL tests (cocotb + Icarus, ~10 min for all four modules):
   `cd test && PATH=../.venv/bin:$PATH make -B` (one module:
-  `make -B MODULE=test_i2s|test_dsp|test_top`)
+  `make -B MODULE=test_i2s|test_dsp|test_top|test_chip`)
 - Model / script / analog tests. Fast gate (seconds-minutes, skips the `slow` marker: full-PVT
   block grids and the Task 8 loop transients): `.venv/bin/pytest model/ scripts/ analog/ -m "not slow" -q`.
   Full (all, incl. `slow`; many hours, the loop runs are cached in `.cache/loop/`):
@@ -54,12 +53,14 @@ Full commands, tool versions and gotchas: `docs/flow-notes.md`.
 - Digital area on GF180 cells: `scripts/area_gf.sh codec_core src/codec_core.v src/i2s_slave.v src/decim.v src/mult.v` (docs/area.md)
 - ADC study (regenerates docs/study.md): `.venv/bin/python -m model.study`
 - Analog specs: `analog/specs.yaml` (every block-test limit; `analog/specs.py::load()`), reasoning in `docs/analog-arch.md`; reference-loading model: `.venv/bin/python -m model.ref_loading`
-- FPGA build (iCE40 UP5K): `fpga/build.sh` (docs/fpga.md)
-- Harden the digital macro: `scripts/harden_macro.sh spike_core` (LibreLane 3.0.14, docker)
-- Assemble the top layout (Magic): `python3 scripts/assemble_top.py` -> `gds/`, `lef/`
+- FPGA build (iCE40 UP5K, digital stub `src/fpga_stub.v`): `fpga/build.sh` (docs/fpga.md)
+- Harden the digital macro: `scripts/harden_macro.sh codec_core` (LibreLane 3.0.14, docker)
+- Assemble the top layout (gdstk + router, Magic for the LEF): `.venv/bin/python scripts/assemble_top.py` -> `gds/`, `lef/`
 - Precheck (TT, local, no Nix): `scripts/precheck_local.sh`
 - Top-level LVS (Magic + netgen): `scripts/lvs_top.sh`
 - Block layout checks: `scripts/drc_block.sh <gds> <cell>`, `scripts/lvs_block.sh <gds> <cell> <spice>`, `scripts/pex_block.sh <gds> <cell>` (exit 0 = clean); MOM caps: `.venv/bin/python analog/layout/momcap.py` (writes `analog/results/momcap.txt`, GDS in `build/layout/`); OTA / CMFB: `analog/layout/{ota,cmfb}_layout.py` on the `lay.py` row + router toolkit, results `.venv/bin/python analog/layout/test_ota_layout.py`
+- Analog macro: wiring in `analog/blocks/analog_top.py::instances()` (the only place), block positions in `analog/layout/floorplan.py::PLACE`, supplies and routing in `analog/layout/analog_top_layout.py` (maze router `analog/layout/router.py` + `router.cpp`, needs g++)
+- Loop simulation of the whole analog macro with its drawn wiring: `.venv/bin/python analog/sim/top_loop.py` (many hours, cached in `.cache/loop/`, writes `analog/results/top_loop.txt`)
 - Schematics: `.venv/bin/python analog/xschem/make_schematics.py` redraws `analog/xschem/*.sch`, `*.sym` and `png/` from the blocks' `netlist()` (run it after any size change; `analog/xschem/test_schematics.py` fails until you do; never hand-edit them)
 - Analog toolchain (ngspice/xschem/magic/klayout in IIC-OSIC-TOOLS, digest-pinned): `scripts/tooling/iic.sh <cmd>`; versions `iic.sh --versions`; GUI `iic.sh xschem` / `iic.sh klayout`
 - Analog sim harness tests (`analog/sim/spice.py`): `.venv/bin/pytest analog/ -q` (add `-m "not slow"` for the fast gate); smoke `python analog/sim/smoke_inv.py`

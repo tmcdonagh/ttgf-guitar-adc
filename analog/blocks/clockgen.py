@@ -78,6 +78,15 @@ def cell(name: str, c: str, *pins: str) -> str:
     return f"{name} {' '.join(pins)} vdd vdd vss vss {PREFIX}{c}"
 
 
+ANTENNA = "antdio"
+
+
+def antenna_netlist() -> str:
+    """Diodes for two pins that reach only small gates, against charge from etching long wires."""
+    return "\n".join([f".subckt {ANTENNA} a b vdd vss", cell("Xa", "antenna", "a"),
+                      cell("Xb", "antenna", "b"), f".ends {ANTENNA}", ""])
+
+
 def _chain(pref, i, o, cells):
     nodes = [i] + [f"{pref}_{k}" for k in range(len(cells) - 1)] + [o]
     return [cell(f"X{pref}{k}", c, nodes[k], nodes[k + 1]) for k, c in enumerate(cells)]

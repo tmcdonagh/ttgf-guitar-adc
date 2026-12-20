@@ -13,9 +13,10 @@ simulated after layout. Values are the worst of the simulated corners unless not
 
 - All blocks are drawn. Each passes the design-rule check (DRC) and the
   layout-versus-schematic check (LVS) on its own.
-- The blocks are not placed or wired together yet. That is Plan 3.
+- The blocks are placed and wired into one macro, which passes DRC and LVS, and sits in the tile
+  next to the digital core ([floorplan](../analog/results/floorplan.png)).
 - The corner runs of the complete modulator loop are still running, and they
-  use schematic netlists, not extracted ones.
+  use schematic netlists, not extracted ones. Runs with the drawn wiring are under way.
 
 ## Modulator loop (`dsm`)
 

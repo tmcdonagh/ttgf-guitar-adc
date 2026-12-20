@@ -18,6 +18,7 @@ import gdstk
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "blocks")]
 import analog_top  # noqa: E402
+import clockgen  # noqa: E402
 import floorplan as F  # noqa: E402
 import momcap  # noqa: E402
 import router as R  # noqa: E402
@@ -144,6 +145,9 @@ def nets():
             net = conn[pin]
             if cell.startswith("momcap"):      # reach an array anywhere on its wiring
                 shapes = [(m, pts) for p, m, pts in F.metal(inst) if p == pin]
+            if cell == clockgen.ANTENNA and pin in "ab":
+                # on Metal3, so the diode is there before Metal4 is etched
+                shapes = [(m, pts) for p, m, pts in F.metal(inst) if p == pin and m == 3]
             if net in (VDD, VSS) and pin in ("vdd", "vss"):
                 if shapes[0][0] in (3, 4) or cell == "clkgen":
                     continue                       # supplies() joins these
