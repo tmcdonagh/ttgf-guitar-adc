@@ -152,7 +152,7 @@ def generate(unit_ff, rows, cols, assignment, dummies=True, name="momcap_array")
                 lo, hi = (yt - BUS // 2, y + BUS) if p == "a" else (y + uh - BUS, yt + BUS // 2)
                 _rect(top, M[2], xc - BUS // 2, lo, xc + BUS // 2, hi)
                 _via(top, 2, xc, yt)
-        for key in used:
+        for key in sorted(used):
             yt, xt = track[key], trunk[key]
             xs = [x + w // 2 for x, _, w, n in place if (key[0], _net(n, key[0])) == key] + [xt]
             _rect(top, M[3], min(xs) - BUS // 2, yt - BUS // 2, max(xs) + BUS // 2, yt + BUS // 2)

@@ -27,17 +27,26 @@ def _cols(c_pf):
 
 
 def netlist(c_pf):
-    m = int(ROWS * _cols(c_pf))
-    return (f".subckt decap_{c_pf:g} vdd vss\n"
-            f"XC vss vdd vss vss nfet_03v3 w={UNIT // 1000}u l={UNIT // 1000}u m={m}\n"
-            f".ends decap_{c_pf:g}\n")
+    return tile_netlist(_cols(c_pf), ROWS, f"decap_{c_pf:g}")
+
+
+def tile_netlist(cols, rows, cell=None):
+    cell, u = cell or f"decap_{cols}x{rows}", UNIT // 1000
+    return (f".subckt {cell} vdd vss\n"
+            f"XC vss vdd vss vss nfet_03v3 w={u}u l={u}u m={int(cols * rows)}\n"
+            f".ends {cell}\n")
 
 
 def generate(c_pf):
-    """Write the GDS; returns (path, cell). vdd and vss each get several Metal3 trunks."""
-    cell = f"decap_{c_pf:g}"
+    """Write the GDS; returns (path, cell)."""
+    return tile(_cols(c_pf), ROWS, f"decap_{c_pf:g}")
+
+
+def tile(cols, rows, cell=None):
+    """The same for an array of any shape, 0.38 pF per unit: cell "decap_<cols>x<rows>"."""
+    cell = cell or f"decap_{cols}x{rows}"
     lay = Layout(cell)
-    b = array("vdd", "vss", ROWS, int(_cols(c_pf)))
+    b = array("vdd", "vss", rows, int(cols))
     ring, (xl, _) = lay.ring("n", (0, b.lo, b.w, b.hi), None)
     trunk = {"vss": snap(b.w / 2) - 2 * PITCH, "vdd": snap(b.w / 2) + 2 * PITCH}
     taps = b.draw(lay, 0, 0, trunk)
