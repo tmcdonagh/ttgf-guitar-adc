@@ -94,6 +94,8 @@ DEFAULTS = dict(
     w_vcn=0.4, l_vcn=2.0,        # vcn diode (NMOS, weak)
     w_vs=4.0, l_vs=1.0,          # vs diode (NMOS): steering reference
     cc_ff=600.0,                 # Ahuja compensation cap out -> f2n (MOM)
+    nf_pc=1, nf_vc=1,            # fingers of the PMOS cascodes / the vcp diode (same total W);
+                                 # the layout draws 4 and 2
     p_gate_os_v=0.0,             # TEST ONLY (R27): series offset on the PMOS pair's `in` gate;
                                  # 0 leaves the netlist text unchanged
 )
@@ -137,7 +139,7 @@ def netlist(**params) -> str:
          _m("XNVC", "vcn", "vcn", "vss", "vss", N, p["w_vcn"], p["l_vcn"]),
          _m("XNL3", "vcp", "vbn", "vss", "vss", N, wn, ln, p["n_leg"]),
          f"XRV vdd rv vss ppolyf_u_1k r_length={p['r_vcp_l']:.4g}u r_width={p['r_vcp_w']:.4g}u",
-         _m("XPVC", "vcp", "vcp", "rv", "vdd", P, p["w_pc"] * 5 / 15, p["l_pc"]),
+         _m("XPVC", "vcp", "vcp", "rv", "vdd", P, p["w_pc"] * 5 / 15 / p["nf_vc"], p["l_pc"], p["nf_vc"]),
          _m("XNL5", "pf", "vbn", "vss", "vss", N, wn, ln, p["n_leg"]),
          _m("XPDF", "pf", "pf", "vdd", "vdd", P, p["w_fu"], p["l_fu"]),
          _m("XPL4", "vs", "pb", "vdd", "vdd", P, wp, lp, p["n_leg"]),
@@ -157,8 +159,8 @@ def netlist(**params) -> str:
          "* top folding sources + PMOS cascodes",
          _m("XPF1", "f1p", "pf", "vdd", "vdd", P, p["w_fu"], p["l_fu"], p["n_f"]),
          _m("XPF2", "f2p", "pf", "vdd", "vdd", P, p["w_fu"], p["l_fu"], p["n_f"]),
-         _m("XPC1", "x1", "vcp", "f1p", "vdd", P, p["w_pc"], p["l_pc"]),
-         _m("XPC2", "x2", "vcp", "f2p", "vdd", P, p["w_pc"], p["l_pc"]),
+         _m("XPC1", "x1", "vcp", "f1p", "vdd", P, p["w_pc"] / p["nf_pc"], p["l_pc"], p["nf_pc"]),
+         _m("XPC2", "x2", "vcp", "f2p", "vdd", P, p["w_pc"] / p["nf_pc"], p["l_pc"], p["nf_pc"]),
          "* bottom NMOS mirror (diode side x1) + cascodes",
          _m("XNC1", "x1", "vcn", "f1n", "vss", N, p["w_nc"], p["l_nc"]),
          _m("XNC2", "x2", "vcn", "f2n", "vss", N, p["w_nc"], p["l_nc"]),

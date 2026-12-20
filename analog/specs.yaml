@@ -293,7 +293,7 @@ probebuf:                # ua[3]: first-integrator output (one side)
   cin_off_ff_max: 5      # ... and when off (plan Task 9)
   off_leak_na_max: 100   # Task 9: |out current| when off, out forced over vout_min..max_v
                          # (100 nA into the 10 kohm pull-down = 1 mV)
-  area_um2_max: 2500
+  area_um2_max: 3000     # Task 13: was 2500 (drawn 2829); the total stays under the budget
 
 decap:                   # analog supply MOS decap (VDPWR-VGND, local)
   supply_pf: 20

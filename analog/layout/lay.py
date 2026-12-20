@@ -21,7 +21,7 @@ import gdstk
 
 LAYER = dict(nwell=21, comp=22, poly=30, pplus=31, nplus=32, cont=33,
              m1=34, v1=35, m2=36, v2=38, m3=42, v3=40, m4=46,
-             sab=49, hres=62, res_mk=(110, 5))
+             sab=49, hres=62, nat=5, dualgate=55, res_mk=(110, 5))
 METALS = ("m1", "m2", "m3", "m4")
 VIAS = ("v1", "v2", "v3")
 CO, CO_SP, CO_EN, CO_GATE = 220, 250, 70, 150
@@ -34,6 +34,8 @@ PITCH = WIRE + SP
 STRIP = 340                                 # Metal1 over a contact column
 BAR = ENDCAP + POLY_SP + 180                # COMP edge to gate-bar centre
 IMP_TAP, RING, RING_GAP = 180, 360, 500
+NAT_CAP = 350                              # poly end cap of a native gate (Magic NAT.6)
+NAT_EN, NAT_GAP = 2000, 2300                # NAT over the device's COMP (NAT.1), box to the taps
 
 
 def snap(x):
@@ -88,10 +90,16 @@ class Layout:
 
     def ring(self, kind, box, taps):
         """Implant and tap ring around box. kind "n": NMOS region, substrate taps; "p": PMOS
-        region in its own Nwell, well taps. Returns (outer box, ring centre x left, right)."""
-        dev, tap = ("nplus", "pplus") if kind == "n" else ("pplus", "nplus")
+        region in its own Nwell, well taps; "nat": 6 V native NMOS, its COMP inside box. Returns
+        (outer box, ring centre x left, right)."""
+        dev, tap = ("pplus", "nplus") if kind == "p" else ("nplus", "pplus")
         x0, y0, x1, y1 = box
-        i = (x0 - RING_GAP, y0 - RING_GAP, x1 + RING_GAP, y1 + RING_GAP)
+        gap = RING_GAP
+        if kind == "nat":
+            gap = NAT_GAP
+            for layer in ("nat", "dualgate"):
+                self.rect(layer, x0 - NAT_EN, y0 - NAT_EN, x1 + NAT_EN, y1 + NAT_EN)
+        i = (x0 - gap, y0 - gap, x1 + gap, y1 + gap)
         o = (i[0] - RING, i[1] - RING, i[2] + RING, i[3] + RING)
         e = (o[0] - IMP_TAP, o[1] - IMP_TAP, o[2] + IMP_TAP, o[3] + IMP_TAP)
         d = (i[0] + IMP_TAP, i[1] + IMP_TAP, i[2] - IMP_TAP, i[3] - IMP_TAP)
@@ -117,14 +125,16 @@ class Layout:
 
 class Block:
     """rows: device name or None per column, bottom row first; "name~" swaps its drain and
-    source. dev: name -> (d, g, s, w, l) in nm. bars: gate net -> "b" / "t". With risers=True
+    source. dev: name -> (d, g, s, w, l) in nm. bars: gate net -> "b" / "t". native: 6 V native gates. With risers=True
     (one row) every gate instead goes up on Metal1 to a Metal2 track of its net above the row,
     so any number of gate nets fits. Nets whose tracks do not overlap in x share a track.
     Call draw() after choosing the trunk x positions."""
 
-    def __init__(self, rows, dev, breaks=(), bars=None, dummies=True, risers=False, twins=None):
+    def __init__(self, rows, dev, breaks=(), bars=None, dummies=True, risers=False, twins=None,
+                 native=False):
         dev = {**dev, **{f"{n}~": (s, g, d, w, l) for n, (d, g, s, w, l) in dev.items()}}
         self.rows, self.dev, self.dummies, self.risers = rows, dev, dummies, risers
+        self.native, self.cap = native, NAT_CAP if native else ENDCAP
         self.twins = {**(twins or {}), **{b: a for a, b in (twins or {}).items()}}
         used = [dev[u] for r in rows for u in r if u]
         self.l = used[0][4]
@@ -268,8 +278,8 @@ class Block:
         for c, g in enumerate(self.gate):
             gl, gr = x0 + self.gx[c], x0 + self.gx[c] + self.l
             live = [r for r in range(len(self.rows)) if self.rows[r][c]]
-            lo = self.y[min(live)][0] - ENDCAP
-            hi = sum(self.y[max(live)]) + ENDCAP
+            lo = self.y[min(live)][0] - self.cap
+            hi = sum(self.y[max(live)]) + self.cap
             if self.risers:
                 x, yt = snap((gl + gr) / 2), y0 + self.gtrack[g]
                 hi = self.h + BAR + 180
@@ -297,7 +307,12 @@ class Block:
                 xs += [s + i * (CO + CO_SP) for i in range(n)]
             for x in xs:
                 lay.square("cont", x, y, CO)
-            lay.rect("poly", min(xs) - 180, y - 180, max(xs) + 180, y + 180)
+            if self.native:                        # no poly between gates under NAT (NAT.9)
+                for c, g in enumerate(self.gate):
+                    if g == net:
+                        lay.rect("poly", x0 + self.gx[c], y - 180, x0 + self.gx[c] + self.l, y + 180)
+            else:
+                lay.rect("poly", min(xs) - 180, y - 180, max(xs) + 180, y + 180)
             lay.hwire("m1", min(xs + [trunk[net]]), max(xs + [trunk[net]]), y)
             lay.stack("m1", "m3", trunk[net], y)
             taps[net].append(y)
@@ -316,27 +331,33 @@ def band(lay, regions, blocks, buses, pins, rails):
     their bus. Each net gets one Metal3 trunk per block, evenly spread over the block. A region
     of kind None has no ring (poly resistors). Returns the bus y positions, the ring bounds and
     the Metal4 extent of every net."""
-    side = RING + RING_GAP + IMP_TAP
     lo = min(b.lo for b in blocks.values())
     hi = max(max(b.hi for b in blocks.values()), snap(lo + 1000 + (len(buses) - 1) * PITCH))
-    x, at, box = 0, {}, {}
+    x, at, box = 0, {}, []
     for net, kind, names, gap in regions:
-        x += side if kind else 0
+        side = 0 if not kind else RING + IMP_TAP + (NAT_GAP if kind == "nat" else RING_GAP)
+        x += side
         start = x
         for i, k in enumerate(names):
             b = blocks[k]
-            x += 700 if i else 0
+            x += (700 if kind else 900) if i else 0     # HRES.1 between resistor markers
             slot = max(b.w + 2 * b.pad, len(b.nets) * PITCH)
             at[k] = (snap(x + (slot - b.w) / 2), snap(lo + (hi - lo - (b.hi - b.lo)) / 2 - b.lo))
             x = snap(x + slot)
-        box[net] = (kind, (start, lo, x, hi))
-        x += (side if kind else 0) + gap
-    rings = {r: lay.ring(k, bx, None) for r, (k, bx) in box.items() if k}
-    edge = {"bottom": min(r[0][1] for r in rings.values()),
-            "top": max(r[0][3] for r in rings.values())}
+        y0, y1 = lo, hi
+        if kind == "nat":                               # its wider ring lines up with the others
+            y0, y1 = lo + NAT_GAP - RING_GAP, hi - NAT_GAP + RING_GAP
+            assert all(b.hi - b.lo <= y1 - y0 for b in (blocks[k] for k in names)), names
+        if kind:
+            box.append((net, kind, (start, y0, x, y1)))
+        x += side + gap
+    rings = [(net, *lay.ring(k, bx, None)) for net, k, bx in box]
+    edge = {"bottom": min(r[1][1] for r in rings),
+            "top": max(r[1][3] for r in rings)}
     step = snap((hi - lo - 1000) / (len(buses) - 1))
     bus = {n: snap(lo + 500 + i * step) for i, n in enumerate(buses) if n}
     ends = {n: [] for n in bus}
+    lay.trunks = {}                                     # (block, net) -> (x, y from, y to)
     for k, b in blocks.items():
         x0, y0 = at[k]
         n = len(b.nets)
@@ -354,7 +375,8 @@ def band(lay, regions, blocks, buses, pins, rails):
                 ys = ys + [edge[pins[net][1]]]
                 lay.label(net, "m3", tx, ys[-1])
             lay.vwire("m3", tx, min(ys), max(ys))
-    for net, (_, xs) in rings.items():
+            lay.trunks[k, net] = (tx, min(ys), max(ys))
+    for net, _, xs in rings:
         for rx in xs:
             lay.stack("m1", "m4", rx, bus[net])
             ends[net].append(rx)
@@ -362,4 +384,4 @@ def band(lay, regions, blocks, buses, pins, rails):
         lay.hwire("m4", min(xs), max(xs), bus[net])
     for net in rails:
         lay.label(net, "m4", min(ends[net]) if net == "vss" else max(ends[net]), bus[net])
-    return bus, {r: o for r, (o, _) in rings.items()}, {n: (min(x), max(x)) for n, x in ends.items()}
+    return bus, {r: o for r, o, _ in reversed(rings)}, {n: (min(x), max(x)) for n, x in ends.items()}

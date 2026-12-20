@@ -57,6 +57,7 @@ DEFAULTS = dict(
     w_pc=10.0, l_pc=0.5,         # PMOS cascodes
     w_nc=3.0, l_nc=0.5,          # NMOS cascodes
     w_po=100.0, l_po=0.5,        # output PMOS driver (gate x2)
+    nf_po=1,                     # its fingers (same total W); the layout draws 5
     w_vcp=1.5, l_vcp=0.5,        # vcp diode (f1p / f2p ~ VDD - 0.2 V)
     w_vcn=0.6, l_vcn=1.5,        # vcn diode
     w_tn=0.5, w_tp=1.0, l_t=0.28,  # input isolation TG
@@ -119,7 +120,7 @@ def netlist(**params) -> str:
          _m("XNS1", "f1n", "vbn", "vss", "vss", N, wn, ln, p["n_s"]),
          _m("XNS2", "f2n", "vbn", "vss", "vss", N, wn, ln, p["n_s"]),
          "* output: PMOS driver on x2, NMOS sink (the 10 kohm pull-down takes the rest)",
-         _m("XPO", "out", "x2", "vdd", "vdd", P, p["w_po"], p["l_po"]),
+         _m("XPO", "out", "x2", "vdd", "vdd", P, p["w_po"] / p["nf_po"], p["l_po"], p["nf_po"]),
          _m("XNO", "out", "vbn", "vss", "vss", N, wn, ln, p["n_os"]),
          f"CC out f2n {p['cc_ff']}f",
          f".ends {NAME}"]
