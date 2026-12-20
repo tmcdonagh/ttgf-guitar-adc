@@ -140,3 +140,13 @@ Region sweep (height 301.84 um = 77 rows, widths multiples of 0.56 um; final RTL
 Design point = 8.1 % above the smallest region that routes (126,942 x 1.08 = 137,097 -> next width 454.72). It is inside the 140k digital budget.
 
 Analog room in the 2x2 (231,396 um^2): 231,396 - 137,253 = **94,143 um^2** for analog, guard rings, decap and routing channels (budget <= 85k analog), up from ~51.4k after the trial. Shape: the 454.72 um wide digital block leaves a ~256 um wide full-height strip (711.20 - 454.72), or an L around the block; Plan 3 places it against the analog pin positions of the template.
+
+## Larger tiles and a mono codec (2026-12-20)
+
+TT has GF180 analog templates for 1x2, 2x2, 3x2 and 4x2 (no analog tile is three high). Above 2x2, TT bills the project as several 1x2 / 2x2 projects, analog pins included (tinytapeout.com/faq).
+
+The 3x2 and 4x2 templates have the height of the 2x2 and the same `clk` and `ua[]` pin positions; the extra width is on the right. So the analog strip can be reused in place, with a new digital harden and new top-level wiring and checks.
+
+**Decision (Thomas): submit the 2x2 ADC first. A codec (ADC + DAC) in 3x2 or 4x2 is a stretch goal.**
+
+Rough fit in 3x2 (350,009 um^2): analog strip 252 x 325.36 = 81,991; digital with `dac_dsm` 180,017 in the 80 ns trial, more at 40.69 ns (not hardened, guess up to ~200k). That leaves about 68-88k um^2 for the DAC output stage, which is not designed, and for routing.

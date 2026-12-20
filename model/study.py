@@ -655,7 +655,7 @@ def report(ideal, rows, path_md, png_name, sens=(), arch=None):
       "it for everything analog (guard rings, decap and routing channels "
       "included). The Plan 1 version of this section fitted the digital by "
       "cell area / 60 % utilization against a 3x2 fallback; both are gone "
-      "(the region is measured, and TT allows only 1x1 or 2x2 for analog).\n")
+      "(the region is measured, and the ADC-only tile stays 2x2).\n")
     w("| c_samp, m | analog um^2 (study model) | budget used | spare |")
     w("|---|---|---|---|")
     for d, _, _ in rows:

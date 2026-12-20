@@ -107,7 +107,7 @@ If the integrators are continuous-time (CT, resistor + cap) instead: there is no
 
 ## Fitting the die (ADC-only, Plan 2)
 
-The hardened ADC-only `codec_core` takes a 137,253 um^2 region of the 231,396 um^2 2x2, leaving 94,143 um^2; Plan 2 budgets 85,000 um^2 of it for everything analog (guard rings, decap and routing channels included). The Plan 1 version of this section fitted the digital by cell area / 60 % utilization against a 3x2 fallback; both are gone (the region is measured, and TT allows only 1x1 or 2x2 for analog).
+The hardened ADC-only `codec_core` takes a 137,253 um^2 region of the 231,396 um^2 2x2, leaving 94,143 um^2; Plan 2 budgets 85,000 um^2 of it for everything analog (guard rings, decap and routing channels included). The Plan 1 version of this section fitted the digital by cell area / 60 % utilization against a 3x2 fallback; both are gone (the region is measured, and the ADC-only tile stays 2x2).
 
 | c_samp, m | analog um^2 (study model) | budget used | spare |
 |---|---|---|---|
