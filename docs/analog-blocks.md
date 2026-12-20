@@ -52,7 +52,7 @@ neither is a drawn component.
 | **Comparator** [cmp](../analog/xschem/png/cmp.png) | decision time at 100 µV | ≤ 5 ns | 0.90 ns | 1.57 ns ¹ |
 | | offset | ≤ 20 mV | 0 (symmetric) | about 8 mV ¹ |
 | **Switches** [tg](../analog/xschem/png/tg.png) | on-resistance x sampling capacitor | ≤ 1.5 ns | 1.23 ns | - |
-| **Clock phases** [clkgen](../analog/xschem/png/clkgen.png), [dacsel](../analog/xschem/png/dacsel.png) | charge-transfer window | ≥ 68.3 ns | passes ² | 68.36 ns ¹ |
+| **Clock phases** [clkgen](../analog/xschem/png/clkgen.png), [dacsel](../analog/xschem/png/dacsel.png) | charge-transfer window | ≥ 68.3 ns | 69.34 ns ² | 68.36 ns ¹ |
 | **Bias** [bias](../analog/xschem/png/bias.png) | amplifier gm spread | ± 30 % | -19 / +28 % | - |
 | | output current spread | -45 / +110 % | -39 / +90 % | within 1 % of schematic |
 | **References** [refs](../analog/xschem/png/refs.png), [refs_cdiff](../analog/xschem/png/refs_cdiff.png), [refs_cvcm](../analog/xschem/png/refs_cvcm.png) | level error under load | ≤ 15 mV | 14.2 mV | - |
@@ -71,10 +71,8 @@ neither is a drawn component.
 ¹ Fewer corners than the schematic column: typical 27 °C and ss 125 °C
 (the clock also at ff -40 °C). So a layout value can look better than the
 schematic one. At the same corner, layout is about equal or worse.
-² The full corner grid passes with the current cells and the 200 fF load. The
-table in `analog/results/clockgen.txt` is being regenerated and may still show
-the previous cells.
-³ typical 27 °C, ss 125 °C and ff -40 °C.
+² Worst of the full corner grid (ss, 125 °C, 3.0 V) with a 200 fF load on every phase;
+table in `analog/results/clockgen.txt`.
 
 ## Area
 
