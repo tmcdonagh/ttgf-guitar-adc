@@ -33,7 +33,7 @@ import switches  # noqa: E402
 S = specs.load()
 TEMPS = (-40, 27, 125)
 GRID = tuple((c, t) for c in CORNERS for t in TEMPS)
-JOBS = 2
+JOBS = 1                         # the loop campaign holds the other simulation slot
 VDD_RON = 3.0
 C_SW = (S["loop.cs_ff"] + S["loop.cdac_ff"]) * 1e-15
 RON_MAX = S["switches.rc_ns_max"] * 1e-9 / C_SW          # 1714 ohm

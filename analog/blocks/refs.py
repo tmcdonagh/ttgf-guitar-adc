@@ -50,7 +50,8 @@ S/D/B on vss (1.65 V, 1.5 V at VDD 3.0). The difference cap filters the spread w
 tying VREFN to VDPWR. The VCM node's audio-band filtering comes from the external cap:
 (8.25 kohm Thevenin + 500 ohm) x 1 uF -> ~18 Hz pole.
 m = 27 units (10.8 pF typical, 10.35 pF at ss / VDD 3.0; 26 units gave 9.97 pF at ss).
-The two pad resistors: ppolyf_u_1k W 2 um x L 0.82 um (~500 ohm) each.
+The two pad resistors: ppolyf_u_1k W 2.35 um x L 1.0 um (~500 ohm) each. (They were 2 x 0.82
+until Task 12; the resistor rules want L >= 1 um.)
 
 Area estimate (refs.area_um2_max = 8500, re-allocated in the Task 5 review), area_um2():
 each 27-unit cap array as 3 rows x 9 abutting 10 x 10 um fingers at the GF180 rule pitch
@@ -71,7 +72,7 @@ TAPS = (3, 8, 8, 3)              # units VDD-VREFP, VREFP-VCM, VCM-VREFN, VREFN-
 
 DEFAULTS = dict(
     r_w=2.0, r_l=2.785,          # unit ladder resistor ppolyf_u_1k, um (~1.5 kohm)
-    rpad_w=2.0, rpad_l=0.82,     # each of the two Kelvin pad resistors, um (~500 ohm)
+    rpad_w=2.35, rpad_l=1.0,     # each of the two Kelvin pad resistors, um (~500 ohm; HRES L >= 1)
     vd_w=1.0, vd_l=24.1,         # VCM divider unit ppolyf_u_1k, um (~25 kohm; HRES.2 W >= 1)
     vd_n=4,                      # units per divider half: 2 x 100 kohm, Thevenin 50 kohm
     cap_w=10.0, cap_l=10.0,      # MOS decap unit (nfet_03v3), um

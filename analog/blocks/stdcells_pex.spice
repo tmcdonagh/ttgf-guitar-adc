@@ -1,0 +1,601 @@
+* SPDX-FileCopyrightText: © 2022 GlobalFoundries PDK Authors
+* SPDX-License-Identifier: Apache-2.0
+* Extracted from the gf180mcu_fd_sc_mcu7t5v0 GDS by analog/sim/stdcell_pex.py (Magic, C only). Do not edit.
+.subckt gf180mcu_fd_sc_mcu7t5v0__buf_2 I Z VDD VNW VPW VSS
+X0 Z a_36_68# VDD VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.4941p ps=2.03u w=1.22u l=0.5u
+X1 VSS I a_36_68# VPW nfet_05v0 ad=0.2911p pd=1.53u as=0.3608p ps=2.52u w=0.82u l=0.6u
+X2 Z a_36_68# VSS VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.2911p ps=1.53u w=0.82u l=0.6u
+X3 VDD I a_36_68# VNW pfet_05v0 ad=0.4941p pd=2.03u as=0.5368p ps=3.32u w=1.22u l=0.5u
+X4 VSS a_36_68# Z VPW nfet_05v0 ad=0.3608p pd=2.52u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X5 VDD a_36_68# Z VNW pfet_05v0 ad=0.5368p pd=3.32u as=0.3782p ps=1.84u w=1.22u l=0.5u
+C0 a_36_68# VNW 0.31583f
+C1 a_36_68# I 0.75295f
+C2 a_36_68# VDD 0.27795f
+C3 a_36_68# Z 0.46089f
+C4 a_36_68# VSS 0.15704f
+C5 VNW I 0.13333f
+C6 VNW VDD 0.11491f
+C7 VNW Z 0.04539f
+C8 VNW VSS 0.00997f
+C9 I VDD 0.02914f
+C10 I Z 0.02068f
+C11 I VSS 0.12954f
+C12 VDD Z 0.18105f
+C13 VDD VSS 0.0143f
+C14 Z VSS 0.13785f
+C15 VSS VPW 0.33888f
+C16 Z VPW 0.07302f
+C17 VDD VPW 0.23403f
+C18 I VPW 0.18726f
+C19 VNW VPW 1.65967f
+C20 a_36_68# VPW 0.45233f
+.ends
+.subckt gf180mcu_fd_sc_mcu7t5v0__buf_8 I Z VDD VNW VPW VSS
+X0 a_224_472# I VDD VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X1 Z a_224_472# VDD VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X2 a_224_472# I VSS VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X3 VSS a_224_472# Z VPW nfet_05v0 ad=0.3608p pd=2.52u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X4 VDD a_224_472# Z VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X5 Z a_224_472# VDD VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X6 a_224_472# I VSS VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.3608p ps=2.52u w=0.82u l=0.6u
+X7 Z a_224_472# VSS VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X8 VDD a_224_472# Z VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X9 Z a_224_472# VSS VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X10 Z a_224_472# VSS VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X11 VDD I a_224_472# VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X12 VDD a_224_472# Z VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X13 Z a_224_472# VDD VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X14 VSS a_224_472# Z VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X15 VDD I a_224_472# VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X16 VSS a_224_472# Z VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X17 VDD a_224_472# Z VNW pfet_05v0 ad=0.5368p pd=3.32u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X18 VSS a_224_472# Z VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X19 Z a_224_472# VDD VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X20 VSS I a_224_472# VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X21 a_224_472# I VDD VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.5368p ps=3.32u w=1.22u l=0.5u
+X22 VSS I a_224_472# VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X23 Z a_224_472# VSS VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.2132p ps=1.34u w=0.82u l=0.6u
+C0 a_224_472# VNW 1.17983f
+C1 a_224_472# I 0.85299f
+C2 a_224_472# VDD 0.79923f
+C3 a_224_472# Z 2.4195f
+C4 a_224_472# VSS 0.66758f
+C5 VNW I 0.55539f
+C6 VNW VDD 0.3774f
+C7 VNW Z 0.11867f
+C8 VNW VSS 0.01282f
+C9 I VDD 0.15402f
+C10 I Z 0.00292f
+C11 I VSS 0.15871f
+C12 VDD Z 0.8599f
+C13 VDD VSS 0.03116f
+C14 Z VSS 0.71895f
+C15 VSS VPW 0.91037f
+C16 Z VPW 0.07729f
+C17 VDD VPW 0.65261f
+C18 I VPW 0.7051f
+C19 VNW VPW 4.79254f
+C20 a_224_472# VPW 1.44117f
+.ends
+.subckt gf180mcu_fd_sc_mcu7t5v0__inv_2 I ZN VDD VNW VPW VSS
+X0 VDD I ZN VNW pfet_05v0 ad=0.5368p pd=3.32u as=0.4575p ps=1.97u w=1.22u l=0.5u
+X1 ZN I VSS VPW nfet_05v0 ad=0.2255p pd=1.37u as=0.3608p ps=2.52u w=0.82u l=0.6u
+X2 VSS I ZN VPW nfet_05v0 ad=0.3608p pd=2.52u as=0.2255p ps=1.37u w=0.82u l=0.6u
+X3 ZN I VDD VNW pfet_05v0 ad=0.4575p pd=1.97u as=0.5368p ps=3.32u w=1.22u l=0.5u
+C0 VNW I 0.28548f
+C1 VNW VDD 0.11733f
+C2 VNW ZN 0.02783f
+C3 VNW VSS 0.01016f
+C4 I VDD 0.08715f
+C5 I ZN 0.60053f
+C6 I VSS 0.0985f
+C7 VDD ZN 0.27116f
+C8 VDD VSS 0.02321f
+C9 ZN VSS 0.18302f
+C10 VSS VPW 0.30276f
+C11 ZN VPW 0.09489f
+C12 VDD VPW 0.2206f
+C13 I VPW 0.3875f
+C14 VNW VPW 1.31158f
+.ends
+.subckt gf180mcu_fd_sc_mcu7t5v0__inv_8 I ZN VDD VNW VPW VSS
+X0 ZN I VDD VNW pfet_05v0 ad=0.4392p pd=1.94u as=0.3172p ps=1.74u w=1.22u l=0.5u
+X1 VDD I ZN VNW pfet_05v0 ad=0.5368p pd=3.32u as=0.4392p ps=1.94u w=1.22u l=0.5u
+X2 ZN I VSS VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X3 ZN I VSS VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.3608p ps=2.52u w=0.82u l=0.6u
+X4 ZN I VSS VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X5 VDD I ZN VNW pfet_05v0 ad=0.3172p pd=1.74u as=0.4392p ps=1.94u w=1.22u l=0.5u
+X6 ZN I VDD VNW pfet_05v0 ad=0.4392p pd=1.94u as=0.3172p ps=1.74u w=1.22u l=0.5u
+X7 VSS I ZN VPW nfet_05v0 ad=0.3608p pd=2.52u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X8 VDD I ZN VNW pfet_05v0 ad=0.3172p pd=1.74u as=0.4392p ps=1.94u w=1.22u l=0.5u
+X9 VSS I ZN VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X10 ZN I VDD VNW pfet_05v0 ad=0.4392p pd=1.94u as=0.3172p ps=1.74u w=1.22u l=0.5u
+X11 VSS I ZN VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X12 ZN I VDD VNW pfet_05v0 ad=0.4392p pd=1.94u as=0.5368p ps=3.32u w=1.22u l=0.5u
+X13 VSS I ZN VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X14 ZN I VSS VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X15 VDD I ZN VNW pfet_05v0 ad=0.3172p pd=1.74u as=0.4392p ps=1.94u w=1.22u l=0.5u
+C0 VNW I 1.14046f
+C1 VNW VDD 0.2691f
+C2 VNW ZN 0.10988f
+C3 VNW VSS 0.01222f
+C4 I VDD 0.30843f
+C5 I ZN 3.2303f
+C6 I VSS 0.35133f
+C7 VDD ZN 0.89599f
+C8 VDD VSS 0.03294f
+C9 ZN VSS 0.71533f
+C10 VSS VPW 0.68159f
+C11 ZN VPW 0.10158f
+C12 VDD VPW 0.48091f
+C13 I VPW 1.42602f
+C14 VNW VPW 3.40015f
+.ends
+.subckt gf180mcu_fd_sc_mcu7t5v0__clkinv_4 I ZN VDD VNW VPW VSS
+X0 ZN I VDD VNW pfet_05v0 ad=0.4392p pd=1.94u as=0.3172p ps=1.74u w=1.22u l=0.5u
+X1 VSS I ZN VPW nfet_05v0 ad=0.2112p pd=1.84u as=0.1248p ps=1u w=0.48u l=0.6u
+X2 ZN I VSS VPW nfet_05v0 ad=0.1248p pd=1u as=0.2112p ps=1.84u w=0.48u l=0.6u
+X3 VDD I ZN VNW pfet_05v0 ad=0.5368p pd=3.32u as=0.4392p ps=1.94u w=1.22u l=0.5u
+X4 ZN I VSS VPW nfet_05v0 ad=0.1248p pd=1u as=0.1248p ps=1u w=0.48u l=0.6u
+X5 ZN I VDD VNW pfet_05v0 ad=0.4392p pd=1.94u as=0.5368p ps=3.32u w=1.22u l=0.5u
+X6 VDD I ZN VNW pfet_05v0 ad=0.3172p pd=1.74u as=0.4392p ps=1.94u w=1.22u l=0.5u
+X7 VSS I ZN VPW nfet_05v0 ad=0.1248p pd=1u as=0.1248p ps=1u w=0.48u l=0.6u
+C0 VNW I 0.5637f
+C1 VNW VDD 0.17536f
+C2 VNW ZN 0.04908f
+C3 VNW VSS 0.01277f
+C4 I VDD 0.17092f
+C5 I ZN 0.90479f
+C6 I VSS 0.13591f
+C7 VDD ZN 0.38441f
+C8 VDD VSS 0.04113f
+C9 ZN VSS 0.30419f
+C10 VSS VPW 0.49066f
+C11 ZN VPW 0.08564f
+C12 VDD VPW 0.31778f
+C13 I VPW 0.72744f
+C14 VNW VPW 2.00777f
+.ends
+.subckt gf180mcu_fd_sc_mcu7t5v0__clkinv_16 I ZN VDD VNW VPW VSS
+X0 ZN I VDD VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X1 VDD I ZN VNW pfet_05v0 ad=0.5368p pd=3.32u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X2 ZN I VDD VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X3 ZN I VSS VPW nfet_05v0 ad=0.1248p pd=1u as=0.1248p ps=1u w=0.48u l=0.6u
+X4 VSS I ZN VPW nfet_05v0 ad=0.1248p pd=1u as=0.1248p ps=1u w=0.48u l=0.6u
+X5 VDD I ZN VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X6 ZN I VSS VPW nfet_05v0 ad=0.1248p pd=1u as=0.2112p ps=1.84u w=0.48u l=0.6u
+X7 ZN I VDD VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X8 ZN I VSS VPW nfet_05v0 ad=0.1248p pd=1u as=0.1248p ps=1u w=0.48u l=0.6u
+X9 VSS I ZN VPW nfet_05v0 ad=0.2112p pd=1.84u as=0.1248p ps=1u w=0.48u l=0.6u
+X10 VSS I ZN VPW nfet_05v0 ad=0.1248p pd=1u as=0.1248p ps=1u w=0.48u l=0.6u
+X11 VDD I ZN VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X12 ZN I VSS VPW nfet_05v0 ad=0.1248p pd=1u as=0.1248p ps=1u w=0.48u l=0.6u
+X13 ZN I VSS VPW nfet_05v0 ad=0.1248p pd=1u as=0.1248p ps=1u w=0.48u l=0.6u
+X14 ZN I VSS VPW nfet_05v0 ad=0.1248p pd=1u as=0.1248p ps=1u w=0.48u l=0.6u
+X15 ZN I VDD VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X16 VDD I ZN VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X17 VDD I ZN VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X18 ZN I VSS VPW nfet_05v0 ad=0.1248p pd=1u as=0.1248p ps=1u w=0.48u l=0.6u
+X19 ZN I VDD VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X20 VSS I ZN VPW nfet_05v0 ad=0.1248p pd=1u as=0.1248p ps=1u w=0.48u l=0.6u
+X21 ZN I VDD VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X22 VSS I ZN VPW nfet_05v0 ad=0.1248p pd=1u as=0.1248p ps=1u w=0.48u l=0.6u
+X23 VDD I ZN VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X24 VDD I ZN VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X25 VSS I ZN VPW nfet_05v0 ad=0.1248p pd=1u as=0.1248p ps=1u w=0.48u l=0.6u
+X26 ZN I VDD VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X27 VSS I ZN VPW nfet_05v0 ad=0.1248p pd=1u as=0.1248p ps=1u w=0.48u l=0.6u
+X28 ZN I VDD VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.5368p ps=3.32u w=1.22u l=0.5u
+X29 VDD I ZN VNW pfet_05v0 ad=0.3782p pd=1.84u as=0.3782p ps=1.84u w=1.22u l=0.5u
+X30 VSS I ZN VPW nfet_05v0 ad=0.1248p pd=1u as=0.1248p ps=1u w=0.48u l=0.6u
+X31 ZN I VSS VPW nfet_05v0 ad=0.1248p pd=1u as=0.1248p ps=1u w=0.48u l=0.6u
+C0 VNW I 2.2816f
+C1 VNW VDD 0.42182f
+C2 VNW ZN 0.12819f
+C3 VNW VSS 0.01255f
+C4 I VDD 0.45839f
+C5 I ZN 5.69677f
+C6 I VSS 0.48904f
+C7 VDD ZN 2.30515f
+C8 VDD VSS 0.0334f
+C9 ZN VSS 2.21554f
+C10 VSS VPW 1.15881f
+C11 ZN VPW 0.23671f
+C12 VDD VPW 0.82359f
+C13 I VPW 3.47439f
+C14 VNW VPW 6.18492f
+.ends
+.subckt gf180mcu_fd_sc_mcu7t5v0__nor2_1 A1 A2 ZN VDD VNW VPW VSS
+X0 ZN A1 a_224_472# VNW pfet_05v0 ad=0.5368p pd=3.32u as=0.4087p ps=1.89u w=1.22u l=0.5u
+X1 VSS A1 ZN VPW nfet_05v0 ad=0.2486p pd=2.01u as=0.1469p ps=1.085u w=0.565u l=0.6u
+X2 a_224_472# A2 VDD VNW pfet_05v0 ad=0.4087p pd=1.89u as=0.5368p ps=3.32u w=1.22u l=0.5u
+X3 ZN A2 VSS VPW nfet_05v0 ad=0.1469p pd=1.085u as=0.2486p ps=2.01u w=0.565u l=0.6u
+C0 a_224_472# A2 0.00898f
+C1 a_224_472# VDD 0.01401f
+C2 a_224_472# ZN 0.02369f
+C3 a_224_472# VSS 0
+C4 VNW A2 0.1288f
+C5 VNW A1 0.13691f
+C6 VNW VDD 0.10274f
+C7 VNW ZN 0.03003f
+C8 VNW VSS 0.01057f
+C9 A2 A1 0.03981f
+C10 A2 VDD 0.26074f
+C11 A2 ZN 0.38418f
+C12 A2 VSS 0.04686f
+C13 A1 VDD 0.02807f
+C14 A1 ZN 0.58935f
+C15 A1 VSS 0.17136f
+C16 VDD ZN 0.11906f
+C17 VDD VSS 0.02324f
+C18 ZN VSS 0.08773f
+C19 VSS VPW 0.32743f
+C20 ZN VPW 0.04787f
+C21 VDD VPW 0.20899f
+C22 A1 VPW 0.22027f
+C23 A2 VPW 0.22293f
+C24 VNW VPW 1.31158f
+.ends
+.subckt gf180mcu_fd_sc_mcu7t5v0__nand2_2 A1 A2 ZN VDD VNW VPW VSS
+X0 a_244_68# A2 VSS VPW nfet_05v0 ad=0.1312p pd=1.14u as=0.3608p ps=2.52u w=0.82u l=0.6u
+X1 ZN A1 a_244_68# VPW nfet_05v0 ad=0.2132p pd=1.34u as=0.1312p ps=1.14u w=0.82u l=0.6u
+X2 ZN A2 VDD VNW pfet_05v0 ad=0.2938p pd=1.65u as=0.4972p ps=3.14u w=1.13u l=0.5u
+X3 VDD A1 ZN VNW pfet_05v0 ad=0.2938p pd=1.65u as=0.2938p ps=1.65u w=1.13u l=0.5u
+X4 a_652_68# A1 ZN VPW nfet_05v0 ad=0.1312p pd=1.14u as=0.2132p ps=1.34u w=0.82u l=0.6u
+X5 VSS A2 a_652_68# VPW nfet_05v0 ad=0.3608p pd=2.52u as=0.1312p ps=1.14u w=0.82u l=0.6u
+X6 ZN A1 VDD VNW pfet_05v0 ad=0.2938p pd=1.65u as=0.2938p ps=1.65u w=1.13u l=0.5u
+X7 VDD A2 ZN VNW pfet_05v0 ad=0.4972p pd=3.14u as=0.2938p ps=1.65u w=1.13u l=0.5u
+C0 a_244_68# A1 0.00487f
+C1 a_244_68# ZN 0.00193f
+C2 a_244_68# VSS 0.00789f
+C3 a_652_68# A2 0
+C4 a_652_68# ZN 0.00844f
+C5 a_652_68# VSS 0.00407f
+C6 VNW A2 0.27789f
+C7 VNW A1 0.23265f
+C8 VNW VDD 0.1495f
+C9 VNW ZN 0.05573f
+C10 VNW VSS 0.00942f
+C11 A2 A1 0.72642f
+C12 A2 VDD 0.08317f
+C13 A2 ZN 0.91183f
+C14 A2 VSS 0.06103f
+C15 A1 VDD 0.05662f
+C16 A1 ZN 0.37751f
+C17 A1 VSS 0.11811f
+C18 VDD ZN 0.42371f
+C19 VDD VSS 0.02098f
+C20 ZN VSS 0.26243f
+C21 VSS VPW 0.37674f
+C22 ZN VPW 0.09833f
+C23 VDD VPW 0.27953f
+C24 A1 VPW 0.2989f
+C25 A2 VPW 0.34576f
+C26 VNW VPW 1.83372f
+.ends
+.subckt gf180mcu_fd_sc_mcu7t5v0__dlya_1 I Z VDD VNW VPW VSS
+X0 VSS a_448_495# a_608_472# VPW nfet_05v0 ad=0.23275p pd=1.56u as=0.1584p ps=1.6u w=0.36u l=0.6u
+X1 Z a_608_472# VSS VPW nfet_05v0 ad=0.3608p pd=2.52u as=0.23275p ps=1.56u w=0.82u l=0.6u
+X2 a_448_495# a_36_126# VSS VPW nfet_05v0 ad=0.1584p pd=1.6u as=93.59999f ps=0.88u w=0.36u l=0.6u
+X3 VDD I a_36_126# VNW pfet_05v0 ad=0.1116p pd=0.98u as=0.1584p ps=1.6u w=0.36u l=0.5u
+X4 VSS I a_36_126# VPW nfet_05v0 ad=93.59999f pd=0.88u as=0.1584p ps=1.6u w=0.36u l=0.6u
+X5 VDD a_448_495# a_608_472# VNW pfet_05v0 ad=0.3971p pd=2.16u as=0.1944p ps=1.8u w=0.36u l=0.5u
+X6 Z a_608_472# VDD VNW pfet_05v0 ad=0.5368p pd=3.32u as=0.3971p ps=2.16u w=1.22u l=0.5u
+X7 a_448_495# a_36_126# VDD VNW pfet_05v0 ad=0.1584p pd=1.6u as=0.1116p ps=0.98u w=0.36u l=0.5u
+C0 a_608_472# a_36_126# 0.00215f
+C1 a_608_472# a_448_495# 0.45448f
+C2 a_608_472# VNW 0.17893f
+C3 a_608_472# VDD 0.1736f
+C4 a_608_472# Z 0.19039f
+C5 a_608_472# VSS 0.3937f
+C6 a_36_126# a_448_495# 0.1161f
+C7 a_36_126# VNW 0.18897f
+C8 a_36_126# VDD 0.15245f
+C9 a_36_126# I 0.32688f
+C10 a_36_126# Z 0
+C11 a_36_126# VSS 0.0936f
+C12 a_448_495# VNW 0.19108f
+C13 a_448_495# VDD 0.05826f
+C14 a_448_495# I 0.03775f
+C15 a_448_495# Z 0.00175f
+C16 a_448_495# VSS 0.09825f
+C17 VNW VDD 0.25562f
+C18 VNW I 0.14006f
+C19 VNW Z 0.02384f
+C20 VNW VSS 0.00587f
+C21 VDD I 0.0162f
+C22 VDD Z 0.13942f
+C23 VDD VSS 0.01327f
+C24 I VSS 0.12261f
+C25 Z VSS 0.09093f
+C26 VSS VPW 0.44986f
+C27 Z VPW 0.10794f
+C28 I VPW 0.2042f
+C29 VDD VPW 0.29539f
+C30 VNW VPW 2.18182f
+C31 a_448_495# VPW 0.25303f
+C32 a_36_126# VPW 0.25979f
+C33 a_608_472# VPW 0.21496f
+.ends
+.subckt gf180mcu_fd_sc_mcu7t5v0__dlyb_1 I Z VDD VNW VPW VSS
+X0 a_523_68# a_47_68# VSS VPW nfet_05v0 ad=43.2f pd=0.6u as=93.59999f ps=0.88u w=0.36u l=0.6u
+X1 a_671_644# a_47_68# a_523_68# VPW nfet_05v0 ad=0.369p pd=2.77u as=43.2f ps=0.6u w=0.36u l=0.6u
+X2 a_503_644# a_47_68# VDD VNW pfet_05v0 ad=61.19999f pd=0.7u as=0.1116p ps=0.98u w=0.36u l=0.5u
+X3 VDD a_671_644# a_1127_622# VNW pfet_05v0 ad=0.379p pd=2.37u as=61.19999f ps=0.7u w=0.36u l=0.5u
+X4 VDD I a_47_68# VNW pfet_05v0 ad=0.1116p pd=0.98u as=0.3852p ps=2.86u w=0.36u l=0.5u
+X5 Z a_895_68# VSS VPW nfet_05v0 ad=0.3608p pd=2.52u as=0.28262p ps=1.87u w=0.82u l=0.6u
+X6 a_1147_68# a_671_644# a_895_68# VPW nfet_05v0 ad=43.8f pd=0.605u as=0.3705p ps=2.77u w=0.365u l=0.6u
+X7 a_1127_622# a_671_644# a_895_68# VNW pfet_05v0 ad=61.19999f pd=0.7u as=0.3456p ps=2.64u w=0.36u l=0.5u
+X8 VSS a_671_644# a_1147_68# VPW nfet_05v0 ad=0.28262p pd=1.87u as=43.8f ps=0.605u w=0.365u l=0.6u
+X9 a_671_644# a_47_68# a_503_644# VNW pfet_05v0 ad=0.3852p pd=2.86u as=61.19999f ps=0.7u w=0.36u l=0.5u
+X10 VSS I a_47_68# VPW nfet_05v0 ad=93.59999f pd=0.88u as=0.333p ps=2.57u w=0.36u l=0.6u
+X11 Z a_895_68# VDD VNW pfet_05v0 ad=0.5368p pd=3.32u as=0.379p ps=2.37u w=1.22u l=0.5u
+C0 a_47_68# a_503_644# 0.00165f
+C1 a_47_68# a_671_644# 0.10843f
+C2 a_47_68# a_895_68# 0.00337f
+C3 a_47_68# a_523_68# 0
+C4 a_47_68# a_1147_68# 0
+C5 a_47_68# VNW 0.49981f
+C6 a_47_68# I 0.45821f
+C7 a_47_68# VDD 0.19282f
+C8 a_47_68# Z 0
+C9 a_47_68# VSS 0.11481f
+C10 a_503_644# VDD 0.0043f
+C11 a_671_644# a_895_68# 0.54563f
+C12 a_671_644# VNW 0.48041f
+C13 a_671_644# I 0.05518f
+C14 a_671_644# VDD 0.09624f
+C15 a_671_644# Z 0.01419f
+C16 a_671_644# VSS 0.10987f
+C17 a_895_68# a_1127_622# 0.00209f
+C18 a_895_68# a_1147_68# 0.00184f
+C19 a_895_68# VNW 0.1955f
+C20 a_895_68# I 0
+C21 a_895_68# VDD 0.1231f
+C22 a_895_68# Z 0.21062f
+C23 a_895_68# VSS 0.3061f
+C24 a_1127_622# VDD 0.00419f
+C25 a_1127_622# Z 0
+C26 a_523_68# I 0.00145f
+C27 a_523_68# Z 0
+C28 a_523_68# VSS 0.00306f
+C29 a_1147_68# Z 0
+C30 a_1147_68# VSS 0.00322f
+C31 VNW I 0.23093f
+C32 VNW VDD 0.23977f
+C33 VNW Z 0.05449f
+C34 VNW VSS 0.01061f
+C35 I VDD 0.02962f
+C36 I Z 0
+C37 I VSS 0.15755f
+C38 VDD Z 0.1378f
+C39 VDD VSS 0.01203f
+C40 Z VSS 0.04657f
+C41 VSS VPW 0.59858f
+C42 Z VPW 0.09814f
+C43 VDD VPW 0.39537f
+C44 I VPW 0.26604f
+C45 VNW VPW 3.05206f
+C46 a_895_68# VPW 0.23227f
+C47 a_671_644# VPW 0.46364f
+C48 a_47_68# VPW 0.50427f
+.ends
+.subckt gf180mcu_fd_sc_mcu7t5v0__dlyc_1 I Z VDD VNW VPW VSS
+X0 a_666_644# a_42_68# a_498_644# VNW pfet_05v0 ad=0.3852p pd=2.86u as=61.19999f ps=0.7u w=0.36u l=0.5u
+X1 VSS I a_42_68# VPW nfet_05v0 ad=93.59999f pd=0.88u as=0.333p ps=2.57u w=0.36u l=0.6u
+X2 a_1702_68# a_870_562# a_1554_644# VNW pfet_05v0 ad=0.3852p pd=2.86u as=61.19999f ps=0.7u w=0.36u l=0.5u
+X3 Z a_1926_68# VDD VNW pfet_05v0 ad=0.5368p pd=3.32u as=0.379p ps=2.37u w=1.22u l=0.5u
+X4 a_498_644# a_42_68# VDD VNW pfet_05v0 ad=61.19999f pd=0.7u as=0.1116p ps=0.98u w=0.36u l=0.5u
+X5 a_1554_644# a_870_562# VDD VNW pfet_05v0 ad=61.19999f pd=0.7u as=0.1656p ps=1.28u w=0.36u l=0.5u
+X6 a_1102_644# a_666_644# a_870_562# VNW pfet_05v0 ad=61.19999f pd=0.7u as=0.3852p ps=2.86u w=0.36u l=0.5u
+X7 VDD I a_42_68# VNW pfet_05v0 ad=0.1116p pd=0.98u as=0.3852p ps=2.86u w=0.36u l=0.5u
+X8 a_1534_68# a_870_562# VSS VPW nfet_05v0 ad=43.2f pd=0.6u as=93.59999f ps=0.88u w=0.36u l=0.6u
+X9 a_1702_68# a_870_562# a_1534_68# VPW nfet_05v0 ad=0.369p pd=2.77u as=43.2f ps=0.6u w=0.36u l=0.6u
+X10 Z a_1926_68# VSS VPW nfet_05v0 ad=0.3608p pd=2.52u as=0.28262p ps=1.87u w=0.82u l=0.6u
+X11 VDD a_1702_68# a_2158_622# VNW pfet_05v0 ad=0.379p pd=2.37u as=61.19999f ps=0.7u w=0.36u l=0.5u
+X12 a_518_68# a_42_68# VSS VPW nfet_05v0 ad=43.2f pd=0.6u as=93.59999f ps=0.88u w=0.36u l=0.6u
+X13 a_666_644# a_42_68# a_518_68# VPW nfet_05v0 ad=0.369p pd=2.77u as=43.2f ps=0.6u w=0.36u l=0.6u
+X14 a_1142_68# a_666_644# a_870_562# VPW nfet_05v0 ad=43.2f pd=0.6u as=0.369p ps=2.77u w=0.36u l=0.6u
+X15 a_2158_622# a_1702_68# a_1926_68# VNW pfet_05v0 ad=61.19999f pd=0.7u as=0.3456p ps=2.64u w=0.36u l=0.5u
+X16 a_2178_68# a_1702_68# a_1926_68# VPW nfet_05v0 ad=43.8f pd=0.605u as=0.3705p ps=2.77u w=0.365u l=0.6u
+X17 VSS a_666_644# a_1142_68# VPW nfet_05v0 ad=93.59999f pd=0.88u as=43.2f ps=0.6u w=0.36u l=0.6u
+X18 VSS a_1702_68# a_2178_68# VPW nfet_05v0 ad=0.28262p pd=1.87u as=43.8f ps=0.605u w=0.365u l=0.6u
+X19 VDD a_666_644# a_1102_644# VNW pfet_05v0 ad=0.1656p pd=1.28u as=61.19999f ps=0.7u w=0.36u l=0.5u
+C0 a_42_68# a_666_644# 0.1114f
+C1 a_42_68# a_870_562# 0.00135f
+C2 a_42_68# a_498_644# 0.00165f
+C3 a_42_68# a_1702_68# 0
+C4 a_42_68# a_518_68# 0
+C5 a_42_68# a_1142_68# 0
+C6 a_42_68# a_1534_68# 0
+C7 a_42_68# VNW 0.49731f
+C8 a_42_68# I 0.47556f
+C9 a_42_68# VDD 0.19218f
+C10 a_42_68# VSS 0.11455f
+C11 a_666_644# a_870_562# 0.50407f
+C12 a_666_644# a_1702_68# 0.00434f
+C13 a_666_644# VNW 0.49578f
+C14 a_666_644# I 0.05518f
+C15 a_666_644# VDD 0.09211f
+C16 a_666_644# VSS 0.11174f
+C17 a_666_644# Z 0
+C18 a_870_562# a_1102_644# 0.00212f
+C19 a_870_562# a_1554_644# 0
+C20 a_870_562# a_1702_68# 0.11106f
+C21 a_870_562# a_1926_68# 0.00231f
+C22 a_870_562# a_1142_68# 0.0013f
+C23 a_870_562# a_1534_68# 0.00116f
+C24 a_870_562# VNW 0.52283f
+C25 a_870_562# VDD 0.24759f
+C26 a_870_562# VSS 0.28738f
+C27 a_870_562# Z 0
+C28 a_498_644# VDD 0.00427f
+C29 a_1102_644# VDD 0.00439f
+C30 a_1554_644# VDD 0.00401f
+C31 a_1554_644# VSS 0
+C32 a_1702_68# a_1926_68# 0.76561f
+C33 a_1702_68# VNW 0.47948f
+C34 a_1702_68# I 0
+C35 a_1702_68# VDD 0.10504f
+C36 a_1702_68# VSS 0.09866f
+C37 a_1702_68# Z 0.01038f
+C38 a_1926_68# a_2158_622# 0.00209f
+C39 a_1926_68# a_2178_68# 0.00184f
+C40 a_1926_68# VNW 0.19257f
+C41 a_1926_68# VDD 0.12864f
+C42 a_1926_68# VSS 0.33317f
+C43 a_1926_68# Z 0.22888f
+C44 a_518_68# I 0.00145f
+C45 a_518_68# VSS 0.00304f
+C46 a_2158_622# VDD 0.00418f
+C47 a_2158_622# Z 0
+C48 a_1142_68# VSS 0.00305f
+C49 a_1142_68# Z 0
+C50 a_1534_68# VSS 0.00304f
+C51 a_1534_68# Z 0
+C52 a_2178_68# VSS 0.003f
+C53 a_2178_68# Z 0
+C54 VNW I 0.23061f
+C55 VNW VDD 0.35929f
+C56 VNW VSS 0.01165f
+C57 VNW Z 0.05225f
+C58 I VDD 0.02953f
+C59 I VSS 0.15749f
+C60 VDD VSS 0.02003f
+C61 VDD Z 0.1378f
+C62 VSS Z 0.0469f
+C63 Z VPW 0.10041f
+C64 VSS VPW 0.89872f
+C65 VDD VPW 0.58551f
+C66 I VPW 0.26575f
+C67 VNW VPW 4.61849f
+C68 a_1926_68# VPW 0.23033f
+C69 a_1702_68# VPW 0.46505f
+C70 a_870_562# VPW 0.44665f
+C71 a_666_644# VPW 0.444f
+C72 a_42_68# VPW 0.50419f
+.ends
+.subckt gf180mcu_fd_sc_mcu7t5v0__dlyd_1 I Z VDD VNW VPW VSS
+X0 a_523_68# a_47_68# VSS VPW nfet_05v0 ad=43.2f pd=0.6u as=93.59999f ps=0.88u w=0.36u l=0.6u
+X1 VDD a_2763_68# a_3219_622# VNW pfet_05v0 ad=0.42p pd=2.12u as=61.19999f ps=0.7u w=0.36u l=0.5u
+X2 a_1559_644# a_875_562# VDD VNW pfet_05v0 ad=61.19999f pd=0.7u as=0.1656p ps=1.28u w=0.36u l=0.5u
+X3 a_671_644# a_47_68# a_523_68# VPW nfet_05v0 ad=0.369p pd=2.77u as=43.2f ps=0.6u w=0.36u l=0.6u
+X4 Z a_2987_68# VSS VPW nfet_05v0 ad=0.3608p pd=2.52u as=0.21875p ps=1.52u w=0.82u l=0.6u
+X5 a_503_644# a_47_68# VDD VNW pfet_05v0 ad=61.19999f pd=0.7u as=0.1116p ps=0.98u w=0.36u l=0.5u
+X6 a_1107_644# a_671_644# a_875_562# VNW pfet_05v0 ad=61.19999f pd=0.7u as=0.3852p ps=2.86u w=0.36u l=0.5u
+X7 a_2595_68# a_1931_562# VSS VPW nfet_05v0 ad=43.2f pd=0.6u as=93.59999f ps=0.88u w=0.36u l=0.6u
+X8 a_2763_68# a_1931_562# a_2595_68# VPW nfet_05v0 ad=0.369p pd=2.77u as=43.2f ps=0.6u w=0.36u l=0.6u
+X9 a_1539_68# a_875_562# VSS VPW nfet_05v0 ad=43.2f pd=0.6u as=93.59999f ps=0.88u w=0.36u l=0.6u
+X10 VDD I a_47_68# VNW pfet_05v0 ad=0.1116p pd=0.98u as=0.3852p ps=2.86u w=0.36u l=0.5u
+X11 a_1707_68# a_875_562# a_1539_68# VPW nfet_05v0 ad=0.369p pd=2.77u as=43.2f ps=0.6u w=0.36u l=0.6u
+X12 a_2763_68# a_1931_562# a_2615_644# VNW pfet_05v0 ad=0.3852p pd=2.86u as=61.19999f ps=0.7u w=0.36u l=0.5u
+X13 a_3219_622# a_2763_68# a_2987_68# VNW pfet_05v0 ad=61.19999f pd=0.7u as=0.3456p ps=2.64u w=0.36u l=0.5u
+X14 a_3239_68# a_2763_68# a_2987_68# VPW nfet_05v0 ad=43.8f pd=0.605u as=0.3705p ps=2.77u w=0.365u l=0.6u
+X15 a_2203_68# a_1707_68# a_1931_562# VPW nfet_05v0 ad=43.2f pd=0.6u as=0.369p ps=2.77u w=0.36u l=0.6u
+X16 VSS a_1707_68# a_2203_68# VPW nfet_05v0 ad=93.59999f pd=0.88u as=43.2f ps=0.6u w=0.36u l=0.6u
+X17 VDD a_1707_68# a_2163_644# VNW pfet_05v0 ad=0.1656p pd=1.28u as=61.19999f ps=0.7u w=0.36u l=0.5u
+X18 VSS a_2763_68# a_3239_68# VPW nfet_05v0 ad=0.21875p pd=1.52u as=43.8f ps=0.605u w=0.365u l=0.6u
+X19 a_1147_68# a_671_644# a_875_562# VPW nfet_05v0 ad=43.2f pd=0.6u as=0.369p ps=2.77u w=0.36u l=0.6u
+X20 VSS a_671_644# a_1147_68# VPW nfet_05v0 ad=93.59999f pd=0.88u as=43.2f ps=0.6u w=0.36u l=0.6u
+X21 Z a_2987_68# VDD VNW pfet_05v0 ad=0.5368p pd=3.32u as=0.42p ps=2.12u w=1.22u l=0.5u
+X22 a_2163_644# a_1707_68# a_1931_562# VNW pfet_05v0 ad=61.19999f pd=0.7u as=0.3852p ps=2.86u w=0.36u l=0.5u
+X23 a_671_644# a_47_68# a_503_644# VNW pfet_05v0 ad=0.3852p pd=2.86u as=61.19999f ps=0.7u w=0.36u l=0.5u
+X24 VDD a_671_644# a_1107_644# VNW pfet_05v0 ad=0.1656p pd=1.28u as=61.19999f ps=0.7u w=0.36u l=0.5u
+X25 VSS I a_47_68# VPW nfet_05v0 ad=93.59999f pd=0.88u as=0.333p ps=2.57u w=0.36u l=0.6u
+X26 a_2615_644# a_1931_562# VDD VNW pfet_05v0 ad=61.19999f pd=0.7u as=0.1656p ps=1.28u w=0.36u l=0.5u
+X27 a_1707_68# a_875_562# a_1559_644# VNW pfet_05v0 ad=0.3852p pd=2.86u as=61.19999f ps=0.7u w=0.36u l=0.5u
+C0 a_47_68# a_671_644# 0.11107f
+C1 a_47_68# a_875_562# 0.00135f
+C2 a_47_68# a_1707_68# 0
+C3 a_47_68# a_503_644# 0.00165f
+C4 a_47_68# a_523_68# 0
+C5 a_47_68# a_1147_68# 0
+C6 a_47_68# a_1539_68# 0
+C7 a_47_68# VNW 0.49792f
+C8 a_47_68# I 0.45821f
+C9 a_47_68# VDD 0.19218f
+C10 a_47_68# VSS 0.11455f
+C11 a_671_644# a_875_562# 0.50407f
+C12 a_671_644# a_1707_68# 0.00434f
+C13 a_671_644# VNW 0.49589f
+C14 a_671_644# I 0.05518f
+C15 a_671_644# VDD 0.09201f
+C16 a_671_644# VSS 0.1117f
+C17 a_875_562# a_1707_68# 0.11052f
+C18 a_875_562# a_1931_562# 0.00111f
+C19 a_875_562# a_1107_644# 0.00212f
+C20 a_875_562# a_1559_644# 0
+C21 a_875_562# a_1147_68# 0.0013f
+C22 a_875_562# a_1539_68# 0.00116f
+C23 a_875_562# VNW 0.52162f
+C24 a_875_562# VDD 0.24695f
+C25 a_875_562# VSS 0.28736f
+C26 a_1707_68# a_1931_562# 0.49244f
+C27 a_1707_68# a_2763_68# 0.00477f
+C28 a_1707_68# VNW 0.49986f
+C29 a_1707_68# I 0
+C30 a_1707_68# VDD 0.10541f
+C31 a_1707_68# VSS 0.10949f
+C32 a_1707_68# Z 0
+C33 a_1931_562# a_2163_644# 0.00212f
+C34 a_1931_562# a_2615_644# 0
+C35 a_1931_562# a_2763_68# 0.10931f
+C36 a_1931_562# a_2987_68# 0.00216f
+C37 a_1931_562# a_2203_68# 0.0013f
+C38 a_1931_562# a_2595_68# 0.00116f
+C39 a_1931_562# VNW 0.52355f
+C40 a_1931_562# VDD 0.24746f
+C41 a_1931_562# VSS 0.28739f
+C42 a_1931_562# Z 0
+C43 a_503_644# VDD 0.00427f
+C44 a_1107_644# VDD 0.00437f
+C45 a_1559_644# VDD 0.00397f
+C46 a_1559_644# VSS 0
+C47 a_523_68# I 0.00145f
+C48 a_523_68# VSS 0.00304f
+C49 a_2163_644# VDD 0.00436f
+C50 a_2615_644# VDD 0.00401f
+C51 a_2615_644# VSS 0
+C52 a_2763_68# a_2987_68# 0.64666f
+C53 a_2763_68# VNW 0.47767f
+C54 a_2763_68# VDD 0.10476f
+C55 a_2763_68# VSS 0.1005f
+C56 a_2763_68# Z 0.00725f
+C57 a_2987_68# a_3219_622# 0.00209f
+C58 a_2987_68# a_3239_68# 0.00181f
+C59 a_2987_68# VNW 0.19215f
+C60 a_2987_68# VDD 0.16354f
+C61 a_2987_68# VSS 0.29365f
+C62 a_2987_68# Z 0.12726f
+C63 a_1147_68# VSS 0.00304f
+C64 a_1539_68# VSS 0.00303f
+C65 a_3219_622# VDD 0.00418f
+C66 a_3219_622# Z 0
+C67 a_2203_68# VSS 0.00304f
+C68 a_2203_68# Z 0
+C69 a_2595_68# VSS 0.00305f
+C70 a_2595_68# Z 0
+C71 a_3239_68# VSS 0.00321f
+C72 a_3239_68# Z 0
+C73 VNW I 0.23093f
+C74 VNW VDD 0.48334f
+C75 VNW VSS 0.01272f
+C76 VNW Z 0.04575f
+C77 I VDD 0.02956f
+C78 I VSS 0.15752f
+C79 VDD VSS 0.03218f
+C80 VDD Z 0.09239f
+C81 VSS Z 0.08501f
+C82 Z VPW 0.11237f
+C83 VSS VPW 1.19791f
+C84 VDD VPW 0.77541f
+C85 I VPW 0.26604f
+C86 VNW VPW 6.18492f
+C87 a_2987_68# VPW 0.21595f
+C88 a_2763_68# VPW 0.46254f
+C89 a_1931_562# VPW 0.4482f
+C90 a_1707_68# VPW 0.45034f
+C91 a_875_562# VPW 0.44673f
+C92 a_671_644# VPW 0.44414f
+C93 a_47_68# VPW 0.50445f
+.ends

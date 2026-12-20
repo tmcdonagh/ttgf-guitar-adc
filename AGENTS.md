@@ -38,9 +38,11 @@ Full commands, tool versions and gotchas: `docs/flow-notes.md`.
   block grids and the Task 8 loop transients): `.venv/bin/pytest model/ scripts/ analog/ -m "not slow" -q`.
   Full (all, incl. `slow`; many hours, the loop runs are cached in `.cache/loop/`):
   `.venv/bin/pytest model/ scripts/ analog/ -q`. Marker registered in `pytest.ini`.
-- Task 8 loop campaign (`analog/sim/loop_campaign.py`, log `.cache/loop/campaign.log`) runs ONE
-  simulation at a time; while its pid (`.cache/loop/campaign.pid`) is alive, test_loop's grids drop to
-  1 job, so campaign + tests stay within the two-heavy-job rule.
+- Task 8 loop campaign (`analog/sim/loop_campaign.py`, log `.cache/loop/campaign.log`) runs four
+  simulations at a time with one thread each (4 busy threads; 8 threads per run are hardly faster).
+  While its pid (`.cache/loop/campaign.pid`) is alive run at most ONE other simulation job (2 threads):
+  6 of the PC's 16 threads in total. Pause it without losing work with
+  `docker pause $(docker ps -qf name=ttgf-spice)`, resume with `docker unpause` the same way.
   Start or resume it as a user service, so it outlives the shell (a `nohup` start from an agent shell died):
   `systemd-run --user --unit=adc-loop-campaign --working-directory="$PWD" --setenv=PATH="$PATH" "$PWD/.venv/bin/python" analog/sim/loop_campaign.py`;
   finished runs are skipped.

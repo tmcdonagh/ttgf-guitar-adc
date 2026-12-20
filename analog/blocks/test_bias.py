@@ -35,7 +35,7 @@ import bias  # noqa: E402
 S = specs.load()
 TEMPS = (-40, 27, 125)
 VDDS = (3.0, 3.3, 3.6)
-JOBS = 2                         # repo rule: <= 2 concurrent sims
+JOBS = 1                         # the loop campaign holds the other simulation slot
 # port order contract (bias.py docstring) and the spec key of each output's current
 PORTS = ("vdd", "vss", "ibn_ota1", "ibn_ota2", "ibn_inbuf", "ibn_probebuf")
 NOMINAL_UA = {"ibn_ota1": S["bias.i_ota1_ua"], "ibn_ota2": S["bias.i_ota2_ua"],

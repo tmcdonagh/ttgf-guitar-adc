@@ -24,11 +24,10 @@ ANALOG = os.path.dirname(HERE)
 REPO = os.path.dirname(ANALOG)
 sys.path[:0] = [p for p in (HERE, os.path.join(ANALOG, "blocks")) if p not in sys.path]
 import ota  # noqa: E402
-from lay import IMP_TAP, PITCH, RING, RING_GAP, Block, Layout, snap  # noqa: E402
+from lay import Block, Layout, band, snap  # noqa: E402
 
 OUT = os.path.join(REPO, "build", "layout")
-EDGE = RING + RING_GAP + IMP_TAP             # device box to the outside of its ring
-NW_SPACE, RING_SPACE, GAP = 1400, 400, 700   # between wells, ring implants, blocks
+NW_SPACE, RING_SPACE = 1400, 400             # between wells on different nets, ring implants
 BUSES = ("vss", "outn", "vcn", "outp", "vbn", "f1", "vcp", "f2", "tail", "c1", "ibias", "c2",
          "vdd")                              # Metal4, bottom to top: DC nets between signals
 
@@ -101,58 +100,12 @@ def _blocks(scale):
 def generate(scale=1.0):
     """Write the GDS; returns (path, "ota_fc")."""
     lay, B = Layout(ota.NAME), _blocks(scale)
-    lo = min(b.lo for b in B.values())
-    hi = max(b.hi for b in B.values())
-    height = hi - lo
-    # x positions: a block's slot holds its devices and its trunks
-    x, at, box = 0, {}, {}
-    for region, kind, names, gap in (("n", "n", ("sinks", "ncas", "nc"), RING_SPACE),
-                                     ("tail", "p", ("pair",), NW_SPACE),
-                                     ("p", "p", ("pcas", "pc", "psrc", "top"), 0)):
-        x += EDGE
-        start = x
-        for i, k in enumerate(names):
-            b = B[k]
-            x += GAP if i else 0
-            slot = max(b.w + 2 * b.pad, len(b.nets) * PITCH)
-            at[k] = (snap(x + (slot - b.w) / 2), snap(lo + (height - (b.hi - b.lo)) / 2 - b.lo))
-            x = snap(x + slot)
-        box[region] = (kind, (start, lo, x, hi))
-        x += EDGE + gap
-    rings = {r: lay.ring(k, bx, None) for r, (k, bx) in box.items()}
-    bottom = min(r[0][1] for r in rings.values())
-    top = max(r[0][3] for r in rings.values())
-    step = snap((height - 1000) / (len(BUSES) - 1))
-    bus = {n: snap(lo + 500 + i * step) for i, n in enumerate(BUSES)}
-    ends = {n: [] for n in BUSES}                          # Metal4 x positions per net
-    edge = {"inp": top, "inn": top, "cmfb_ctl": top, "outp": bottom, "outn": bottom, "ibias": top}
-    for k, b in B.items():
-        x0, y0 = at[k]
-        n = len(b.nets)
-        space = max(PITCH, min(snap((b.w - 400) / max(1, n - 1)), 2500))
-        mid = x0 + b.w / 2
-        trunk = {net: snap(mid + (i - (n - 1) / 2) * space) for i, net in enumerate(b.nets)}
-        taps = b.draw(lay, x0, y0, trunk)
-        for net, ys in taps.items():
-            tx = trunk[net]
-            if net in bus:
-                lay.square("v3", tx, bus[net], 260)
-                lay.square("m4", tx, bus[net], 380)
-                ends[net].append(tx)
-                ys = ys + [bus[net]]
-            if net in edge and (net, k) in (("inp", "pair"), ("inn", "pair"), ("cmfb_ctl", "top"),
-                                            ("outp", "pcas"), ("outn", "pcas"), ("ibias", "top")):
-                ys = ys + [edge[net]]
-                lay.label(net, "m3", tx, edge[net])
-            lay.vwire("m3", tx, min(ys), max(ys))
-    for region, net in (("n", "vss"), ("tail", "tail"), ("p", "vdd")):
-        for rx in rings[region][1]:
-            lay.stack("m1", "m4", rx, bus[net])
-            ends[net].append(rx)
-    for net, xs in ends.items():
-        lay.hwire("m4", min(xs), max(xs), bus[net])
-    lay.label("vss", "m4", min(ends["vss"]), bus["vss"])
-    lay.label("vdd", "m4", max(ends["vdd"]), bus["vdd"])
+    band(lay, [("vss", "n", ("sinks", "ncas", "nc"), RING_SPACE),
+               ("tail", "p", ("pair",), NW_SPACE),
+               ("vdd", "p", ("pcas", "pc", "psrc", "top"), 0)], B, BUSES,
+         {"inp": ("pair", "top"), "inn": ("pair", "top"), "cmfb_ctl": ("top", "top"),
+          "ibias": ("top", "top"), "outp": ("pcas", "bottom"), "outn": ("pcas", "bottom")},
+         ("vss", "vdd"))
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, f"{ota.NAME}_{round(scale * 100)}.gds")
     lay.write(path)

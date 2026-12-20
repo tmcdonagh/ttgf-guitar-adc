@@ -20,7 +20,8 @@ Each layer has one direction, so a wire can only meet another net at a via that 
 import gdstk
 
 LAYER = dict(nwell=21, comp=22, poly=30, pplus=31, nplus=32, cont=33,
-             m1=34, v1=35, m2=36, v2=38, m3=42, v3=40, m4=46)
+             m1=34, v1=35, m2=36, v2=38, m3=42, v3=40, m4=46,
+             sab=49, hres=62, res_mk=(110, 5))
 METALS = ("m1", "m2", "m3", "m4")
 VIAS = ("v1", "v2", "v3")
 CO, CO_SP, CO_EN, CO_GATE = 220, 250, 70, 150
@@ -49,8 +50,10 @@ class Layout:
         x0, x1, y0, y1 = min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1)
         if any(v % 5 for v in (x0, y0, x1, y1)) or x0 == x1 or y0 == y1:
             raise ValueError(f"{layer}: off-grid or empty box {(x0, y0, x1, y1)}")
+        num = LAYER[layer]
+        num, typ = num if isinstance(num, tuple) else (num, 0)
         self.cell.add(gdstk.rectangle((x0 / 1e3, y0 / 1e3), (x1 / 1e3, y1 / 1e3),
-                                      layer=LAYER[layer]))
+                                      layer=num, datatype=typ))
 
     def square(self, layer, x, y, size):
         self.rect(layer, x - size // 2, y - size // 2, x + size // 2, y + size // 2)
@@ -113,11 +116,16 @@ class Layout:
 
 
 class Block:
-    """rows: device name or None per column, bottom row first. dev: name -> (d, g, s, w, l)
-    in nm. bars: gate net -> "b" / "t". Call draw() after setting the trunk x positions."""
+    """rows: device name or None per column, bottom row first; "name~" swaps its drain and
+    source. dev: name -> (d, g, s, w, l) in nm. bars: gate net -> "b" / "t". With risers=True
+    (one row) every gate instead goes up on Metal1 to a Metal2 track of its net above the row,
+    so any number of gate nets fits. Nets whose tracks do not overlap in x share a track.
+    Call draw() after choosing the trunk x positions."""
 
-    def __init__(self, rows, dev, breaks=(), bars=None, dummies=True):
-        self.rows, self.dev, self.dummies = rows, dev, dummies
+    def __init__(self, rows, dev, breaks=(), bars=None, dummies=True, risers=False, twins=None):
+        dev = {**dev, **{f"{n}~": (s, g, d, w, l) for n, (d, g, s, w, l) in dev.items()}}
+        self.rows, self.dev, self.dummies, self.risers = rows, dev, dummies, risers
+        self.twins = {**(twins or {}), **{b: a for a, b in (twins or {}).items()}}
         used = [dev[u] for r in rows for u in r if u]
         self.l = used[0][4]
         assert {u[4] for u in used} == {self.l}, "one gate length per block"
@@ -130,7 +138,7 @@ class Block:
             g = {dev[r[c]][1] for r in rows if r[c]}
             assert len(g) == 1, f"column {c} mixes gates {g}"
             self.gate.append(g.pop())
-        self.bars = bars or {self.gate[0]: "b"}
+        self.bars = {} if risers else bars or {self.gate[0]: "b"}
         self.gx, x = [], self.e_end                     # left edge of every gate
         for c in range(self.ncol):
             self.gx.append(x)
@@ -157,8 +165,62 @@ class Block:
         self.h = y - COMP_SP
         self.lo = -(BAR + 180) if "b" in self.bars.values() else -ENDCAP
         self.hi = self.h + (BAR + 190 if "t" in self.bars.values() else ENDCAP)
+        if risers:
+            assert len(rows) == 1
+            self.order = self._by_position()
+            self.place_tracks(self.trunks(self.order, snap(self.w / 2)))
         self.pad = min(self.l, 1000) + POLY_COMP if dummies else 0   # dummy poly at each end
         self.nets = sorted({n for t in self.tracks for n in t} | set(self.gate))
+
+    def _strips(self):
+        """net -> x of its source / drain strips, and gate net -> x of its gates (one row)."""
+        sd, g, off = {}, {}, self.cg + CO // 2
+        for c in range(self.ncol):
+            left, right = self.sides(0, c)
+            sd.setdefault(left, set()).add(self.gx[c] - off)
+            sd.setdefault(right, set()).add(self.gx[c] + self.l + off)
+            g.setdefault(self.gate[c], set()).add(self.gx[c] + self.l // 2)
+        return sd, g
+
+    def _by_position(self):
+        sd, g = self._strips()
+        mean = {n: sum(x) / len(x) for n, x in [*sd.items(), *g.items()]}
+        return sorted(mean, key=lambda n: (mean[n], n))
+
+    @staticmethod
+    def trunks(order, mid):
+        return {n: snap(mid + (i - (len(order) - 1) / 2) * PITCH) for i, n in enumerate(order)}
+
+    def _extents(self, trunk):
+        return [{n: (min(x | {trunk[n]}), max(x | {trunk[n]})) for n, x in d.items()}
+                for d in self._strips()]
+
+    def _lanes(self, extent):
+        """First-fit track sharing: net -> lane number, and the number of lanes. Twin nets
+        (self.twins) get the same lane, so mirrored halves have the same neighbours."""
+        def apart(p, q):
+            return p[0] - q[1] >= PITCH or q[0] - p[1] >= PITCH
+        lane, used = {}, []
+        for n in sorted(extent, key=lambda n: extent[n]):
+            if n in lane:
+                continue
+            t = self.twins.get(n)
+            group = [n] + ([t] if t in extent and apart(extent[n], extent[t]) else [])
+            i = next((i for i, u in enumerate(used)
+                      if all(apart(extent[g], e) for g in group for e in u)), len(used))
+            used[i:i + 1] = [(used[i] if i < len(used) else []) + [extent[g] for g in group]]
+            lane.update({g: i for g in group})
+        return lane, len(used)
+
+    def place_tracks(self, trunk):
+        """risers only: assign Metal2 lanes for these trunk x positions (block coordinates)."""
+        sd, gates = self._extents(trunk)
+        lane, n = self._lanes(sd)
+        self.tracks = [{net: WIRE // 2 + 10 + i * PITCH for net, i in lane.items()}]
+        self.h = max(self.y[0][1], WIRE + 10 + (n - 1) * PITCH)
+        lane, n = self._lanes(gates)
+        self.gtrack = {net: self.h + BAR + i * PITCH for net, i in lane.items()}
+        self.hi = self.h + BAR + (n - 1) * PITCH + WIRE // 2
 
     def sides(self, row, c):
         """Nets left and right of the gate in column c."""
@@ -208,7 +270,17 @@ class Block:
             live = [r for r in range(len(self.rows)) if self.rows[r][c]]
             lo = self.y[min(live)][0] - ENDCAP
             hi = sum(self.y[max(live)]) + ENDCAP
-            if self.bars[g] == "b":
+            if self.risers:
+                x, yt = snap((gl + gr) / 2), y0 + self.gtrack[g]
+                hi = self.h + BAR + 180
+                lay.rect("poly", x - 180, y0 + self.h + BAR - 180, x + 180, y0 + hi)
+                lay.square("cont", x, y0 + self.h + BAR, CO)
+                lay.vwire("m1", x, y0 + self.h + BAR, yt)
+                lay.square("v1", x, yt, VIA)
+                lay.hwire("m2", min(x, trunk[g]), max(x, trunk[g]), yt)
+                lay.square("v2", trunk[g], yt, VIA)
+                taps[g].append(yt)
+            elif self.bars[g] == "b":
                 lo = -BAR
             else:
                 hi = self.h + BAR
@@ -234,3 +306,60 @@ class Block:
             for x in (x0 - self.pad, x0 + self.w + POLY_COMP):
                 lay.rect("poly", x, y0 - ENDCAP, x + l, y0 + self.h + ENDCAP)
         return taps
+
+
+def band(lay, regions, blocks, buses, pins, rails):
+    """One row of blocks in tap rings, wired by Metal4 buses (bottom to top as listed).
+
+    regions: [(ring net, "n" / "p", [block names], space to the next ring)]. pins: net ->
+    (block, "top" / "bottom"), a Metal3 pin at that edge. rails: supply nets labelled on
+    their bus. Each net gets one Metal3 trunk per block, evenly spread over the block. A region
+    of kind None has no ring (poly resistors). Returns the bus y positions, the ring bounds and
+    the Metal4 extent of every net."""
+    side = RING + RING_GAP + IMP_TAP
+    lo = min(b.lo for b in blocks.values())
+    hi = max(max(b.hi for b in blocks.values()), snap(lo + 1000 + (len(buses) - 1) * PITCH))
+    x, at, box = 0, {}, {}
+    for net, kind, names, gap in regions:
+        x += side if kind else 0
+        start = x
+        for i, k in enumerate(names):
+            b = blocks[k]
+            x += 700 if i else 0
+            slot = max(b.w + 2 * b.pad, len(b.nets) * PITCH)
+            at[k] = (snap(x + (slot - b.w) / 2), snap(lo + (hi - lo - (b.hi - b.lo)) / 2 - b.lo))
+            x = snap(x + slot)
+        box[net] = (kind, (start, lo, x, hi))
+        x += (side if kind else 0) + gap
+    rings = {r: lay.ring(k, bx, None) for r, (k, bx) in box.items() if k}
+    edge = {"bottom": min(r[0][1] for r in rings.values()),
+            "top": max(r[0][3] for r in rings.values())}
+    step = snap((hi - lo - 1000) / (len(buses) - 1))
+    bus = {n: snap(lo + 500 + i * step) for i, n in enumerate(buses) if n}
+    ends = {n: [] for n in bus}
+    for k, b in blocks.items():
+        x0, y0 = at[k]
+        n = len(b.nets)
+        space = max(PITCH, min(snap((b.w - 400) / max(1, n - 1)), 2500))
+        trunk = {net: snap(x0 + b.w / 2 + (i - (n - 1) / 2) * space)
+                 for i, net in enumerate(b.nets)}
+        for net, ys in b.draw(lay, x0, y0, trunk).items():
+            tx = trunk[net]
+            if net in bus:
+                lay.square("v3", tx, bus[net], VIA)
+                lay.square("m4", tx, bus[net], WIRE)
+                ends[net].append(tx)
+                ys = ys + [bus[net]]
+            if pins.get(net, ("",))[0] == k:
+                ys = ys + [edge[pins[net][1]]]
+                lay.label(net, "m3", tx, ys[-1])
+            lay.vwire("m3", tx, min(ys), max(ys))
+    for net, (_, xs) in rings.items():
+        for rx in xs:
+            lay.stack("m1", "m4", rx, bus[net])
+            ends[net].append(rx)
+    for net, xs in ends.items():
+        lay.hwire("m4", min(xs), max(xs), bus[net])
+    for net in rails:
+        lay.label(net, "m4", min(ends[net]) if net == "vss" else max(ends[net]), bus[net])
+    return bus, {r: o for r, (o, _) in rings.items()}, {n: (min(x), max(x)) for n, x in ends.items()}

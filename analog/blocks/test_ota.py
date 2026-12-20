@@ -66,7 +66,7 @@ S = specs.load()
 TEMPS = (-40, 27, 125)
 GRID = tuple((c, t) for c in CORNERS for t in TEMPS)
 CROSS = tuple((c, t, rc) for c in CORNERS for rc in RES_CORNERS for t in TEMPS)
-JOBS = 2                         # repo rule: <= 2 concurrent sims
+JOBS = 1                         # the loop campaign holds the other simulation slot
 PORTS = ("vdd", "vss", "inp", "inn", "outp", "outn", "cmfb_ctl", "ibias")
 CMFB_PORTS = ("outp", "outn", "vcm", "vbias_ref", "ctl", "phi1", "phi2", "phi1b", "phi2b",
               "vdd", "vss")

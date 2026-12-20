@@ -158,15 +158,19 @@ clockgen:                # non-overlapping phases from mod_clk, std cells
   # conducting) >= ota1.settle_half_bias_ns_max + window_guard_ns.
   nonoverlap_ns_min: 1.5 # strict: phase k fully off -> phase k+1 starts to turn on
   nonoverlap_ns_max: 6   # 50 %, VDD 3.3 V
-  advance_ns_min: 0.6    # strict: early (op-amp side) phase fully off -> its delayed
+  advance_ns_min: 0.4    # (0.6 until Task 12; with real cell delays 0.6 at ff costs the ss
+                         # window more than it has, and strict already means fully off)
+                         # strict: early (op-amp side) phase fully off -> its delayed
                          # (input side) phase starts to turn off
   advance_ns_max: 4      # 50 %, VDD 3.3 V
   strict_frac: 0.1       # the strict points above (10 % / 90 % of VDD)
+  cell_delay_tol_pct: 10 # Task 12: extracted standard cells vs the foundry's Liberty delays
   window_guard_ns: 0.5   # R21: measured window - ota1.settle_half_bias_ns_max (min guard)
-  window_ns_min: 68.3    # R21: worst measured charge-transfer window over the clockgen PVT
-                         # grid (68.37 ns, ss 125 C 3.0 V), test_phi2_window guards it
-  load_ff: 350           # ASSUMED load per phase output (~12 TGs at 4/8 um + wiring);
-                         # re-check with the extracted load in Task 11
+  window_ns_min: 68.3    # R21: the worst charge-transfer window over the clockgen PVT grid
+                         # (ss 125 C 3.0 V) must reach this, test_phi2_window guards it
+  load_ff: 200           # load per phase output. Task 12: the extracted switch banks take
+                         # 10-70 fF; the rest is allowed for the CMFB gates and top-level
+                         # wiring (was 350, assumed). Re-check on the assembled macro
   edge_ns: 0.3           # ASSUMED 0-100 % edge of mod_clk / adc_fb from codec_core (testbench)
   modclk_delay_ns: 2.0   # ASSUMED: clk edge -> mod_clk at the analog block (codec_core flop
                          # clk-to-q + output buffer + route); the setup check counts it
@@ -293,7 +297,8 @@ probebuf:                # ua[3]: first-integrator output (one side)
 
 decap:                   # analog supply MOS decap (VDPWR-VGND, local)
   supply_pf: 20
-  area_um2_max: 5000
+  area_um2_max: 6500     # Task 12: was 5000, less than the bare gates need at 3.8 fF/um^2 (ss);
+                         # +1500 from what the drawn loop caps (16.7k of 21k) leave free
 
 routing:                 # guard rings, routing channels, pin straps
   area_um2_max: 12000

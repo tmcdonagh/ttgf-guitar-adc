@@ -1,15 +1,16 @@
 # SPDX-FileCopyrightText: © 2026 Thomas McDonagh
 # SPDX-License-Identifier: Apache-2.0
-"""Task 8 long-run campaign (ruling R23): the slow loop runs, ONE simulation at a time.
+"""Task 8 long-run campaign (ruling R23): the slow loop runs, --jobs simulations at a
+time (default 4) with one ngspice thread each: 4 busy threads.
 
-    nohup .venv/bin/python analog/sim/loop_campaign.py [--wait-pid PID] &
+    nohup .venv/bin/python analog/sim/loop_campaign.py [--jobs N] &
 
 Each item is a test_loop run function; its bits land in the loop_tb disk cache
 (.cache/loop/), so a crash or restart just resumes (cached items are skipped). After every
 item analog/results/loop.txt / loop_psd.png are rewritten (PENDING for what is missing).
 Log: .cache/loop/campaign.log (append). PID: .cache/loop/campaign.pid. The last line is
-"CAMPAIGN DONE" when the queue is empty. --wait-pid: wait for another process (e.g. a run
-started by hand on the same deck) to exit first, then use its cached result.
+"CAMPAIGN DONE" when the queue is empty. Pause without losing work:
+docker pause $(docker ps -qf name=ttgf-spice), and docker unpause the same way.
 
 Order (R23): typical 1024 -> ss/125 -> ff/-40 -> the other 27 C corners -> ss/-40 -> ff/125 ->
 clkgen + its ideal twin (128, noise off) -> CM +- -> idle -> recovery.
@@ -17,9 +18,12 @@ ETA per item: bits x the measured cost (0.47 s/bit ideal, 1.81 s/bit clkgen, rel
 """
 import argparse
 import os
+
+os.environ.setdefault("SIM_THREADS", "1")       # before spice.py is imported
 import sys
 import time
 import traceback
+from concurrent.futures import ProcessPoolExecutor, as_completed
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -71,37 +75,35 @@ def is_cached(fn, a, k):
         L.CACHE_ONLY = old
 
 
+def work(name, fn, a, k, n_out, bits, clocks):
+    """One item, in its own process (loop_tb.CACHE_ONLY is a module global)."""
+    log(f"RUN  {name}: {bits} bits")
+    t0 = time.time()
+    r = fn(*a, **k)
+    extra = f", SNDR {L.sndr(r['bits'], n_out):.2f} dB" if n_out else ""
+    log(f"DONE {name}: {(time.time() - t0) / 3600:.2f} h{extra}")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--wait-pid", type=int, default=0)
+    ap.add_argument("--jobs", type=int, default=4)
     args = ap.parse_args()
     os.makedirs(L.CACHE_DIR, exist_ok=True)
     open(PID, "w").write(f"{os.getpid()}\n")
     q = queue()
     todo = [it for it in q if not is_cached(*it[1:4])]
     eta = sum(it[5] * S_PER_BIT[it[6]] for it in todo) / 3600
-    log(f"START pid {os.getpid()}: {len(q)} items, {len(todo)} to run, ~{eta:.1f} h serial")
-    if args.wait_pid:
-        log(f"waiting for pid {args.wait_pid}")
-        while os.path.exists(f"/proc/{args.wait_pid}"):
-            time.sleep(60)
-        log(f"pid {args.wait_pid} gone")
-    for name, fn, a, k, n_out, bits, clocks in q:
-        if is_cached(fn, a, k):
-            log(f"SKIP {name} (cached)")
-            continue
-        log(f"RUN  {name}: {bits} bits, ETA {bits * S_PER_BIT[clocks] / 3600:.1f} h")
-        t0 = time.time()
-        try:
-            r = fn(*a, **k)
-            extra = f", SNDR {L.sndr(r['bits'], n_out):.2f} dB" if n_out else ""
-            log(f"DONE {name}: {(time.time() - t0) / 3600:.2f} h{extra}")
-        except Exception:
-            log(f"FAIL {name}: {traceback.format_exc()}")
-        try:
-            T.write_results()
-        except Exception:
-            log(f"FAIL write_results: {traceback.format_exc()}")
+    log(f"START pid {os.getpid()}: {len(q)} items, {len(todo)} to run, {eta:.1f} sim-h, "
+        f"{args.jobs} at a time")
+    with ProcessPoolExecutor(args.jobs) as ex:
+        runs = {ex.submit(work, *it): it[0] for it in todo}
+        for f in as_completed(runs):
+            if f.exception():
+                log(f"FAIL {runs[f]}: {''.join(traceback.format_exception(f.exception()))}")
+            try:
+                T.write_results()
+            except Exception:
+                log(f"FAIL write_results: {traceback.format_exc()}")
     log("CAMPAIGN DONE")
 
 

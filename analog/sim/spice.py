@@ -52,6 +52,11 @@ MODEL_DIR = os.path.join(
 CONTAINER_PREFIX = "ttgf-spice-"
 
 
+# The image's spinit asks for 8 OpenMP threads, which mostly spin: on the loop deck 8 threads
+# took 33 s, 2 took 35 s and 1 took 43 s. With a second job running, 2 are faster than 8.
+NUM_THREADS = int(os.environ.get("SIM_THREADS", 2))
+
+
 class SpiceError(RuntimeError):
     pass
 
@@ -63,6 +68,7 @@ def _deck(netlist: str, corner: str, temp: float, vdd: float,
         raise ValueError(f"res_corner {rc!r} not in {RES_CORNERS}")
     return (
         "* spice.py generated deck\n"
+        f".control\nset num_threads={NUM_THREADS}\n.endc\n"
         f".param vdd={vdd}\n"
         f".temp {temp}\n"
         f".include '{MODEL_DIR}/design.ngspice'\n"

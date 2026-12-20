@@ -46,7 +46,7 @@ import comparator  # noqa: E402
 S = specs.load()
 TEMPS = (-40, 27, 125)
 GRID = tuple((c, t) for c in CORNERS for t in TEMPS)
-JOBS = 2                         # repo rule: <= 2 concurrent sims
+JOBS = 1                         # the loop campaign holds the other simulation slot
 T_CLK = 1 / S["loop.fs_hz"]
 T_HALF = T_CLK / 2
 T_EDGE = S["clockgen.edge_ns"] * 1e-9

@@ -58,13 +58,17 @@ PREFIX = LIB + "__"
 _REF = os.path.normpath(os.path.join(MODEL_DIR, "..", "..", "libs.ref", LIB))
 STD_CELL_SPICE = os.path.join(_REF, "spice", f"{LIB}.spice")
 STD_CELL_LEF = os.path.join(_REF, "lef", f"{LIB}.lef")
-INCLUDE = f".include '{STD_CELL_SPICE}'"
+STD_CELL_PEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stdcells_pex.spice")
+INCLUDE_BARE = f".include '{STD_CELL_SPICE}'"     # no internal wiring: delay cells 2 x too fast
+INCLUDE = f".include '{STD_CELL_PEX}'"            # analog/sim/stdcell_pex.py
 
 NAME = "clkgen"
 PORTS = ("vdd", "vss", "mod_clk", "p1", "p1d", "p2", "p2d", "p1b", "p1db", "p2b", "p2db",
          "cmp_clk")
-CHAIN_NO = ("dlyd_1", "dlyb_1")     # non-overlap delay (after the NOR2)
-CHAIN_ADV = ("dlyd_1",)             # bottom-plate advance
+# Sized in Task 12 with extracted cells. (Task 7 had dlyd + dlyb and dlyd, sized with the PDK's
+# bare netlists: the real delays are 2 x those, and phi2 at ss shrank from 68.4 to 53.6 ns.)
+CHAIN_NO = ("dlyb_1", "dlya_1")     # non-overlap delay (after the NOR2)
+CHAIN_ADV = ("dlya_1", "dlya_1")    # bottom-plate advance
 BUF, PRE, DRV = "buf_8", "inv_8", "clkinv_16"   # output buffer / predriver / driver
 UTILIZATION = 0.6                   # placement density for the area estimate
 
@@ -79,12 +83,12 @@ def _chain(pref, i, o, cells):
     return [cell(f"X{pref}{k}", c, nodes[k], nodes[k + 1]) for k, c in enumerate(cells)]
 
 
-def _instances():
+def _instances(chain_no, chain_adv):
     L = [cell("Xia", "buf_2", "mod_clk", "a"), cell("Xib", "inv_2", "a", "ab"),
          cell("Xn1", "nor2_1", "ab", "p2d", "n1"), cell("Xn2", "nor2_1", "a", "p1d", "n2")]
     for k in "12":
-        L += _chain(f"no{k}", f"n{k}", f"y{k}", CHAIN_NO)
-        L += _chain(f"ad{k}", f"y{k}", f"y{k}d", CHAIN_ADV)
+        L += _chain(f"no{k}", f"n{k}", f"y{k}", chain_no)
+        L += _chain(f"ad{k}", f"y{k}", f"y{k}d", chain_adv)
         for s in ("", "d"):
             y, z = f"y{k}{s}", f"z{k}{s}"
             L += [cell(f"Xbuf{k}{s}", BUF, y, z),
@@ -95,14 +99,15 @@ def _instances():
     return L
 
 
-def netlist() -> str:
+def netlist(chain_no=None, chain_adv=None) -> str:
     """`.subckt clkgen` (PORTS). Needs INCLUDE in the deck."""
-    return "\n".join([f".subckt {NAME} " + " ".join(PORTS), *_instances(),
+    inst = _instances(chain_no or CHAIN_NO, chain_adv or CHAIN_ADV)
+    return "\n".join([f".subckt {NAME} " + " ".join(PORTS), *inst,
                       f".ends {NAME}"]) + "\n"
 
 
 def cell_counts() -> dict:
-    return dict(Counter(ln.split()[-1][len(PREFIX):] for ln in _instances()))
+    return dict(Counter(ln.split()[-1][len(PREFIX):] for ln in _instances(CHAIN_NO, CHAIN_ADV)))
 
 
 @functools.cache
