@@ -33,7 +33,7 @@ clkgen PENDING, ideal 90.41 dB (4.28 h)
 -200 mV: 87.69 dB vs base 89.35 (cost +1.66 dB, 7.40 h); swing co-metric PASS
 
 ## idle (zero input, typical, 256 samples; limit -100 dBFS)
-PENDING
+largest in-band bin -104.9 dBFS, bit mean 0.5000 (7.02 h)
 
 ## recovery (release at 20 us; limit 20 us)
 rail diff: 20.51 us (0.11 h)

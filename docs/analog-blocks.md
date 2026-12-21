@@ -50,7 +50,7 @@ Other loop checks (typical, schematic netlists):
 | recovery, integrators forced to opposite rails | 20.5 µs ² | 20 µs |
 | recovery after a +3 dBFS input | 23.3 µs ² | 20 µs |
 | real clock generator instead of ideal phases | running | |
-| idle tones at zero input | running | -100 dBFS |
+| idle tones at zero input, largest in-band bin | -104.9 dBFS | -100 dBFS |
 
 ² Not a circuit problem: the check's definition is wrong. The integrators and
 their common modes are back in range within 4.2 µs (forced rails) and 6.4 µs
@@ -75,9 +75,22 @@ the supply's resistance, inductance and capacitance are **assumed**, so 61.5 dB 
 prediction, but short runs with the current spread over 10 ns still show distortion.
 
 The cause is the input buffer: its output is still settling from the dip when the modulator
-samples it, about 4.5 ns later. With the buffer bypassed the extra error is gone. In short
-runs, sampling about half a clock period + 6 ns later removes nearly all of it. That change is
-not made yet; longer simulations of it are running.
+samples it, about 4.5 ns later. With the buffer bypassed the extra error is gone.
+
+The fix under test is to sample half a clock period plus a short delay later. Cubic error at the
+input in short runs, with 30 % of the current assumed at the other clock edge:
+
+| Extra delay (typical value) | ff, -40 °C | typical | ss, 125 °C |
+|---|---|---|---|
+| today's timing | - | 6.3 mV | - |
+| half a period + 0 ns | - | 2.2 mV | - |
+| half a period + 3 ns | 0.2 mV | -0.7 mV | 0.1 mV |
+| half a period + 6 ns | -0.7 mV | 0.3 mV | -0.2 mV |
+
+The delay itself was scaled with the corner (0.57 x at ff, 2.07 x at ss). With 6 ns the slow corner
+samples right at the next clock edge, so it has no margin; 3 ns does. Neither is clean everywhere, so
+the buffer or the supply decoupling may need work too. The change is not made yet; longer
+simulations are running.
 
 Schematic: [dsm](../analog/xschem/png/dsm.png). `Cp` is the wiring
 capacitance assumed at the amplifier inputs, `Rdc` only helps the simulator start;
