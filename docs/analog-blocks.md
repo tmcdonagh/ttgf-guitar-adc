@@ -17,6 +17,8 @@ simulated after layout. Values are the worst of the simulated corners unless not
   next to the digital core ([floorplan](../analog/results/floorplan.png)).
 - The complete modulator loop meets its limit in all nine simulated corners, on schematic
   netlists, not extracted ones. Runs with the drawn wiring are under way.
+- **Not ready to submit:** switching noise from the digital core costs the loop about 26 dB
+  in the first simulation that includes it ([below](#noise-from-the-digital-core)).
 
 ## Modulator loop (`dsm`)
 
@@ -57,6 +59,25 @@ of 128 bits (20.8 µs), cannot clear before the window holds only bits from
 after the loop has recovered, so it reads 20.8 µs plus the unwinding. The fix
 (the 20 µs on the analog state, then one whole window for the mean) waits until
 the running simulations end.
+
+### Noise from the digital core
+
+The whole analog macro with its drawn wiring (`analog/sim/top_loop.py`), typical, 64 samples,
+which scatter by 2.4 dB and read about 3 dB high:
+
+| Digital core's supply current | SNDR |
+|---|---|
+| left out | 88.0 dB |
+| 140 pC within 3 ns of each clock edge | 61.5 dB |
+
+The loss is mostly distortion. The current makes the tile's supply dip by about 0.45 V; its shape and
+the supply's resistance, inductance and capacitance are **assumed**, so 61.5 dB is not a
+prediction, but short runs with the current spread over 10 ns still show distortion.
+
+The cause is the input buffer: its output is still settling from the dip when the modulator
+samples it, about 4.5 ns later. With the buffer bypassed the extra error is gone. In short
+runs, sampling about half a clock period + 6 ns later removes nearly all of it. That change is
+not made yet; longer simulations of it are running.
 
 Schematic: [dsm](../analog/xschem/png/dsm.png). `Cp` is the wiring
 capacitance assumed at the amplifier inputs, `Rdc` only helps the simulator start;
@@ -134,7 +155,8 @@ In rough order of importance.
 2. **The clock window has almost no margin**: 68.36 ns against 68.3 ns at ss
    125 °C. The load on each phase must stay under the assumed 200 fF
    once the phases are routed across the floorplan.
-3. **Noise from the digital core.** Nothing simulated so far includes it. The
+3. **Noise from the digital core.** Confirmed as a problem in simulation, see
+   [above](#noise-from-the-digital-core). The
    floorplan needs distance, guard rings and separate supply routing between the
    core and the capacitors, references and input buffer.
 4. **Voltage drops in shared wires.** The input buffer lost 13 dB of distortion

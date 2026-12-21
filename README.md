@@ -26,6 +26,9 @@ The project began as a full codec (`ttgf-codec`). The DAC modulator
 - **Complete tile:** the analog part and the digital core are placed and wired
   together (`gds/`). The tile passes the Tiny Tapeout precheck, DRC in two
   tools, the antenna check and LVS.
+- **Known problem:** in simulation, switching noise from the digital core adds distortion
+  through the input buffer. A timing fix is being tested; the tile is not ready to submit
+  (`docs/analog-blocks.md`).
 - **Not done:** noise and distortion simulations of the analog part with its
   drawn wiring, and the submission to a shuttle. No silicon exists yet.
 
