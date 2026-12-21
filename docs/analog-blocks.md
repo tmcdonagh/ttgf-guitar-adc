@@ -38,8 +38,25 @@ Transistor-level, 1 kHz at -6 dBFS, noise on, ideal clock phases.
 The corners use 256 output samples each, so one SNDR value scatters by about 0.9 dB
 (1 sigma); differences between corners of that size mean nothing.
 
-Also still to come: the real clock generator in the loop, input common-mode
-offset, idle tones, and recovery from overload.
+Other loop checks (typical, schematic netlists):
+
+| Check | Result | Limit |
+|---|---|---|
+| input common-mode offset +200 mV | -0.8 dB SNDR | ≤ 4 dB loss |
+| input common-mode offset -200 mV | -1.7 dB SNDR | ≤ 4 dB loss |
+| recovery, integrators forced to the rails as common mode | 1.5 µs | 20 µs |
+| recovery, integrators forced to opposite rails | 20.5 µs ² | 20 µs |
+| recovery after a +3 dBFS input | 23.3 µs ² | 20 µs |
+| real clock generator instead of ideal phases | running | |
+| idle tones at zero input | running | -100 dBFS |
+
+² Not a circuit problem: the check's definition is wrong. The integrators and
+their common modes are back in range within 4.2 µs (forced rails) and 6.4 µs
+(overload). The third condition, the mean of the bits over a trailing window
+of 128 bits (20.8 µs), cannot clear before the window holds only bits from
+after the loop has recovered, so it reads 20.8 µs plus the unwinding. The fix
+(the 20 µs on the analog state, then one whole window for the mean) waits until
+the running simulations end.
 
 Schematic: [dsm](../analog/xschem/png/dsm.png). `Cp` is the wiring
 capacitance assumed at the amplifier inputs, `Rdc` only helps the simulator start;

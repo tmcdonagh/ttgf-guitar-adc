@@ -26,18 +26,18 @@ ff         125     88.73      9.97       84.74        88.00   7.38 h  |x1| 1.21 
 1e-4 89.35 dB (4.75 h), 1e-3 87.63 dB (2.83 h): delta -1.73 dB -> reltol 0.0001
 
 ## clkgen vs ideal phases (typical, 128 samples, noise off; R25 limit +-(1.0 + 2 x sigma_diff 1.6) dB; not deterministic: other clock edges = another quantization-noise realization)
-clkgen PENDING, ideal PENDING
+clkgen PENDING, ideal 90.41 dB (4.28 h)
 
 ## input CM offset (typical, 256 samples; R25 limit +-(1.0 + 2 x sigma_diff 1.5) dB)
-+200 mV: PENDING
--200 mV: PENDING
++200 mV: 88.53 dB vs base 89.35 (cost +0.83 dB, 7.30 h); swing co-metric PASS
+-200 mV: 87.69 dB vs base 89.35 (cost +1.66 dB, 7.40 h); swing co-metric PASS
 
 ## idle (zero input, typical, 256 samples; limit -100 dBFS)
 PENDING
 
 ## recovery (release at 20 us; limit 20 us)
-rail diff: PENDING
-rail cm: PENDING
-overload: PENDING
+rail diff: 20.51 us (0.11 h)
+rail cm: 1.46 us (0.12 h)
+overload: 23.27 us (0.12 h)
 
 # note: analog/results/ota1.txt's half-bias column is still the Task 6 -50 % run; the R21 -45 % re-run (worst 64.41 ns <= 67.8) is in the Task 8 report (regeneration deferred, R23)
