@@ -12,6 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ANALOG = os.path.dirname(HERE)
 sys.path[:0] = [HERE, ANALOG, os.path.join(ANALOG, "sim")]
 import analog_top as A  # noqa: E402
+import clockgen  # noqa: E402
 import loop_tb as TB  # noqa: E402
 import modulator  # noqa: E402
 import specs  # noqa: E402
@@ -142,6 +143,14 @@ def mean(u_v, n=160, last=96, hold=8, **kw):
     tk = (hold + np.arange(n)) * TB.T
     v = {k: np.interp(tk, d["time"], d[k]) for k in VECS}
     return 2 * (v["v(bit)"][-last:] > 1.65).mean() - 1, v
+
+
+def test_antenna_diodes_simulate():
+    """The cell and its diode models load, and a pin above the supply is clamped."""
+    d = spice.run(f"{A.INCLUDE}{clockgen.antenna_netlist()}Vdd vdd 0 {{vdd}}\n"
+                  "Vi in 0 5\nRi in a 100k\nRb b 0 1k\n"
+                  f"Xd a b vdd 0 {clockgen.ANTENNA}\n.tran 1n 10n\n")
+    assert 3.6 < d["v(a)"][-1] < 4.5 and abs(d["v(b)"][-1]) < 1e-3
 
 
 @pytest.mark.slow

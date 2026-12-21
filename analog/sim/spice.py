@@ -74,6 +74,9 @@ def _deck(netlist: str, corner: str, temp: float, vdd: float,
         f".include '{MODEL_DIR}/design.ngspice'\n"
         f".lib '{MODEL_DIR}/sm141064.ngspice' {corner}\n"
         f".lib '{MODEL_DIR}/sm141064.ngspice' {rc}\n"
+        # the antenna cell's diodes; the other blocks have none
+        + (f".lib '{MODEL_DIR}/sm141064.ngspice' {rc.replace('res_', 'diode_')}\n"
+           if "stdcells_pex" in netlist else "") +
         f"{netlist}\n"
         ".end\n"
     )

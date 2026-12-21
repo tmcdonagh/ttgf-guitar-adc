@@ -19,7 +19,7 @@ sys.path[:0] = [HERE, os.path.join(ANALOG, "blocks")]
 import clockgen  # noqa: E402
 
 CELLS = ("buf_2", "buf_8", "inv_2", "inv_8", "clkinv_4", "clkinv_16", "nor2_1", "nand2_2",
-         "dlya_1", "dlyb_1", "dlyc_1", "dlyd_1")
+         "dlya_1", "dlyb_1", "dlyc_1", "dlyd_1", "antenna")
 GDS = clockgen.STD_CELL_LEF.replace("/lef/", "/gds/").replace(".lef", ".gds")
 
 
