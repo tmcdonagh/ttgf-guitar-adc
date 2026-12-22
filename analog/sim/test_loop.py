@@ -164,20 +164,23 @@ def allin_r15_literal(sndr_db, corner, temp):
 
 # ---------------------------------------------------------------- recovery metric
 def recovery_us(r):
-    """Time after T_REL until, for the rest of the run: |x1|, |x2| <= ota1.swing_vpk_diff,
-    both output CMs within cmfb.cm_err_mv_max of VCM, and |mean(2 bit - 1)| over the
-    trailing 128 bits (one output sample) <= loop.recovery_mean_max (input is 0)."""
+    """Time after T_REL until, for the rest of the run: |x1|, |x2| <= ota1.swing_vpk_diff and
+    both output CMs within cmfb.cm_err_mv_max of VCM. Every 128-bit window (one output sample)
+    that starts after that must have |mean(2 bit - 1)| <= loop.recovery_mean_max (input is 0),
+    else inf: a window reaching back before the recovery would only measure its own length."""
     b = 2.0 * r["bits"] - 1
-    mavg = np.convolve(b, np.ones(128) / 128, mode="full")[:len(b)]
     sw, cm = S["ota1.swing_vpk_diff"], S["cmfb.cm_err_mv_max"] * 1e-3
     ok = ((np.abs(r["x1"]) <= sw) & (np.abs(r["x2"]) <= sw)
-          & (np.abs(r["cm1"] - r["vcm"]) <= cm) & (np.abs(r["cm2"] - r["vcm"]) <= cm)
-          & (np.abs(mavg) <= S["loop.recovery_mean_max"]))
+          & (np.abs(r["cm1"] - r["vcm"]) <= cm) & (np.abs(r["cm2"] - r["vcm"]) <= cm))
     k0 = int(math.ceil(T_REL * L.FS_MOD))
     bad = np.nonzero(~ok[k0:])[0]
-    if len(bad) and bad[-1] == len(ok) - k0 - 1:
+    k1 = k0 + (int(bad[-1]) + 1 if len(bad) else 0)
+    if len(b) - k1 < 128:
         return math.inf                                      # never recovered
-    return (bad[-1] + 1 if len(bad) else 0) / L.FS_MOD * 1e6
+    means = np.convolve(b[k1:], np.ones(128) / 128, mode="valid")
+    if np.abs(means).max() > S["loop.recovery_mean_max"]:
+        return math.inf                                      # analog state fine, bits wrong
+    return (k1 - k0) / L.FS_MOD * 1e6
 
 
 def idle_tone_dbfs(bits):
@@ -321,6 +324,20 @@ def test_sndr_clkgen():
     d = L.sndr(a["bits"], N_CLK) - L.sndr(b["bits"], N_CLK)
     assert abs(d) <= S["loop.clkgen_delta_db_max"] + 2 * S["loop.clkgen_sigma_diff_db"], d
     assert pair_agrees(a, b), (swing_stats(a), swing_stats(b))
+
+
+def test_recovery_metric():
+    """recovery_us on made-up records: it times the analog state, and still rejects bad bits."""
+    n, k0 = N_REC, int(math.ceil(T_REL * L.FS_MOD))
+    z = np.zeros(n)
+    good = dict(bits=np.arange(n) % 2, x1=z.copy(), x2=z, cm1=z, cm2=z, vcm=z)
+    assert recovery_us(good) == 0
+    late = {**good, "x1": np.where(np.arange(n) < k0 + 40, 9.0, 0.0)}
+    assert recovery_us(late) == pytest.approx(40 / L.FS_MOD * 1e6)
+    assert recovery_us({**good, "x1": z + 9.0}) == math.inf
+    stuck = good["bits"].copy()
+    stuck[k0 + 200:k0 + 300] = 1                             # wrong output after the recovery
+    assert recovery_us({**good, "bits": stuck}) == math.inf
 
 
 @slow

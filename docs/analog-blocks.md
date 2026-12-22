@@ -47,18 +47,19 @@ Other loop checks (typical, schematic netlists):
 | input common-mode offset +200 mV | -0.8 dB SNDR | ≤ 4 dB loss |
 | input common-mode offset -200 mV | -1.7 dB SNDR | ≤ 4 dB loss |
 | recovery, integrators forced to the rails as common mode | 1.5 µs | 20 µs |
-| recovery, integrators forced to opposite rails | 20.5 µs ² | 20 µs |
-| recovery after a +3 dBFS input | 23.3 µs ² | 20 µs |
-| real clock generator instead of ideal phases | running | |
+| recovery, integrators forced to opposite rails | 4.2 µs | 20 µs |
+| recovery after a +3 dBFS input | 6.3 µs | 20 µs |
+| real clock generator instead of ideal phases | **-6.8 dB SNDR, fails** ² | ≤ 4.2 dB loss |
 | idle tones at zero input, largest in-band bin | -104.9 dBFS | -100 dBFS |
 
-² Not a circuit problem: the check's definition is wrong. The integrators and
-their common modes are back in range within 4.2 µs (forced rails) and 6.4 µs
-(overload). The third condition, the mean of the bits over a trailing window
-of 128 bits (20.8 µs), cannot clear before the window holds only bits from
-after the loop has recovered, so it reads 20.8 µs plus the unwinding. The fix
-(the 20 µs on the analog state, then one whole window for the mean) waits until
-the running simulations end.
+² Found in simulation, fix not yet in the design. The PMOS half of each sampling
+switch turns off about 0.18 ns before the NMOS half, so their charges do not
+cancel, and what is left depends on the input voltage: distortion at -83 dBc.
+With both halves aligned it is gone (-101 dBc, the same as with ideal phases).
+The nine corners above use ideal phases, so with today's clock generator they
+are optimistic: an estimated 81 dB instead of 85 (typical) and 77 dB instead of
+84 (ss, 125 °C). Weaker drivers for the PMOS side plus a cross-coupled pair on
+each phase bring the estimates to 84.4 and 81.2 dB, before wiring.
 
 ### Noise from the digital core
 

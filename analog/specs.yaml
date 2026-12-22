@@ -38,8 +38,8 @@ loop:                    # 2nd-order 1-bit FD SC modulator, separate Cdac
   overload_in_dbfs: 3    # Task 8 test_overload_recovery: DC input at +3 dBFS (overload)
   recovery_us_max: 20    # Task 8 definition: after a rail clamp / overload is released,
                          # integrators back inside ota1.swing_vpk_diff, both CMs within
-                         # cmfb.cm_err_mv_max and the 128-bit mean within recovery_mean_max
-                         # within one 48 kHz output sample (20.8 us)
+                         # cmfb.cm_err_mv_max within one 48 kHz output sample (20.8 us);
+                         # every 128-bit mean that starts after that within recovery_mean_max
   recovery_mean_max: 0.05 # |mean(2 bit - 1)| over 128 bits at zero input (recovered)
   # Ruling R20 record lengths (decimated 48 kHz samples after a 32-sample lead; the
   # brief's 2048 cost 21-35 h per transistor run). SNDR estimate scatter (1 sigma, the
