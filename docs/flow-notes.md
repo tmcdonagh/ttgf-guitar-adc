@@ -234,9 +234,9 @@ Things Plan 1 leaves for the analog (Plan 2) and top-level (Plan 3) work.
 Analog-facing timing contract of `codec_core` (also in the
 `src/codec_core.v` header; clk = MCLK, rising edges):
 
-- `adc_bit_int` / `adc_bit_ext` are sampled on the clk edge where `mod_clk`
-  falls (clk/4 divider 3 -> 0); `adc_fb` / `adc_raw` change on that same
-  edge.
+- `adc_bit_int` / `adc_bit_ext` are sampled on the clk edge half a clk before
+  `mod_clk` falls (clk/4 divider 3 -> 0); `adc_fb` / `adc_raw` change on that
+  same edge. `mod_clk` changes on falling clk edges.
 - `mod_clk` is held low in reset. Polarity: 1 = +full-scale feedback.
 - The comparator inputs are deliberately unsynchronized: a 2-FF
   synchronizer adds 0.5 T of excess loop delay, breaks the bench loop

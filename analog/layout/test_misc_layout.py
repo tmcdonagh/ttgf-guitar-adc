@@ -20,6 +20,7 @@ import clockgen_layout  # noqa: E402
 import comparator  # noqa: E402
 import comparator_layout  # noqa: E402
 import decap_layout  # noqa: E402
+import filter_layout  # noqa: E402
 import modulator  # noqa: E402
 import momcap  # noqa: E402
 import ota_layout  # noqa: E402
@@ -41,7 +42,8 @@ def script(name, *args):
                           capture_output=True, text=True, timeout=1800)
 
 
-CELLS = {"cmp": lambda: (comparator_layout.generate(), comparator.netlist()),
+CELLS = {"infilt": lambda: (filter_layout.generate(), filter_layout.netlist()),
+         "cmp": lambda: (comparator_layout.generate(), comparator.netlist()),
          "swbank1": lambda: (switches_layout.generate(1), switches_layout.netlist(1)),
          "swbank2": lambda: (switches_layout.generate(2), switches_layout.netlist(2)),
          "clkgen": lambda: (clockgen_layout.generate("clkgen"), clockgen_layout.netlist("clkgen")),

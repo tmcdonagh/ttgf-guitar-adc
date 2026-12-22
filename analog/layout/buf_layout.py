@@ -6,7 +6,7 @@
     ref = netlist("inbuf")             # LVS reference: Cc as a MOM cell, wide devices in fingers
 
 Each is one lay.band() row. The native input pair sits in its own ring (NAT overlaps its COMP by
-2 um), inbuf's PMOS pair in its own Nwell on its source net `tp`. Cc is one tall MOM unit at the
+2 um), as does the snubber's native-NMOS capacitor (NAT.6: one potential per NAT), inbuf's PMOS pair in its own Nwell on its source net `tp`. Cc is one tall MOM unit at the
 right end. inbuf's `out` is sensed through its own wire (SENSE): both input pairs' feedback gates
 join `out` only at the output PMOS, where the pin is. With one wire for both, the output stage's
 100 uA put ~1 mV between the two pairs' gates: an offset between the pairs, and 15 dB of THD at
@@ -49,7 +49,7 @@ CELLS = {
     "inbuf": dict(
         sense=("nat", "pp"), join="pu",
         source=lambda: inbuf.netlist(nf_pc=4, nf_vc=2).split(".subckt inmux")[0],
-        ports=inbuf.PORTS, cap_nf=46,
+        ports=inbuf.PORTS, cap_nf=58,
         blocks={
             "nvb": _b("NT NT / NT NT / NB NL3 / NL5 -", [0]),
             "nf": _b("NF1 NF2 / NF2 NF1 / NF1 NF2 / NF2 NF1 / NF1 NF2", [0]),
@@ -57,6 +57,7 @@ CELLS = {
             "no": _b("NO"), "nvc": _b("NVC"), "nvs": _b("NVS"), "ien": _b("IEN"),
             "noff": _b("SX~ SN~"),
             "nat": _b("N1~ N2~ N2~ N1~ N1~ N2~", b="out", t="in"),
+            "csn": _b("CSN CSN"),
             "pp": _b("P1~ P2~ P2~ P1~", b="out", t="in"),
             "ps": _b("PS PS PS PS"),
             "pf": _b("PF1 PF1 PF2 PF2 PF2 PF2 PF1 PF1 PF1 PF2 PDF", [8]),
@@ -68,9 +69,10 @@ CELLS = {
             "sb": _b("SB"), "poff": _b("IEP~ SU~ SF", [1]),
         },
         strips={"rn1": ("sn1", "vss", "r_nf"), "rn2": ("sn2", "vss", "r_nf"),
-                "rv": ("rv", "vdd", "r_vcp")},
-        regions=[("vss", "n", ["nvb", "nf", "nc", "no", "nvc", "nvs", "ien", "noff"], 1300),
-                 ("res", None, ["rn1", "rn2", "rv"], 1300),
+                "rv": ("rv", "vdd", "r_vcp"), "rsn": ("csn", "out", "r_sn")},
+        regions=[("vss", "n", ["nvb", "nf", "nc", "no", "nvc", "nvs", "ien", "noff"], 1100),
+                 ("res", None, ["rn1", "rn2", "rv", "rsn"], 1100),
+                 ("vss", "nat", ["csn"], RING_SPACE),
                  ("vss", "nat", ["nat"], NW_SPACE), ("tp", "p", ["pp", "ps"], NW_SPACE),
                  ("vdd", "p", ["pvc", "pc", "pf", "pu", "sb", "poff"], 0)],
         pins={"in": ("nat", "bottom"), "out": ("pu", "bottom"), "en": ("ien", "bottom"),
@@ -155,13 +157,15 @@ def generate(name):
         if k in c.get("sense", ()):
             d = {n: tuple(SENSE if t == "out" else t for t in v) for n, v in dev.items()}
             bars = {SENSE if n == "out" else n: side for n, side in bars.items()}
-        blocks[k] = Block(rows, d, cut, bars, dummies=False, native=k == "nat")
+        blocks[k] = Block(rows, d, cut, bars, dummies=False, native=k in ("nat", "csn"))
     for k, order in c.get("order", {}).items():
         assert sorted(order) == blocks[k].nets
         blocks[k].nets = order
-    size = {"r_nf": res.get("XRN1"), "r_vcp": res.get("XRV")}
+    size = {"r_nf": res.get("XRN1"), "r_vcp": res.get("XRV"),
+            "r_sn": res.get("XRSN")}
     for k, (a, b, r) in c["strips"].items():
         blocks[k] = Strip("ppolyf_u_1k", (a, b), *size[r])
+        blocks[k].pad = max(0, blocks[k].w - 1000) // 2    # band() leaves room for 1 um strips
     inner = sorted({n for b in blocks.values() for n in b.nets} - {"vss", "vdd"})
     lay = Layout(name)
     bus, ring, span = band(lay, c["regions"], blocks, ("vss", *inner, "vdd"), c["pins"],

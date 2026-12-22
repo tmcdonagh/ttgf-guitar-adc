@@ -31,6 +31,7 @@ import clockgen_layout  # noqa: E402
 import cmfb_layout  # noqa: E402
 import comparator_layout  # noqa: E402
 import decap_layout  # noqa: E402
+import filter_layout  # noqa: E402
 import modulator  # noqa: E402
 import momcap  # noqa: E402
 import ota_layout  # noqa: E402
@@ -46,8 +47,8 @@ _K2 = analog_top._S["ota2.scale"]
 
 PLACE = {                              # instance: (x, y of the lower left corner, orientation)
     "XMX": (10.0, 13.0, "R0"),
-    "XIN": (30.0, 12.0, "MY"),
-    "XDEC4": (216.5, 14.0, "R0"),
+    "XIN": (28.6, 11.5, "MY"),
+    "XFLT": (166.7, 44.5, "R0"),
     "XDEC0": (14.0, 46.0, "R0"),
     "XA1p": (14.0, 62.0, "R0"),
     "XA1n": (80.0, 62.0, "MY"),
@@ -60,12 +61,12 @@ PLACE = {                              # instance: (x, y of the lower left corne
     "XDEC3": (192.0, 214.0, "R0"),
     "XC1": (10.0, 247.0, "R0"),
     "XO2": (59.0, 247.0, "R0"),
-    "XS2": (136.0, 247.0, "R0"),
+    "XS2": (136.66, 247.0, "R0"),
     "XC2": (180.5, 262.0, "R0"),
     "XQ": (181.0, 246.0, "R0"),
     "XA2p": (10.0, 284.0, "R0"),
-    "XA2n": (77.0, 284.0, "MY"),
-    "XG": (143.5, 284.0, "R0"),
+    "XA2n": (75.68, 284.0, "MY"),
+    "XG": (138.86, 284.0, "R0"),
     "XD2p": (159.0, 246.5, "R0"),
     "XD2n": (159.0, 264.0, "MX"),
     "XDS": (94.0, 189.0, "R0"),
@@ -76,7 +77,7 @@ PLACE = {                              # instance: (x, y of the lower left corne
 
 def _drawn():
     """Drawn cell -> function that writes its GDS and returns (path, name of its top cell)."""
-    out = {"refs": refs_layout.generate, "bias": bias_layout.generate,
+    out = {"infilt": filter_layout.generate, "refs": refs_layout.generate, "bias": bias_layout.generate,
            "cmp": comparator_layout.generate,
            "ota_fc": ota_layout.generate, modulator.OTA2: lambda: ota_layout.generate(_K2),
            "sc_cmfb": cmfb_layout.generate,

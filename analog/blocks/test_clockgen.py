@@ -33,9 +33,9 @@ test_cmp_timing_contract / test_fb_lead: co-simulation with the codec_core clk/4
 model (behavioural PWL, from the src/codec_core.v header). clk = 24.576 MHz with rising
 edges k = 0, 1, 2, ...; div = k mod 4, mod_clk = div[1]. mod_clk therefore rises on
 k = 2 (mod 4) and falls on k = 0 (mod 4), which is also the mod_ce edge (div 3 -> 0)
-where codec_core samples adc_bit_int and adc_fb changes. At the analog block mod_clk
-arrives clockgen.modclk_delay_ns after its clk edge, and adc_fb a further
-clockgen.fb_skew_ns later (both ASSUMED). The chain is clkgen -> cmp (cmp_clk) -> q, plus
+where codec_core samples adc_bit_int and adc_fb changes; its output flop adds half a clk.
+At the analog block mod_clk arrives clockgen.modclk_delay_ns after the clk edge (half clk
+included) and adc_fb clockgen.fb_skew_ns from there (negative: before it). The chain is clkgen -> cmp (cmp_clk) -> q, plus
 adc_fb -> dacsel (ph = p2d, the DAC switches' phase) -> sel outputs (load_ff each). The
 comparator input alternates +-comparator.res_uv and changes mid-phi2, so q toggles every
 cycle.
@@ -70,7 +70,7 @@ TEMPS = (-40, 27, 125)
 VDDS = (3.0, 3.3, 3.6)
 VDD_MAX = 3.3                       # the maximums are defined at 3.3 V (R16)
 GRID = tuple((c, t, v) for c in CORNERS for t in TEMPS for v in VDDS)
-JOBS = 1                         # the loop campaign holds the other simulation slot
+JOBS = 4
 T_MOD = 1 / S["loop.fs_hz"]
 T_HALF = T_MOD / 2
 T_CLK = T_MOD / 4                   # 24.576 MHz
@@ -282,7 +282,8 @@ def cosim_point(corner, temp, vdd):
         out["fb_lead"].append((t_close - t_fb) * 1e9)
         # the off side's enables through phi2: (sn, snb) if b == 1 else (sp, spb)
         off, offb = ("sn", "snb") if b else ("sp", "spb")
-        w = (t > ts) & (t < ts + T_HALF)
+        tf = ts + S["clockgen.modclk_delay_ns"] * 1e-9      # mod_clk falls: phi2 begins
+        w = (t > ts) & (t < tf + T_HALF)
         out["glitch"] = max(out["glitch"], float(d[f"v({off})"][w].max()),
                             float(vdd - d[f"v({offb})"][w].min()))
     out["glitch_ok"] = out["glitch"] < band

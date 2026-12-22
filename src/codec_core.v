@@ -27,9 +27,13 @@
 //
 // Analog-facing timing contract (Plans 2/3 design the loop against this;
 // edges are clk rising edges, div = the clk/4 counter):
-//   - adc_bit_int / adc_bit_ext are sampled on the clk edge where mod_clk
-//     FALLS (div 3 -> 0, the mod_ce cycle); adc_fb and adc_raw change on
-//     that same edge. The comparator must be settled before it.
+//   - adc_bit_int / adc_bit_ext are sampled on the clk edge half a clk
+//     BEFORE mod_clk falls (div 3 -> 0, the mod_ce cycle); adc_fb and adc_raw
+//     change on that same edge. The comparator must be settled before it, i.e.
+//     1.5 clk after mod_clk rises.
+//   - mod_clk itself changes on FALLING clk edges: almost everything in this
+//     core switches on the rising edge and shakes the supplies, and the loop
+//     takes its input sample where mod_clk falls. Half a clk lets that settle.
 //   - mod_clk is held low in reset (div = 0).
 //   - Polarity everywhere: 1 = +full-scale feedback, 0 = -full-scale.
 //   - The comparator inputs are deliberately NOT synchronized: a 2-FF
@@ -54,7 +58,7 @@ module codec_core (
     output wire adc_sd,         // I2S data to the master (ADC)
     output wire adc_fb,         // modulator bit = loop feedback (1 = +FS)
     output wire adc_raw,        // modulator bitstream (debug)
-    output wire mod_clk,        // clk/4, 50 % duty
+    output reg  mod_clk,        // clk/4, 50 % duty, on falling clk edges
     output reg  clip            // clip LED (stretched, registered)
 );
   // ---------------- clk/4 ----------------
@@ -63,7 +67,10 @@ module codec_core (
     if (!rst_n) div <= 2'd0;
     else        div <= div + 2'd1;
   wire mod_ce = (div == 2'd3);
-  assign mod_clk = div[1];
+  // launched on the falling clk edge, away from the core's own switching noise
+  always @(negedge clk or negedge rst_n)
+    if (!rst_n) mod_clk <= 1'b0;
+    else        mod_clk <= div[1];
 
   // ---------------- comparator select + modulator bit ----------------
   reg [1:0] cfg_s;

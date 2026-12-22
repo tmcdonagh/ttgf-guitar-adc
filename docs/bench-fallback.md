@@ -380,8 +380,8 @@ input gives more 1s, so the project's convention holds (bit 1 = +full-scale
 feedback). The 74HC74 also puts the feedback level on the clean rail
 instead of the FPGA's noisy VCCIO.
 
-**Reclock timing:** the codec changes uo[1] on a clk rising edge (the edge
-where mod_clk falls). That same MCLK edge reaches U2 a few ns later than the
+**Reclock timing:** the codec changes uo[1] on a clk rising edge (half a
+clk before mod_clk falls). That same MCLK edge reaches U2 a few ns later than the
 codec's output changes, because of the iCE40 input/clock path plus
 clock-to-out, typically ≥ 5 ns. So U2 still samples the old value with its
 hold time met, and takes the new one 80 ns later. Check with a scope:

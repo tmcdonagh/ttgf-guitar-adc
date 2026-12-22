@@ -110,7 +110,7 @@ def deck(u_v, n, hold=8, ctl0=None, ext=False, guitar_v=None, vcm_cap=True,
     ua[1] with ui[5] = 1 (guitar_v then goes to ua[0]). ctl0: start voltage of both CMFB
     control nodes. macro: netlist to use instead of the schematic."""
     t0 = hold * TB.T
-    tr = t0 + TB.T_FALL0 + TB.T / 2
+    tr = t0 + TB.T_FALL0 + TB.T / 2 + TB.CHIP_SHIFT
     L = [A.INCLUDE, macro or A.netlist("sim"), "Vdd vdd 0 {vdd}",
          "Xa vdd 0 ua0 ua1 ua2 ua3 sel pen mod_clk fb bit " + A.NAME,
          f"Vsel sel 0 {vdd if ext else 0}", "Vpen pen 0 0", "Rprobe ua3 0 10k",

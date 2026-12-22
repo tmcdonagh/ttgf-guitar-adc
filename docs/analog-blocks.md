@@ -17,8 +17,11 @@ simulated after layout. Values are the worst of the simulated corners unless not
   next to the digital core ([floorplan](../analog/results/floorplan.png)).
 - The complete modulator loop meets its limit in all nine simulated corners, on schematic
   netlists, not extracted ones. Runs with the drawn wiring are under way.
-- **Not ready to submit:** switching noise from the digital core costs the loop about 26 dB
-  in the first simulation that includes it ([below](#noise-from-the-digital-core)).
+- Two problems found with the real clock generator and the digital core's noise are fixed in
+  the design ([clock](#the-real-clock-generator), [noise](#noise-from-the-digital-core)). The
+  fixes are checked with short simulations; full-length runs are under way.
+- **Not ready to submit** until those runs are in. The supply wiring outside the tile is
+  assumed, and the noise result depends on it.
 
 ## Modulator loop (`dsm`)
 
@@ -49,49 +52,60 @@ Other loop checks (typical, schematic netlists):
 | recovery, integrators forced to the rails as common mode | 1.5 µs | 20 µs |
 | recovery, integrators forced to opposite rails | 4.2 µs | 20 µs |
 | recovery after a +3 dBFS input | 6.3 µs | 20 µs |
-| real clock generator instead of ideal phases | **-6.8 dB SNDR, fails** ² | ≤ 4.2 dB loss |
+| real clock generator instead of ideal phases | old generator: -6.8 dB SNDR, failed; new one: rerun pending ² | ≤ 4.2 dB loss |
 | idle tones at zero input, largest in-band bin | -104.9 dBFS | -100 dBFS |
 
-² Found in simulation, fix not yet in the design. The PMOS half of each sampling
-switch turns off about 0.18 ns before the NMOS half, so their charges do not
-cancel, and what is left depends on the input voltage: distortion at -83 dBc.
-With both halves aligned it is gone (-101 dBc, the same as with ideal phases).
-The nine corners above use ideal phases, so with today's clock generator they
-are optimistic: an estimated 81 dB instead of 85 (typical) and 77 dB instead of
-84 (ss, 125 °C). Weaker drivers for the PMOS side plus a cross-coupled pair on
-each phase bring the estimates to 84.4 and 81.2 dB, before wiring.
+² See [the real clock generator](#the-real-clock-generator).
+
+### The real clock generator
+
+The corners above use ideal clock phases. With the first clock generator the PMOS half of each
+sampling switch turned off about 0.18 ns before the NMOS half. Their charges then do not cancel,
+and what is left depends on the input voltage: distortion at -83 dBc.
+
+The drivers of the inverted phases are now half as strong, and a cross-coupled pair of inverters
+makes each phase and its inverse switch together. Estimated all-in result, from the distortion of
+short runs that include the wiring's load on the clocks:
+
+| Corner | Before | Now | Limit |
+|---|---|---|---|
+| typical, 27 °C | 81.7 dB | 84.6 dB | 84 dB |
+| ss, 125 °C | 78.2 dB | 82.0 dB | 80 dB |
+| ff, -40 °C | 75.5 dB | 82.0 dB | 80 dB |
 
 ### Noise from the digital core
 
-The whole analog macro with its drawn wiring (`analog/sim/top_loop.py`), typical, 64 samples,
-which scatter by 2.4 dB and read about 3 dB high:
+The digital core draws its supply current in pulses of about 1 ns: 78 pC at every rising and
+45 pC at every falling clock edge, from a transistor-level simulation of the whole core
+(`analog/sim/core_current.csv`). Through 1 Ω + 1 nH in each supply rail, which is **assumed**,
+the tile's supply bounces by about 0.4 V. In the first design that caused strong distortion.
 
-| Digital core's supply current | SNDR |
-|---|---|
-| left out | 88.0 dB |
-| 140 pC within 3 ns of each clock edge | 61.5 dB |
+What was wrong, and the fix:
 
-The loss is mostly distortion. The current makes the tile's supply dip by about 0.45 V; its shape and
-the supply's resistance, inductance and capacitance are **assumed**, so 61.5 dB is not a
-prediction, but short runs with the current spread over 10 ns still show distortion.
+- The loop took its input sample 4.5 ns after a clock edge. `mod_clk` now changes on falling
+  clock edges, where the pulse is smaller, and two delay cells in `clkgen` move the sample
+  further away from it.
+- The input buffer rang at 150-220 MHz for more than 20 ns after each pulse (up to 18 dB of
+  peaking). A snubber at its output, a larger Miller capacitor and shorter cascodes damp it. The
+  new limit is `inbuf.peaking_db_max`.
+- The guitar refers to the board's ground, which the chip's ground bounces against. A small RC
+  filter at the input ([infilt](../analog/xschem/png/infilt.png), 20 kΩ and 1.2 pF) keeps the buffer's
+  input steady meanwhile. It is about 6 MHz wide, so it does nothing to the sound.
 
-The cause is the input buffer: its output is still settling from the dip when the modulator
-samples it, about 4.5 ns later. With the buffer bypassed the extra error is gone.
+Largest harmonic (2nd or 3rd) at the full ±0.9 V input, from short runs of the wired macro with four input
+levels. The method itself resolves about -80 dBc:
 
-The fix under test is to sample half a clock period plus a short delay later. Cubic error at the
-input in short runs, with 30 % of the current assumed at the other clock edge:
+| Corner | First design | Now |
+|---|---|---|
+| typical, 27 °C | -59 dBc | -77 dBc |
+| ff, -40 °C | - | -87 dBc |
+| ff, 125 °C | - | -78 dBc |
+| ss, 125 °C | - | -87 dBc |
+| ss, -40 °C | - | -80 dBc |
 
-| Extra delay (typical value) | ff, -40 °C | typical | ss, 125 °C |
-|---|---|---|---|
-| today's timing | - | 6.3 mV | - |
-| half a period + 0 ns | - | 2.2 mV | - |
-| half a period + 3 ns | 0.2 mV | -0.7 mV | 0.1 mV |
-| half a period + 6 ns | -0.7 mV | 0.3 mV | -0.2 mV |
-
-The delay itself was scaled with the corner (0.57 x at ff, 2.07 x at ss). With 6 ns the slow corner
-samples right at the next clock edge, so it has no margin; 3 ns does. Neither is clean everywhere, so
-the buffer or the supply decoupling may need work too. The change is not made yet; longer
-simulations are running.
+It depends on the assumed supply wiring. With 0.3 nH and 0.5 Ω the result is -82 to -83 dBc.
+With 2 nH it is -71 dBc (typical) and -66 dBc (ff, -40 °C), with 3 nH -67 and -61 dBc.
+(These came from versions just before the last clock and buffer changes.)
 
 Schematic: [dsm](../analog/xschem/png/dsm.png). `Cp` is the wiring
 capacitance assumed at the amplifier inputs, `Rdc` only helps the simulator start;
@@ -114,16 +128,17 @@ neither is a drawn component.
 | **Comparator** [cmp](../analog/xschem/png/cmp.png) | decision time at 100 µV | ≤ 5 ns | 0.90 ns | 1.57 ns ¹ |
 | | offset | ≤ 20 mV | 0 (symmetric) | about 8 mV ¹ |
 | **Switches** [tg](../analog/xschem/png/tg.png) | on-resistance x sampling capacitor | ≤ 1.5 ns | 1.23 ns | - |
-| **Clock phases** [clkgen](../analog/xschem/png/clkgen.png), [dacsel](../analog/xschem/png/dacsel.png) | charge-transfer window | ≥ 68.3 ns | 69.34 ns ² | 68.36 ns ¹ |
+| **Clock phases** [clkgen](../analog/xschem/png/clkgen.png), [dacsel](../analog/xschem/png/dacsel.png) | charge-transfer window | ≥ 68.3 ns | 68.46 ns ² | **67.47 ns, fails** ¹ ⁶ |
 | **Bias** [bias](../analog/xschem/png/bias.png) | amplifier gm spread | ± 30 % | -19 / +28 % | - |
 | | output current spread | -45 / +110 % | -39 / +90 % | within 1 % of schematic |
 | **References** [refs](../analog/xschem/png/refs.png), [refs_cdiff](../analog/xschem/png/refs_cdiff.png), [refs_cvcm](../analog/xschem/png/refs_cvcm.png) | level error under load | ≤ 15 mV | 14.2 mV | - |
 | | bit-dependent error | ≤ 0.5 LSB | 0.32 LSB | passes |
 | | supply rejection of VCM, 1 kHz | ≥ 30 dB | 43.2 dB | - |
 | | noise on VCM | ≤ 3 µV | 0.87 µV | - |
-| **Input buffer** [inbuf](../analog/xschem/png/inbuf.png), [inmux](../analog/xschem/png/inmux.png) | distortion, ± 1.2 V | ≤ -80 dB | -89.5 dB | -93.7 dB ³ |
-| | distortion, ± 0.6 V | ≤ -90 dB | -101.8 dB | -97.4 dB ³ |
-| | settling | ≤ 67.8 ns | 54.1 ns | 53.8 ns ³ |
+| **Input buffer** [inbuf](../analog/xschem/png/inbuf.png), [inmux](../analog/xschem/png/inmux.png) | distortion, ± 1.2 V | ≤ -80 dB | -92.5 dB | -92.8 dB ³ |
+| | peaking of the closed loop | ≤ 3 dB | 1.4 dB | 1.9 dB ⁴ |
+| | distortion, ± 0.6 V | ≤ -90 dB | -99.5 dB | -96.3 dB ³ |
+| | settling | ≤ 67.8 ns | 42.1 ns | 46.2 ns ³ |
 | | input noise, 20 Hz-15 kHz | ≤ 12 µV | 8.4 µV | - |
 | **Probe buffer** [probebuf](../analog/xschem/png/probebuf.png) | gain error, 0.8-2.4 V | ≤ 2 % | 0.26 % | - |
 | | bandwidth into the load | ≥ 1 MHz | 1.33 MHz | - |
@@ -136,6 +151,11 @@ schematic one. At the same corner, layout is about equal or worse.
 ² Worst of the full corner grid (ss, 125 °C, 3.0 V) with a 200 fF load on every phase;
 table in `analog/results/clockgen.txt`.
 ³ typical 27 °C, ss 125 °C and ff -40 °C.
+⁴ as ³, plus ff 125 °C.
+
+⁶ ss 125 °C 3.0 V, the sampling phase. The wiring inside the clock block costs about 1.2 ns. OTA1 itself needs 65.7 ns after layout (+ 0.5 ns guard), so the loop still settles, but the limit is not met. Feeding the delay cells half from each polarity gains about 0.6 ns, not enough on its own. Open.
+
+⁵ The limit is for one 20 pF block; the pieces fill gaps in the floorplan and each has its own ring.
 
 ## Area
 
@@ -145,19 +165,20 @@ Drawn area of each block on its own, in µm².
 |---|---|---|
 | loop capacitors | 16,707 | 21,000 |
 | references | 7,668 | 8,500 |
-| supply decoupling, 20 pF | 6,433 | 6,500 |
-| input buffer + mux | 6,107 | 7,000 |
+| supply decoupling, 20.1 pF in pieces | 7,319 | 6,500 ⁵ |
+| input buffer + mux | 6,957 | 7,000 |
 | OTA1 | 4,608 | 6,000 |
 | probe buffer | 2,871 | 3,000 |
 | bias | 2,559 | 3,000 |
 | CMFB, both | 1,971 | 2,500 |
 | OTA2 | 1,917 | 2,000 |
-| clock generator | 1,617 | 2,500 |
+| clock generator | 2,126 | 2,500 |
+| input filter | 1,209 | - |
 | switch banks + DAC select | 1,146 | 3,000 |
 | comparator | 552 | 1,500 |
-| **sum of the blocks** | **54,156** | 66,500 |
+| **sum of the blocks** | **57,610** | 66,500 |
 | routing and guard rings (allowance, not drawn) | | 12,000 |
-| **total** | **about 66,200** | 85,000 budget |
+| **total** | **about 69,600** | 85,000 budget |
 
 ## Open risks for Plan 3
 
@@ -166,13 +187,13 @@ In rough order of importance.
 1. **Extra capacitance at OTA1's inputs.** The drawn integrating capacitors add
    about 182 fF per input, and the loop simulation allows 80 fF. The estimate
    is -0.4 dB at typical. Rerun the loop with the extracted value, ss 125 °C first.
-2. **The clock window has almost no margin**: 68.36 ns against 68.3 ns at ss
-   125 °C. The load on each phase must stay under the assumed 200 fF
-   once the phases are routed across the floorplan.
-3. **Noise from the digital core.** Confirmed as a problem in simulation, see
-   [above](#noise-from-the-digital-core). The
-   floorplan needs distance, guard rings and separate supply routing between the
-   core and the capacitors, references and input buffer.
+2. **The clock window has little margin**: 68.46 ns against 68.3 ns at ss
+   125 °C, and the gap between phases 1.58 ns against 1.5 ns at ff -40 °C. The load on each
+   phase must stay under the assumed 200 fF.
+3. **Noise from the digital core.** Fixed in short simulations, see
+   [above](#noise-from-the-digital-core), but the result depends on the supply's resistance and
+   inductance outside the tile, which are assumed (1 Ω, 1 nH per rail). Tiny Tapeout's real
+   values for a GF180 analog tile are the open question.
 4. **Voltage drops in shared wires.** The input buffer lost 13 dB of distortion
    margin until its output got a separate sense wire. Supplies, references and
    outputs need the same care at the top level.
@@ -184,8 +205,9 @@ In rough order of importance.
    supply-rejection numbers do not hold.
 8. **Long input wire.** The wire from pin `ua[0]` to the input gates needs the
    antenna check.
-9. **No extracted simulation of the whole modulator exists.** Plan 3 needs at least
-   one, with the real clock generator, plus the Tiny Tapeout precheck.
+9. **Whole-macro tone runs are still running** (`analog/sim/top_loop.py`, the drawn wiring, the
+   real clock generator and the digital core's current; about a day). The tile passes the Tiny
+   Tapeout precheck and top-level LVS.
 
 ## Schematics
 

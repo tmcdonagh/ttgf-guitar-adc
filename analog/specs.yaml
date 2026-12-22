@@ -172,12 +172,13 @@ clockgen:                # non-overlapping phases from mod_clk, std cells
                          # 10-70 fF; the rest is allowed for the CMFB gates and top-level
                          # wiring (was 350, assumed). Re-check on the assembled macro
   edge_ns: 0.3           # ASSUMED 0-100 % edge of mod_clk / adc_fb from codec_core (testbench)
-  modclk_delay_ns: 2.0   # ASSUMED: clk edge -> mod_clk at the analog block (codec_core flop
-                         # clk-to-q + output buffer + route); the setup check counts it
-  fb_skew_ns: 1.5        # ASSUMED: adc_fb reaches the analog this much after mod_clk (both
-                         # are codec_core flop outputs of the same clk edge; the difference is
-                         # flop / output buffer / route delay)
-  setup_ns_min: 10       # q stable before the clk edge where mod_clk falls
+  modclk_delay_ns: 22.3  # clk edge that samples the bit -> mod_clk falls at the analog block:
+                         # half a clk (20.3 ns, mod_clk is launched on falling clk edges, away
+                         # from the core's switching noise) + 2.0 ns ASSUMED (flop clk-to-q +
+                         # output buffer + route); the setup check counts it
+  fb_skew_ns: -18.8      # adc_fb, launched on the sampling edge itself, reaches the analog this
+                         # much before mod_clk falls: 3.5 ns ASSUMED after its own edge
+  setup_ns_min: 10       # q stable before the clk edge half a clk before mod_clk falls
   hold_ns_min: 5         # q stays stable after that edge
   fb_lead_ns_min: 1.0    # adc_fb settled in the DAC select logic before the phi2 switches
                          # start to close (strict)
@@ -261,6 +262,10 @@ inbuf:                   # guitar input buffer, ua[0] -> modulator +input
   input_vcm_max_v: 2.70  # VCM +-1.2 V (planned: native nfet_06v0_nvt pair)
   noise_uvrms_max: 12    # input-referred, 20 Hz-15 kHz
   leak_na_max: 1         # input leakage at 125 C (1 Mohm external bias)
+  peaking_db_max: 3      # closed-loop gain above 0 dB, any corner: the digital core's supply kick
+                         # makes a buffer that peaks more (10 dB before the snubber) ring for > 20 ns
+  flt_tau_ns_min: 15     # infilt R x C: holds the input to the chip's ground through a kick (~3 ns)
+  flt_r_ohm_max: 35000   # infilt R: its noise (3.0 uV in 20 Hz-15 kHz) stays small beside noise_uvrms_max
   settle_pct: 0.1        # Cs kick in the sampling phase
   settle_ns_max: 67.8    # Task 9 (R21 method): the sampling window is p1 AND p1d both
                          # conducting (input TG on p1d, bottom plate on p1; the sample is taken

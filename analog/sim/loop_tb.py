@@ -74,8 +74,12 @@ S = specs.load()
 FS_MOD = S["loop.fs_hz"]
 T = 1 / FS_MOD
 T_EDGE = S["clockgen.edge_ns"] * 1e-9
-MOD_DLY = S["clockgen.modclk_delay_ns"] * 1e-9
-FB_SKEW = S["clockgen.fb_skew_ns"] * 1e-9
+# The loop runs of Task 8 predate the half clk between the bit's sampling edge and mod_clk
+# (clockgen.modclk_delay_ns). It moves only the reading of a bit that has long settled and an adc_fb
+# the DAC switches still ignore, so they stay valid; the new number here would orphan them. Drop
+# with the next campaign. The whole macro (test_analog_top.deck) has the real timing: CHIP_SHIFT.
+MOD_DLY, FB_SKEW = 2.0e-9, 1.5e-9
+CHIP_SHIFT = S["clockgen.modclk_delay_ns"] * 1e-9 - MOD_DLY
 T_S = 1e-9                        # codec sampling edge, after the stored point k T
 T_FALL0 = T_S + MOD_DLY           # first mod_clk fall at the analog block
 T_NO = S["clockgen.nonoverlap_ns_max"] * 1e-9

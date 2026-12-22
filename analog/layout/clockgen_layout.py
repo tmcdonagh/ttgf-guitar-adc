@@ -2,9 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Layout of clkgen and dacsel (Plan 2 Task 12): standard cells in rows, see stdcells.py.
 
-clkgen: two rows per phase. Each holds the driver group of one output pair; the early row also
-has the NOR gate and the first non-overlap delay, the delayed row the rest of the chain. Phase
-2 is stacked on phase 1 in the same order."""
+clkgen: one row per output pair (its drivers, the cross-coupled pair, the advance delay of a
+delayed phase), the gates and the other delays in the middle row between phase 1 and phase 2."""
 import functools
 import os
 
@@ -14,7 +13,7 @@ from lay import Layout
 from momcap import OUT
 from stdcells import reference, route, tied
 
-DRIVERS = ["Xbuf{}", "Xpre{}", "Xdp{}", "Xdn{}"]
+DRIVERS = ["Xbuf{}", "Xpre{}", "Xdp{}", "Xka{}", "Xkb{}", "Xdn{}"]
 
 
 def _group(k):
@@ -22,10 +21,12 @@ def _group(k):
 
 
 ROWS = {
-    "clkgen": [["Xia", "Xib", "Xn1", "Xno10", *_group("1")],
-               ["Xcc", "Xno11", "Xad10", "Xad11", *_group("1d")],
-               ["Xn2", "Xno21", "Xad20", "Xad21", *_group("2d")],
-               ["Xno20", *_group("2")]],
+    # Xia sits outside the middle row: in an inv_2 the output leaves up and the input down, so two
+    # in series cannot share a row
+    "clkgen": [_group("1"), ["Xia", "Xad10", "Xad11", *_group("1d")],
+               ["Xno10", "Xno11", "Xno12", "Xcc", "Xip", "Xin0", "Xin1", "Xib", "Xn1", "Xn2",
+                "Xno22", "Xno21", "Xno20"],
+               ["Xad20", "Xad21", *_group("2d")], _group("2")],
     clockgen.ANTENNA: [["Xa", "Xb"]],
     "dacsel": [["Xnp", "Xbf", "Xip"], ["Xif", "Xnn", "Xin"]],
 }

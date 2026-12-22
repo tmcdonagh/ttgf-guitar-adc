@@ -33,6 +33,7 @@ STD = "gf180mcu_fd_sc_mcu7t5v0__"
 def subckts():
     """{cell: .subckt text} of every block, sub-blocks first"""
     text = "\n".join([modulator.netlist(), clockgen.netlist(), refs.netlist(), bias.netlist(), inbuf.netlist(),
+                      inbuf.filter_netlist(),
                       probebuf.netlist()])
     out = {}
     for m in re.finditer(r"^\.subckt (\S+).*?^\.ends[^\n]*\n", text, re.M | re.S):
@@ -45,7 +46,7 @@ def subckts():
 OUTPUTS = {  # vdd and vss are inout, every other port is an input
     "ota_fc": "outp outn", "ota_fc2": "outp outn", "sc_cmfb": "ctl", "sc_cmfb2": "ctl", "cmp": "q qb", "tg": "b",
     "dacsel": "selp selpb seln selnb", "clkgen": "p1 p1d p2 p2d p1b p1db p2b p2db cmp_clk", "dsm": "bit",
-    "refs_cdiff": "", "refs_cvcm": "", "refs": "vrefp vcm vrefn", "inbuf": "out", "inmux": "out", "probebuf": "out",
+    "refs_cdiff": "", "refs_cvcm": "", "refs": "vrefp vcm vrefn", "inbuf": "out", "inmux": "out", "probebuf": "out", "infilt": "out",
     "bias": "ibn_ota1 ibn_ota2 ibn_inbuf ibn_probebuf"}
 
 
@@ -170,16 +171,20 @@ PLACE = {
         place={"Xbf": (0, 0), "Xif": (0, 200), "Xnp": (220, -20), "Xnn": (220, 180), "Xip": (400, -20), "Xin": (400, 180)},
         reach=200, reaches={"ph": 0}),
     "clkgen": dict(
-        place={"Xia": (0, 200), "Xib": (150, 100), "Xn1": (320, 120), "Xn2": (320, 520),
+        place={"Xip": (-560, 200), "Xin0": (-400, 200), "Xin1": (-220, 200), "Xia": (-40, 200), "Xib": (150, 100), "Xn1": (320, 120), "Xn2": (320, 520),
                "Xcc": (820, 0), **{f"X{n}{k}": (x, y + 120 + 400 * (k[0] == "2")) for k in ("1", "2")
                                    for n, x, y in (("buf", 1120, 0), ("pre", 1300, 0), ("dp", 1480, 0), ("dn", 1480, -80))},
                **{f"X{n}{k}d": (x, y + 120 + 400 * (k[0] == "2")) for k in ("1", "2")
                   for n, x, y in (("buf", 1120, 170), ("pre", 1300, 170), ("dp", 1480, 170), ("dn", 1480, 90))},
-               "Xno10": (480, 120), "Xno11": (640, 120), "Xad10": (820, 290), "Xad11": (970, 290),
-               "Xno20": (480, 520), "Xno21": (640, 520), "Xad20": (820, 690), "Xad21": (970, 690)},
+               **{f"X{n}{k}{s}": (x, y + 120 + 400 * (k == "2") + 170 * (s == "d")) for k in ("1", "2") for s in ("", "d")
+                  for n, x, y in (("ka", 1700, 0), ("kb", 1880, 0))},
+               "Xno10": (460, 120), "Xno11": (580, 120), "Xno12": (700, 120), "Xad10": (820, 290), "Xad11": (970, 290),
+               "Xno20": (460, 520), "Xno21": (580, 520), "Xno22": (700, 520), "Xad20": (820, 690), "Xad21": (970, 690)},
         reach=330, reaches={"p1d": 60, "p2d": 60},
         notes=[(440, 200, "non-overlap delay"), (800, 350, "advance delay: p1 before p1d"),
-               (1060, -40, "drivers: true and inverted phase leave together")]),
+               (1060, -40, "drivers"),
+               (1660, -60, "cross-coupled pairs"),
+               (-580, 260, "input delay: away from the clk edge")]),
     "bias": dict(
         place={"XS1": (-240, 0), "XS2": (-240, 300), "XS3": (-40, 160), "XP1": (200, 0, 0, 1), "XP2": (400, 0),
                "XN1": (200, 300, 0, 1), "XN2": (400, 300), "XR": (420, 380), "XRP": (420, 460), "XP3": (640, 0),
@@ -202,11 +207,16 @@ PLACE = {
                "XPF1": (1100, 620), "XPF2": (1320, 620), "XPC1": (1100, 730), "XPC2": (1320, 730),
                "XNC1": (1100, 870), "XNC2": (1320, 870), "XNF1": (1100, 980), "XNF2": (1320, 980),
                "XRN1": (1120, 1060), "XRN2": (1340, 1060),
-               "XSX": (1560, 980), "XPO": (1860, 620), "XNO": (1860, 980), "CC": (1720, 800)},
+               "XSX": (1560, 980), "XPO": (1860, 620), "XNO": (1860, 980), "CC": (1720, 800),
+               "XRSN": (2160, 760), "XCSN": (2140, 900)},
         reach=200, reaches={"vbn": 260, "vcn": 260, "vcp": 260, "vs": 260, "out": 360, "pf": 260, "pb": 200},
         notes=[(-20, 400, "enable"), (200, 100, "bias switch"), (740, 400, "bias legs: vbn, vcn, vcp, pf, vs"),
                (0, 1100, "native NMOS input pair"), (420, 860, "PMOS input pair (bottom of the range)"),
-               (1080, 1150, "folded cascode, x1 = diode side"), (1800, 1100, "output stage, Miller cap")]),
+               (1080, 1150, "folded cascode, x1 = diode side"), (1800, 1100, "output stage, Miller cap"),
+               (2100, 1100, "snubber")]),
+    "infilt": dict(
+        place={"XR1": (0, 0), "XR2": (0, 100), "XC": (200, 160)}, reach=120,
+        notes=[(-60, -100, "20 kohm, 1.2 pF: holds the input to the chip's ground through a supply kick")]),
     "inmux": dict(
         place={"XIP": (0, 0), "XIN": (0, 160), **pair("XBN", "XBP", 420, 80, False), **pair("XEN", "XEP", 940, 80, False)},
         reach=300, reaches={"sel": 200, "selb": 180},
@@ -252,7 +262,8 @@ TITLES = {
     "sc_cmfb2": "switched-capacitor CMFB of OTA2", "cmp": "comparator", "tg": "transmission gate",
     "dacsel": "feedback DAC select logic", "clkgen": "non-overlapping clock phases", "dsm": "delta-sigma modulator",
     "refs_cdiff": "VREFP-VREFN decoupling", "refs_cvcm": "VCM decoupling", "refs": "reference ladder",
-    "bias": "bias generator", "inbuf": "guitar input buffer", "inmux": "input bypass mux", "probebuf": "probe buffer"}
+    "bias": "bias generator", "inbuf": "guitar input buffer", "inmux": "input bypass mux",
+    "infilt": "input filter", "probebuf": "probe buffer"}
 
 
 def generate():

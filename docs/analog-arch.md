@@ -95,17 +95,19 @@ v[n] is decided from x2[n] and used in φ2 of cycle n.
 ## Timing: where the 81.4 ns goes
 
 `mod_clk` = clk/4 = 6.144 MHz, so the half period is 81.38 ns.
-`codec_core` samples `adc_bit_int` on the clk edge where `mod_clk` falls,
-and `adc_fb` changes on that same edge. The phases are:
+`codec_core` samples `adc_bit_int` on a rising clk edge, and `adc_fb` changes on
+that same edge. `mod_clk` falls half a clk (20.3 ns) later: the loop takes its
+input sample there, and by then the supply noise of the digital core's rising
+edge has settled. The phases are:
 
 | mod_clk | phase | int1 | int2 | comparator |
 |---|---|---|---|---|
 | high | φ1 (sample) | Cs1p ← Vin+, Cs1n ← VCM; Cdac1 reset to VCM | Cs2 ← x1 (holds x2) | `cmp_clk` fires shortly after φ1 starts, reads the settled x2, and q latches |
-| low | φ2 (integrate) | Cs1 top plates shorted, Cdac1 → VREFP/VREFN chosen by `adc_fb`, charge → Ci | Cs2, Cdac2 → Ci2 | holds q; `codec_core` sampled it at the start of φ2 |
+| low | φ2 (integrate) | Cs1 top plates shorted, Cdac1 → VREFP/VREFN chosen by `adc_fb`, charge → Ci | Cs2, Cdac2 → Ci2 | holds q; `codec_core` sampled it half a clk before φ2 |
 
 So the comparator works in φ1. Its result has almost the whole φ1 to reach
 `codec_core` (`clockgen.setup_ns_min` = 10 ns of required setup, against
-about 70 ns available). Both integrators must settle inside φ2. The φ2
+about 45 ns available). Both integrators must settle inside φ2. The φ2
 window that OTA1 gets is:
 
 | item | ns | spec key |

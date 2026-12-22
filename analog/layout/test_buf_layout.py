@@ -97,3 +97,12 @@ def test_probebuf_postlayout_drive(corner, temp, drawn_probebuf):
     assert 0 < r["cin_ff"] <= S["probebuf.cin_on_ff_max"], r
     assert off["cin_ff"] <= S["probebuf.cin_off_ff_max"], off
     assert off["i_leak"] <= S["probebuf.off_leak_na_max"] * 1e-9, off
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("corner,temp", CORNERS + [("ff", 125)])
+def test_inbuf_postlayout_does_not_ring(corner, temp, drawn_inbuf):
+    """The snubber still damps the buffer with the wiring's resistance and capacitance."""
+    v = {u: TI.peaking_db(corner, temp, u) for u in (-1.2, 0.0, 1.2)}
+    print(corner, temp, v)
+    assert max(v.values()) <= S["inbuf.peaking_db_max"], v
