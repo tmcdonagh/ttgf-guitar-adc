@@ -156,6 +156,13 @@ What OTA1 needs to settle to 0.1 % in 66 ns (62 ns since R23; checked by
   (6 / 4 ns) the corrected formula gives only 67.4 ns, so the measured
   window, not the maxima, is the binding check. The numbers in the
   bullets below are the Task 3/6 −50 % derivation.
+- **Ruling R28 (Thomas, 2026-12-21, ADC frozen):** with its drawn wiring
+  the clock generator gives 67.47 ns at ss, 125 °C, 3.0 V (68.46 ns on the
+  schematic). `clockgen.window_ns_min` goes from 68.3 to 67.4, and
+  `ota1.settle_half_bias_ns_max` and `inbuf.settle_ns_max` from 67.8 to
+  66.9 (the same 0.5 ns guard). OTA1 settles in 64.4 ns on the schematic
+  and 65.7 ns drawn; the input buffer in 42.1 / 46.2 ns. A clock generator
+  rework for 0.8 ns was not worth it for the first chip.
 - At −50 % bias the slew rate halves, and gm falls to about 0.6×
   (`ota1.gm_half_bias_frac`, an assumption). At gm/ID ≈ 12 the devices
   are in moderate inversion, where gm ∝ I^0.75, worse than the
@@ -619,7 +626,7 @@ digital's routing margin). Moving Cs to 750 fF (+9k) or doubling OTA1
 | block | headline limits |
 |---|---|
 | loop | fs 6.144 MHz; Cs/Ci/Cdac 500/2000/375 fF; Cs2/Ci2/Cdac2 125/500/46.9 fF; VREFP/VCM/VREFN 2.85/1.65/0.45 V; FS 1.8 V pk diff; SNDR ≥ 84 typ, ≥ 80 corners |
-| ota1 | ≥ 60 dB over ±0.8 V/side; GBW ≥ 55 MHz at 1.3 pF; PM ≥ 60°; SR ≥ 30 V/µs per output (I_tail/2/CL); 0.1 % in ≤ 62 ns (R23; and in ≤ 67.8 ns at −45 % bias, R21); ≤ 11 µV rms in band (R11); tail 120 µA (1.5 × ibn_ota1) |
+| ota1 | ≥ 60 dB over ±0.8 V/side; GBW ≥ 55 MHz at 1.3 pF; PM ≥ 60°; SR ≥ 30 V/µs per output (I_tail/2/CL); 0.1 % in ≤ 62 ns (R23; and in ≤ 66.9 ns at −45 % bias, R21/R28); ≤ 11 µV rms in band (R11); tail 120 µA (1.5 × ibn_ota1) |
 | ota2 | scale 0.25 (20 µA tail); ≥ 50 dB; GBW ≥ 30 MHz at 0.3 pF; 1 % in ≤ 62 ns (R23) |
 | cmfb | 200 mV CM step: monotonic (≤ 5 % overshoot), 1 % in ≤ 3 µs; CM within ±20 mV |
 | comparator | ±100 µV in ≤ 5 ns; hysteresis ≤ 1 mV; offset ≤ 20 mV |
@@ -627,7 +634,7 @@ digital's routing margin). Moving Cs to 750 fF (+9k) or doubling OTA1
 | clockgen | non-overlap ≥ 1.5 ns strict, ≤ 6 ns at 50 %; advance ≥ 0.6 ns strict, ≤ 4 ns at 50 %; φ2 window ≥ 71 ns at every PVT point (R16); q setup ≥ 10 ns, hold ≥ 5 ns; adc_fb leads φ2 by ≥ 1 ns |
 | bias | 10 µA core; spread ≤ 30 %; startup ≤ 50 µs |
 | refs | taps within 15 mV; bit-pattern-dependent error ≤ 0.5 LSB; 100 µA; 10 + 10 pF decap; VCM 500 Ω to ua[2], ≥ 1 µF mandatory; VCM noise ≤ 3 µV, VDPWR→VCM ≥ 30 dB at 1 kHz |
-| inbuf | gain 1 (gain 2 / FR-13 deferred, R26); native-NMOS input + steered PMOS pair, 0.3-2.7 V input range; THD ≤ −80 dB at ±1.2 V, ≤ −90 dB at ±0.6 V; ≤ 12 µV rms; leakage ≤ 1 nA at 125 °C; 0.1 % Cs-kick settling in 67.8 ns (R21 window) |
+| inbuf | gain 1 (gain 2 / FR-13 deferred, R26); native-NMOS input + steered PMOS pair, 0.3-2.7 V input range; THD ≤ −80 dB at ±1.2 V, ≤ −90 dB at ±0.6 V; ≤ 12 µV rms; leakage ≤ 1 nA at 125 °C; 0.1 % Cs-kick settling in 66.9 ns (R21 window, R28) |
 | probebuf | 5 pF + 10 kΩ load; ≥ 1 MHz; 0.8-2.4 V; input load 20 fF on / 5 fF off |
 
 `refs.recovery_lsb_max` (ruling R2): Plan Task 5's `test_refs_recovery`

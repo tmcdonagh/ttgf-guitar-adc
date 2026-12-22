@@ -20,6 +20,7 @@ simulated after layout. Values are the worst of the simulated corners unless not
 - Two problems found with the real clock generator and the digital core's noise are fixed in
   the design ([clock](#the-real-clock-generator), [noise](#noise-from-the-digital-core)). The
   fixes are checked with short simulations; full-length runs are under way.
+- **The design is frozen** (2026-12-21): only fixes for real failures from here on.
 - **Not ready to submit** until those runs are in. The supply wiring outside the tile is
   assumed, and the noise result depends on it.
 
@@ -119,7 +120,7 @@ neither is a drawn component.
 | | unity-gain frequency | ≥ 55 MHz | 65.2 MHz | 65.1 MHz ¹ |
 | | phase margin | ≥ 60° | 80.8° | 79.4° ¹ |
 | | settling to 0.1 % | ≤ 62 ns | 49.1 ns | 41.0 ns ¹ |
-| | settling at the lowest bias current | ≤ 67.8 ns | 64.4 ns | 65.7 ns ¹ |
+| | settling at the lowest bias current | ≤ 66.9 ns ⁶ | 64.4 ns | 65.7 ns ¹ |
 | | input noise, 20 Hz-15 kHz | ≤ 11 µV | 10.2 µV | 10.2 µV ¹ |
 | **OTA2** [ota_fc2](../analog/xschem/png/ota_fc2.png) | unity-gain frequency | ≥ 30 MHz | 70.7 MHz | 63.9 MHz ¹ |
 | | settling to 1 % | ≤ 62 ns | 35.0 ns | 26.1 ns ¹ |
@@ -128,7 +129,7 @@ neither is a drawn component.
 | **Comparator** [cmp](../analog/xschem/png/cmp.png) | decision time at 100 µV | ≤ 5 ns | 0.90 ns | 1.57 ns ¹ |
 | | offset | ≤ 20 mV | 0 (symmetric) | about 8 mV ¹ |
 | **Switches** [tg](../analog/xschem/png/tg.png) | on-resistance x sampling capacitor | ≤ 1.5 ns | 1.23 ns | - |
-| **Clock phases** [clkgen](../analog/xschem/png/clkgen.png), [dacsel](../analog/xschem/png/dacsel.png) | charge-transfer window | ≥ 68.3 ns | 68.46 ns ² | **67.47 ns, fails** ¹ ⁶ |
+| **Clock phases** [clkgen](../analog/xschem/png/clkgen.png), [dacsel](../analog/xschem/png/dacsel.png) | charge-transfer window | ≥ 67.4 ns ⁶ | 68.46 ns ² | 67.47 ns ¹ ⁶ |
 | **Bias** [bias](../analog/xschem/png/bias.png) | amplifier gm spread | ± 30 % | -19 / +28 % | - |
 | | output current spread | -45 / +110 % | -39 / +90 % | within 1 % of schematic |
 | **References** [refs](../analog/xschem/png/refs.png), [refs_cdiff](../analog/xschem/png/refs_cdiff.png), [refs_cvcm](../analog/xschem/png/refs_cvcm.png) | level error under load | ≤ 15 mV | 14.2 mV | - |
@@ -138,7 +139,7 @@ neither is a drawn component.
 | **Input buffer** [inbuf](../analog/xschem/png/inbuf.png), [inmux](../analog/xschem/png/inmux.png) | distortion, ± 1.2 V | ≤ -80 dB | -92.5 dB | -92.8 dB ³ |
 | | peaking of the closed loop | ≤ 3 dB | 1.4 dB | 1.9 dB ⁴ |
 | | distortion, ± 0.6 V | ≤ -90 dB | -99.5 dB | -96.3 dB ³ |
-| | settling | ≤ 67.8 ns | 42.1 ns | 46.2 ns ³ |
+| | settling | ≤ 66.9 ns ⁶ | 42.1 ns | 46.2 ns ³ |
 | | input noise, 20 Hz-15 kHz | ≤ 12 µV | 8.4 µV | - |
 | **Probe buffer** [probebuf](../analog/xschem/png/probebuf.png) | gain error, 0.8-2.4 V | ≤ 2 % | 0.26 % | - |
 | | bandwidth into the load | ≥ 1 MHz | 1.33 MHz | - |
@@ -153,7 +154,7 @@ table in `analog/results/clockgen.txt`.
 ³ typical 27 °C, ss 125 °C and ff -40 °C.
 ⁴ as ³, plus ff 125 °C.
 
-⁶ ss 125 °C 3.0 V, the sampling phase. The wiring inside the clock block costs about 1.2 ns. OTA1 itself needs 65.7 ns after layout (+ 0.5 ns guard), so the loop still settles, but the limit is not met. Feeding the delay cells half from each polarity gains about 0.6 ns, not enough on its own. Open.
+⁶ ss 125 °C 3.0 V, the sampling phase. The wiring inside the clock block costs about 1.2 ns. OTA1 itself needs 65.7 ns after layout (+ 0.5 ns guard), so the loop still settles. Ruling R28 (Thomas, 2026-12-21): the limit was 68.3 ns and is now 67.4 ns, and the settling limits that sit 0.5 ns below it went from 67.8 to 66.9 ns. Reworking the clock generator for 0.8 ns was not worth it; the ADC design is frozen.
 
 ⁵ The limit is for one 20 pF block; the pieces fill gaps in the floorplan and each has its own ring.
 
@@ -187,8 +188,8 @@ In rough order of importance.
 1. **Extra capacitance at OTA1's inputs.** The drawn integrating capacitors add
    about 182 fF per input, and the loop simulation allows 80 fF. The estimate
    is -0.4 dB at typical. Rerun the loop with the extracted value, ss 125 °C first.
-2. **The clock window has little margin**: 68.46 ns against 68.3 ns at ss
-   125 °C, and the gap between phases 1.58 ns against 1.5 ns at ff -40 °C. The load on each
+2. **The clock window has little margin**: 67.47 ns drawn against 67.4 ns at ss
+   125 °C (R28), and the gap between phases 1.58 ns against 1.5 ns at ff -40 °C. The load on each
    phase must stay under the assumed 200 fF.
 3. **Noise from the digital core.** Fixed in short simulations, see
    [above](#noise-from-the-digital-core), but the result depends on the supply's resistance and

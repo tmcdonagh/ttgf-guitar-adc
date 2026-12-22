@@ -98,7 +98,7 @@ def test_ota1_settling_uses_the_real_budget(s):
     # ruling R21: the half-bias settle limit sits a guard below the MEASURED charge-transfer
     # window (both phases of the p2 / p2d pair conducting, test_clockgen.test_phi2_window).
     # That window is T/2 - no - 2 adv; at the 50 % maxima (6 / 4 ns, 3.3 V) the formula gives
-    # 67.4 ns, below window_ns_min, so the maxima alone do not bound it: the measured window
+    # 67.4 ns, no more than window_ns_min (R28), so the maxima alone do not bound it: the measured window
     # is the binding check. The window cannot exceed the formula at the strict minimums.
     assert (s["ota1.settle_half_bias_ns_max"] + s["clockgen.window_guard_ns"]
             <= s["clockgen.window_ns_min"])

@@ -2,7 +2,7 @@
 # cells: {'inv_2': 3, 'dlyb_1': 3, 'dlya_1': 7, 'nor2_1': 2, 'buf_2': 3, 'buf_8': 4, 'inv_8': 4, 'clkinv_16': 4, 'clkinv_8': 12}
 # area estimate 2217 um^2 (LEF cell area / 0.7 utilization; clockgen.area_um2_max 2500)
 # load 200 fF per phase output (ASSUMED), cmp_clk -> real cmp; strict = 10%/90% VDD (ruling R16)
-# limits: nonoverlap strict >= 1.5, 50 % (3.3 V) <= 6.0; advance strict >= 0.4, 50 % (3.3 V) <= 4.0; charge-transfer window (R21) >= 68.3 and >= ota1.settle_half_bias_ns_max 67.8 + 0.5; setup >= 10.0, hold >= 5.0, fb_lead >= 1.0 ns
+# limits: nonoverlap strict >= 1.5, 50 % (3.3 V) <= 6.0; advance strict >= 0.4, 50 % (3.3 V) <= 4.0; charge-transfer window (R21) >= 67.4 and >= ota1.settle_half_bias_ns_max 66.9 + 0.5; setup >= 10.0, hold >= 5.0, fb_lead >= 1.0 ns
 # win_min: both phases of the pair conducting (R21); win_R16: the old T/2 - no50 - adv50 formula, for comparison
 # co-sim: mod_clk at clk + 22.3 ns, adc_fb + -18.8 ns more (ASSUMED)
 # corner   T[C]  VDD  no_strict  no50_max  adv_strict  adv50_max  win_min  win_R16  setup  hold  fb_lead  sel_glitch[V]  P_clkgen[uW]

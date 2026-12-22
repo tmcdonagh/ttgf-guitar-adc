@@ -2,7 +2,7 @@
 # real bias block (ibn_inbuf), res corner per spice.RES_CORNER; 5 MOS corners x -40/27/125 C
 # area estimate 6833 um^2 (inbuf.area_um2_max 7000; incl. inmux, Cc 800 fF MOM)
 # THD at VDD 3.0 V, 1 kHz, load 700 fF: +-1.2 V <= -80 dB, +-0.6 V <= -90 dB (R5)
-# settle: Cs kick (u/2) at VCM +-1.2 V, VDD 3.0 V, 0.1 % within 67.8 ns of p1d on; noise at VDD 3.3 V, input-referred 20 Hz-15 kHz <= 12 uV
+# settle: Cs kick (u/2) at VCM +-1.2 V, VDD 3.0 V, 0.1 % within 66.9 ns of p1d on; noise at VDD 3.3 V, input-referred 20 Hz-15 kHz <= 12 uV
 # mux Ron over 0.3-3.0 V at VDD 3.0 V <= 3000 ohm (switches.rc_ns_max / loop.cs_ff)
 # corner   T[C]  THD1.2[dB]  THD0.6[dB]  gain[dB]  ts+[ns]  ts-[ns]  noise[uV]  Ron_buf[ohm]  Ron_ext[ohm]  Idd[uA]  Vout-Vin[mV]
 typical    -40      -103.2      -116.8    0.0000     31.8     25.0       5.36           427           427      229         -0.01
