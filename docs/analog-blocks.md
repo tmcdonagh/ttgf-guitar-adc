@@ -16,12 +16,12 @@ simulated after layout. Values are the worst of the simulated corners unless not
 - The blocks are placed and wired into one macro, which passes DRC and LVS, and sits in the tile
   next to the digital core ([floorplan](../analog/results/floorplan.png)).
 - The complete modulator loop meets its limit in all nine simulated corners, on schematic
-  netlists, not extracted ones. Runs with the drawn wiring are under way.
-- Two problems found with the real clock generator and the digital core's noise are fixed in
-  the design ([clock](#the-real-clock-generator), [noise](#noise-from-the-digital-core)). The
-  fixes are checked with short simulations; full-length runs are under way.
+  netlists, not extracted ones. With the drawn wiring three of four runs are good, and
+  **ff, -40 °C misses its limit** ([table](#noise-from-the-digital-core)).
+- Two problems found with the real clock generator and the digital core's noise are
+  much reduced ([clock](#the-real-clock-generator), [noise](#noise-from-the-digital-core)).
 - **The design is frozen** (2026-12-21): only fixes for real failures from here on.
-- **Not ready to submit** until those runs are in. The supply wiring outside the tile is
+- **Not ready to submit** until the ff, -40 °C result is understood. The supply wiring outside the tile is
   assumed, and the noise result depends on it.
 
 ## Modulator loop (`dsm`)
@@ -108,6 +108,21 @@ It depends on the assumed supply wiring. With 0.3 nH and 0.5 Ω the result is -8
 With 2 nH it is -71 dBc (typical) and -66 dBc (ff, -40 °C), with 3 nH -67 and -61 dBc.
 (These came from versions just before the last clock and buffer changes.)
 
+Longer runs of the wired macro with the real clock generator, a -6 dBFS tone and 64 output
+samples ([top_loop.txt](../analog/results/top_loop.txt)). Amplifier noise is off, and a record
+this short scatters by 2.4 dB (1 sigma) and reads about 3 dB high:
+
+| Corner | Core's noise | SNDR | Limit |
+|---|---|---|---|
+| typical, 27 °C | no | 89.1 dB | 84 dB |
+| typical, 27 °C | yes | 88.0 dB | 84 dB |
+| ss, 125 °C | yes | 89.8 dB | 80 dB |
+| ff, -40 °C | yes | **78.8 dB, fails** | 80 dB |
+
+The first design gave 61.5 dB in the second row. At ff, -40 °C the error is distortion: harmonics
+2 to 6 at -79 to -90 dBc, the 4th the largest. The four-level runs above did not show it:
+they fit only the 2nd and 3rd, and gave a lower 2nd. The cause is not known yet.
+
 Schematic: [dsm](../analog/xschem/png/dsm.png). `Cp` is the wiring
 capacitance assumed at the amplifier inputs, `Rdc` only helps the simulator start;
 neither is a drawn component.
@@ -191,8 +206,8 @@ In rough order of importance.
 2. **The clock window has little margin**: 67.47 ns drawn against 67.4 ns at ss
    125 °C (R28), and the gap between phases 1.58 ns against 1.5 ns at ff -40 °C. The load on each
    phase must stay under the assumed 200 fF.
-3. **Noise from the digital core.** Fixed in short simulations, see
-   [above](#noise-from-the-digital-core), but the result depends on the supply's resistance and
+3. **Noise from the digital core.** Much reduced, but ff, -40 °C still fails with it, see
+   [above](#noise-from-the-digital-core). The result also depends on the supply's resistance and
    inductance outside the tile, which are assumed (1 Ω, 1 nH per rail). Tiny Tapeout's real
    values for a GF180 analog tile are the open question.
 4. **Voltage drops in shared wires.** The input buffer lost 13 dB of distortion
@@ -206,8 +221,8 @@ In rough order of importance.
    supply-rejection numbers do not hold.
 8. **Long input wire.** The wire from pin `ua[0]` to the input gates needs the
    antenna check.
-9. **Whole-macro tone runs are still running** (`analog/sim/top_loop.py`, the drawn wiring, the
-   real clock generator and the digital core's current; about a day). The tile passes the Tiny
+9. **Whole-macro tone runs cover three corners only** (`analog/sim/top_loop.py`; a run takes about
+   a day). The tile passes the Tiny
    Tapeout precheck and top-level LVS.
 
 ## Schematics
