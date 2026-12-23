@@ -14,8 +14,7 @@ from i2s_master import I2SMaster
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from model.adc_behav import V_CLIP  # noqa: E402
-from model.dac_dsm import dac_modulate  # noqa: E402
-from model.analysis import snr_db, snr_db_pcm  # noqa: E402
+from model.analysis import snr_db_pcm  # noqa: E402
 
 FS = 48000
 FRAME = 512
@@ -112,45 +111,6 @@ async def test_closed_loop_external(dut):
 
 
 @cocotb.test()
-async def test_dac_path(dut):
-    """1 kHz -6 dBFS from the master -> uo[2] bitstream: SNR >= 90 dB, = model."""
-    n = 4096
-    k = 85
-    f0 = FS * k / n
-    m, loop = await setup(dut, mode="alt")
-    bits = []
-
-    async def grab():
-        while True:
-            await RisingEdge(dut.mod_clk)
-            v = dut.dac_bit.value
-            bits.append(int(v) if v.is_resolvable else -1)
-
-    async def push(sample):                           # one left word per frame
-        m.next_tx = [sample & 0xFFFF, 0]
-        c = m.frame_done
-        while m.frame_done == c:
-            await RisingEdge(dut.clk)
-
-    for j in range(20):                               # lock + DAC running
-        await push(0)
-    cocotb.start_soon(grab())
-    for j in range(n + 8):
-        await push(int(round(16384 * np.sin(2 * np.pi * k * j / n))))
-    arr = np.array(bits[-(n * OSR):], dtype=np.int8)
-    assert (arr >= 0).all(), "X/Z on uo[2]"
-    snr = snr_db(arr, f0, FS)
-    # the shipped model (3/4 input scale, 1-bit 2nd order) gives 91.08 dB for
-    # this stimulus, so the brief's 95 dB is not reachable; require >= 90 dB
-    # and agreement with the model (the RTL is bit-exact with it)
-    x = np.round(16384 * np.sin(2 * np.pi * k * np.arange(n + 16) / n))
-    ref = snr_db(dac_modulate(x.astype(np.int16))[8 * OSR:(8 + n) * OSR], f0, FS)
-    dut._log.info(f"DAC uo[2]: SNR {snr:.2f} dB (model {ref:.2f} dB)")
-    assert snr >= 90.0, f"SNR {snr:.2f} dB"
-    assert abs(snr - ref) < 0.3, f"RTL {snr:.2f} dB vs model {ref:.2f} dB"
-
-
-@cocotb.test()
 async def test_clip_led(dut):
     """An overload burst (stuck-at-1 loop) lights uo[4] for >= 40 ms, then low."""
     m, loop = await setup(dut, mode="alt")
@@ -203,39 +163,21 @@ async def test_cfg_switch_live(dut):
     assert snr >= 90.0, f"SNR {snr:.2f} dB"
 
 
-def longest_run(bits):
-    edges = np.flatnonzero(np.diff(bits)) + 1
-    idx = np.concatenate(([0], edges, [len(bits)]))
-    return int(np.max(np.diff(idx)))
-
-
 @cocotb.test()
-async def test_dac_idle_from_reset(dut):
-    """I2S master stopped (no BCLK/LRCLK ever): from reset uo[2] is the idle
-    50 % stream (zero input), not a constant -FS: mean 0.5 +- 0.01 per frame,
-    longest equal-bit run <= 8."""
-    cocotb.start_soon(Clock(dut.clk, 40.69, unit="ns").start())
-    dut.rst_n.value = 0
-    dut.bclk.value = 0
-    dut.lrclk.value = 0
-    dut.sdin.value = 0
-    dut.cfg_ext.value = 1
-    dut.ext.value = 0
-    await ClockCycles(dut.clk, 20)
-    dut.rst_n.value = 1
-    bits = []
-    for _ in range(64 * OSR):                         # 64 frames
-        await RisingEdge(dut.mod_clk)
-        v = dut.dac_bit.value
-        bits.append(int(v) if v.is_resolvable else -1)
-    arr = np.array(bits, dtype=np.int8)
-    assert (arr >= 0).all(), "X/Z on uo[2]"
-    m = arr.reshape(-1, OSR).mean(axis=1)
-    run = longest_run(arr)
-    dut._log.info(f"idle DAC from reset: frame means {m.min():.3f}..{m.max():.3f}, "
-                  f"longest run {run}")
-    assert np.all(np.abs(m - 0.5) <= 0.01), m
-    assert run <= 8, f"longest run {run}"
+async def test_pin_map(dut):
+    """Revision 1 pin map (ADC-only): uo[2] (spare) and uo[6..7] stay 0 and
+    uio is never driven, from reset through a running, locked I2S stream
+    with ui[2] (spare) toggling."""
+    m, loop = await setup(dut, FS * 43 / 2048, 0.5)
+    for i in range(8 * FRAME):
+        await RisingEdge(dut.clk)
+        dut.sdin.value = (i >> 3) & 1                 # spare ui[2] toggles
+        uo = dut.uo.value
+        assert uo.is_resolvable, f"X on uo at clk {i}"
+        assert (int(uo) >> 2) & 1 == 0, "uo[2] (spare) not 0"
+        assert int(uo) >> 6 == 0, "uo[6..7] not 0"
+        assert int(dut.uio_oe.value) == 0 and int(dut.uio_out.value) == 0
+    assert len(m.rx_frames) >= 2, "I2S not running"
 
 
 @cocotb.test()

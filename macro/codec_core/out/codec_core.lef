@@ -1,0 +1,337 @@
+VERSION 5.7 ;
+  NOWIREEXTENSIONATPIN ON ;
+  DIVIDERCHAR "/" ;
+  BUSBITCHARS "[]" ;
+MACRO codec_core
+  CLASS BLOCK ;
+  FOREIGN codec_core ;
+  ORIGIN 0.000 0.000 ;
+  SIZE 454.720 BY 301.840 ;
+  PIN VDPWR
+    DIRECTION INOUT ;
+    USE POWER ;
+    PORT
+      LAYER Metal4 ;
+        RECT 10.720 15.380 12.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 30.720 15.380 32.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 50.720 15.380 52.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 70.720 15.380 72.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 90.720 15.380 92.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 110.720 15.380 112.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 130.720 15.380 132.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 150.720 15.380 152.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 170.720 15.380 172.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 190.720 15.380 192.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 210.720 15.380 212.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 230.720 15.380 232.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 250.720 15.380 252.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 270.720 15.380 272.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 290.720 15.380 292.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 310.720 15.380 312.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 330.720 15.380 332.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 350.720 15.380 352.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 370.720 15.380 372.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 390.720 15.380 392.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 410.720 15.380 412.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 430.720 15.380 432.720 286.460 ;
+    END
+  END VDPWR
+  PIN VGND
+    DIRECTION INOUT ;
+    USE GROUND ;
+    PORT
+      LAYER Metal4 ;
+        RECT 14.720 15.380 16.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 34.720 15.380 36.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 54.720 15.380 56.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 74.720 15.380 76.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 94.720 15.380 96.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 114.720 15.380 116.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 134.720 15.380 136.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 154.720 15.380 156.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 174.720 15.380 176.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 194.720 15.380 196.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 214.720 15.380 216.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 234.720 15.380 236.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 254.720 15.380 256.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 274.720 15.380 276.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 294.720 15.380 296.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 314.720 15.380 316.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 334.720 15.380 336.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 354.720 15.380 356.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 374.720 15.380 376.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 394.720 15.380 396.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 414.720 15.380 416.720 286.460 ;
+    END
+    PORT
+      LAYER Metal4 ;
+        RECT 434.720 15.380 436.720 286.460 ;
+    END
+  END VGND
+  PIN adc_bit_ext
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    ANTENNAGATEAREA 0.498500 ;
+    ANTENNADIFFAREA 0.410400 ;
+    PORT
+      LAYER Metal2 ;
+        RECT 42.560 301.280 43.120 301.840 ;
+    END
+  END adc_bit_ext
+  PIN adc_bit_int
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    ANTENNAGATEAREA 0.498500 ;
+    ANTENNADIFFAREA 0.410400 ;
+    PORT
+      LAYER Metal3 ;
+        RECT 0.000 237.440 0.560 238.000 ;
+    END
+  END adc_bit_int
+  PIN adc_fb
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    ANTENNADIFFAREA 1.182800 ;
+    PORT
+      LAYER Metal3 ;
+        RECT 0.000 224.000 0.560 224.560 ;
+    END
+  END adc_fb
+  PIN adc_raw
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    ANTENNADIFFAREA 1.182800 ;
+    PORT
+      LAYER Metal2 ;
+        RECT 15.680 301.280 16.240 301.840 ;
+    END
+  END adc_raw
+  PIN adc_sd
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    ANTENNADIFFAREA 1.182800 ;
+    PORT
+      LAYER Metal2 ;
+        RECT 24.640 301.280 25.200 301.840 ;
+    END
+  END adc_sd
+  PIN bclk
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    ANTENNAGATEAREA 0.498500 ;
+    ANTENNADIFFAREA 0.410400 ;
+    PORT
+      LAYER Metal2 ;
+        RECT 60.480 301.280 61.040 301.840 ;
+    END
+  END bclk
+  PIN cfg_adc_ext
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    ANTENNAGATEAREA 0.498500 ;
+    ANTENNADIFFAREA 0.410400 ;
+    PORT
+      LAYER Metal2 ;
+        RECT 33.600 301.280 34.160 301.840 ;
+    END
+  END cfg_adc_ext
+  PIN clip
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    ANTENNADIFFAREA 1.182800 ;
+    PORT
+      LAYER Metal2 ;
+        RECT 6.720 301.280 7.280 301.840 ;
+    END
+  END clip
+  PIN clk
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    ANTENNAGATEAREA 4.738000 ;
+    ANTENNADIFFAREA 0.410400 ;
+    PORT
+      LAYER Metal2 ;
+        RECT 78.400 301.280 78.960 301.840 ;
+    END
+  END clk
+  PIN lrclk
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    ANTENNAGATEAREA 0.498500 ;
+    ANTENNADIFFAREA 0.410400 ;
+    PORT
+      LAYER Metal2 ;
+        RECT 51.520 301.280 52.080 301.840 ;
+    END
+  END lrclk
+  PIN mod_clk
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    ANTENNADIFFAREA 1.182800 ;
+    PORT
+      LAYER Metal3 ;
+        RECT 0.000 210.560 0.560 211.120 ;
+    END
+  END mod_clk
+  PIN rst_n
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    ANTENNAGATEAREA 0.498500 ;
+    ANTENNADIFFAREA 0.410400 ;
+    PORT
+      LAYER Metal2 ;
+        RECT 69.440 301.280 70.000 301.840 ;
+    END
+  END rst_n
+  OBS
+      LAYER Nwell ;
+        RECT 6.290 15.250 448.430 286.590 ;
+      LAYER Metal1 ;
+        RECT 6.720 15.380 448.000 286.460 ;
+      LAYER Metal2 ;
+        RECT 2.380 300.980 6.420 301.280 ;
+        RECT 7.580 300.980 15.380 301.280 ;
+        RECT 16.540 300.980 24.340 301.280 ;
+        RECT 25.500 300.980 33.300 301.280 ;
+        RECT 34.460 300.980 42.260 301.280 ;
+        RECT 43.420 300.980 51.220 301.280 ;
+        RECT 52.380 300.980 60.180 301.280 ;
+        RECT 61.340 300.980 69.140 301.280 ;
+        RECT 70.300 300.980 78.100 301.280 ;
+        RECT 79.260 300.980 453.460 301.280 ;
+        RECT 2.380 2.330 453.460 300.980 ;
+      LAYER Metal3 ;
+        RECT 0.560 238.300 453.510 301.140 ;
+        RECT 0.860 237.140 453.510 238.300 ;
+        RECT 0.560 224.860 453.510 237.140 ;
+        RECT 0.860 223.700 453.510 224.860 ;
+        RECT 0.560 211.420 453.510 223.700 ;
+        RECT 0.860 210.260 453.510 211.420 ;
+        RECT 0.560 2.380 453.510 210.260 ;
+  END
+END codec_core
+END LIBRARY
+

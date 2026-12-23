@@ -1,47 +1,51 @@
 # Tiny Tapeout project information
 project:
-  title:        "GF180 mono audio codec"      # Project title
+  title:        "Guitar ADC with I2S output"      # Project title
   author:       "tmcdonagh"      # Your name
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Mono I2S audio codec: delta-sigma ADC and DAC with a hardened digital core and on-chip analog"      # One line description of what your project does
+  description:  "Mono guitar ADC: on-chip input buffer, 2nd-order delta-sigma modulator and decimator, 48 kHz I2S output"      # One line description of what your project does
   language:     "Mixed-signal (Verilog + analog)" # other examples include Verilog, Amaranth, VHDL, etc
-  clock_hz:     0       # Clock frequency in Hz (or 0 if not applicable)
+  clock_hz:     24576000 # Clock frequency in Hz (or 0 if not applicable)
 
   # How many tiles your design occupies? A single tile is about 340x160 uM.
-  tiles: "2x2"          # Valid values for analog projects: 1x2, 2x2, 3x2, 4x2
+  tiles: "2x2"          # Valid values for GF analog projects: 1x2, 2x2, 3x2, 4x2
 
   # How many analog pins does your project use?
-  analog_pins: 5        # Valid values: 0 to 6
+  analog_pins: 4        # Valid values: 0 to 6
   uses_vapwr: false     # Set to true if your project uses the second analog power supply (VAPWR) in addition to VDPWR (3.3V)
 
   # Your top module name must start with "tt_um_". Make it unique by including your github username:
-  top_module:  "tt_um_tmcdonagh_codec"
+  top_module:  "tt_um_tmcdonagh_guitar_adc"
 
   # List your project's source files here. Source files must be in ./src and you must list each source file separately, one per line:
-  source_files:        
+  source_files:
     - "project.v"
-    - "spike_core.v"
+    - "adc_analog.v"
+    - "codec_core.v"
+    - "decim.v"
+    - "i2s_slave.v"
+    - "mult.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
 # This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
 pinout:
   # Inputs
-  ui[0]: ""
-  ui[1]: ""
+  ui[0]: "I2S BCLK (clk/8)"
+  ui[1]: "I2S LRCLK (clk/512)"
   ui[2]: ""
-  ui[3]: ""
-  ui[4]: ""
-  ui[5]: ""
-  ui[6]: ""
+  ui[3]: "external loop output (ADC fallback, pin threshold = comparator)"
+  ui[4]: "cfg: ADC loop 0 = on-chip, 1 = external"
+  ui[5]: "cfg: input buffer 0 = on-chip, 1 = bypass (modulator takes ua[1])"
+  ui[6]: "cfg: probe buffer 0 = off, 1 = on"
   ui[7]: ""
 
   # Outputs
-  uo[0]: ""
-  uo[1]: ""
+  uo[0]: "I2S data out"
+  uo[1]: "ADC feedback bit to the external loop"
   uo[2]: ""
-  uo[3]: ""
-  uo[4]: ""
-  uo[5]: ""
+  uo[3]: "raw modulator bitstream (debug)"
+  uo[4]: "clip LED"
+  uo[5]: "mod_clk (bench decimation of uo[3])"
   uo[6]: ""
   uo[7]: ""
 
@@ -56,11 +60,11 @@ pinout:
   uio[7]: ""
 
   # Analog pins - make sure to also set "analog_pins" above, else the pins won't be connected
-  ua[0]: "spike: q, clk/2 toggle from the digital macro (later: guitar in)"
-  ua[1]: "spike: unused metal stub (later: audio out)"
-  ua[2]: "spike: unused metal stub (later: mid-rail reference decoupling)"
-  ua[3]: "spike: unused metal stub (later: output filter capacitor)"
-  ua[4]: "spike: unused metal stub (later: optional probe)"
+  ua[0]: "guitar in (after external coupling cap + 1 MOhm bias)"
+  ua[1]: "external buffer input, used when ui[5]=1"
+  ua[2]: "mid-rail reference: 1 uF to ground required"
+  ua[3]: "probe: first-integrator output through an on-chip test buffer (enabled by ui[6])"
+  ua[4]: ""
   ua[5]: ""
 
 # Do not change!

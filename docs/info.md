@@ -9,21 +9,68 @@ You can also include images in this folder and reference them in the markdown. E
 
 ## How it works
 
-Work in progress. The finished chip is a mono I2S audio codec: delta-sigma
-ADC and DAC with a hardened digital core (I2S slave, decimator, DAC
-modulator) and hand-drawn analog on the same GF180 analog tile.
+A mono guitar ADC with I2S output. You plug in a guitar through one capacitor
+and one resistor, and read 16-bit samples at 48 kHz from a digital pin.
 
-Current build (Task 1 spike): a LibreLane-hardened digital macro
-(`spike_core`, a free-running toggle flip-flop) sits inside the analog
-template and drives `ua[0]` at clk/2 through hand-drawn metal. It proves the
-mixed-signal integration flow passes the Tiny Tapeout precheck.
+1. An input buffer (unity gain, high impedance) takes the guitar signal on `ua[0]`.
+2. A 2nd-order, 1-bit, fully differential switched-capacitor delta-sigma
+   modulator turns it into a stream of bits at 6.144 MHz (`clk` / 4). The
+   amplifiers, comparator, clock phases, bias and references are hand-drawn;
+   the capacitors are finger capacitors made of ordinary wiring metal.
+3. The digital core (RTL, hardened with LibreLane) filters the bits with a CIC
+   and a half-band filter down to 48 kHz and sends them as I2S.
+
+**All performance figures are simulations.** At the time of writing the target is
+80 dB SNDR or better at -6 dBFS in every process corner. The results and the open
+risks are in `docs/analog-blocks.md` of the repository.
+
+| | |
+|---|---|
+| Supply | 3.3 V (VDPWR only) |
+| Clock | 24.576 MHz on `clk` |
+| Input | up to 1.2 V peak around mid-rail; full scale is 1.8 V peak |
+| Output | I2S, 48 kHz, 16 bits, same sample in both channels |
 
 ## How to test
 
-Spike build: hold `rst_n` low, then release it and apply a clock on `clk`.
-`ua[0]` toggles at half the clock rate (3.3 V logic levels).
-`ua[1]`..`ua[4]` are unconnected placeholders.
+**Wiring**
+
+| Pin | Connect |
+|---|---|
+| `ua[2]` | **1 uF to ground. Required**: without it the supply noise gets into the signal. |
+| `ua[0]` | guitar through a coupling capacitor (for example 100 nF), and 1 MOhm from `ua[0]` to `ua[2]` as bias |
+| `clk` | 24.576 MHz. A quiet clock matters: jitter becomes noise. |
+| `ui[0]` BCLK | `clk` / 8 = 3.072 MHz |
+| `ui[1]` LRCLK | `clk` / 512 = 48 kHz, low = left |
+| `uo[0]` | I2S data to the receiver |
+
+The chip is an I2S slave, but BCLK and LRCLK must be divided from the same
+clock as `clk`. A free-running I2S master will drop or repeat samples.
+Set `ui[3]` to `ui[6]` low for normal use.
+
+**Start**
+
+1. Apply power and the clock, with `rst_n` low.
+2. Wait about 0.3 s while the 1 uF capacitor charges to half the supply.
+3. Release `rst_n`. Samples are valid after a few milliseconds.
+
+With no signal the output sits near zero, with a small DC offset. With a 1 kHz sine of
+0.9 V peak the output is a sine at half of full scale. `uo[4]` lights an LED for
+at least 40 ms when the filter clips.
+
+**If something does not work**
+
+| Pin | Use |
+|---|---|
+| `ui[5]` = 1 | Bypass the input buffer. The modulator then takes its signal from `ua[1]`, which needs a low-impedance source (an op-amp) centred on `ua[2]`. |
+| `ui[6]` = 1 | Put the first integrator's output on `ua[3]` through a test buffer. Look at it with a x10 probe. |
+| `uo[3]`, `uo[5]` | Raw modulator bits and their clock. Filter them in an FPGA or on a computer to test the analog part without the on-chip filter. |
+| `ui[4]` = 1 | Ignore the on-chip modulator and take the bits from `ui[3]`. An external op-amp loop gets its feedback bit from `uo[1]` (`docs/bench-fallback.md`). |
 
 ## External hardware
 
-None for the spike build.
+- 1 uF capacitor on `ua[2]`
+- coupling capacitor and 1 MOhm resistor on `ua[0]`
+- 24.576 MHz clock, and an I2S master that runs from it (the
+  [tt26d guitar pedal](https://github.com/tmcdonagh/tt26d-guitar-pedal) chip, or an FPGA)
+- optional: LED with resistor on `uo[4]`, quad op-amp for the fallback loop

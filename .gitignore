@@ -18,3 +18,9 @@ macro/*/runs/
 build/
 test/dsp_*.txt
 test/results*.xml
+# analog: raw simulation output (text + png under analog/results/ are committed)
+analog/results/**/*.raw
+analog/results/**/*.log
+*.raw
+# Task 8 loop-transient cache (analog/sim/loop_tb.py)
+.cache/

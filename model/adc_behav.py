@@ -60,6 +60,8 @@ class NoiseParams:
     vref_noise: float = 0.0       # V rms in band
     swing: float = 1.4            # V peak full scale
     T: float = 300.0              # K
+    v_clip: float = V_CLIP        # V, integrator output limit (a fully
+                                  # differential loop: 2 x the per-side swing)
 
 
 def _shaped_noise(rng, n, psd):
@@ -100,7 +102,7 @@ def adc_modulate(x, p, seed=0):
     vfb = (p.swing + n_ref).tolist()
     out = np.empty(n, dtype=np.uint8)
     thr0, h = p.comp_offset, p.comp_hyst / 2.0
-    lim = V_CLIP
+    lim = p.v_clip
     v1 = v2 = 0.0
     vp = 1.0
     for k in range(n):

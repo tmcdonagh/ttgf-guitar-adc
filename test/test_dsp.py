@@ -78,8 +78,18 @@ async def test_decim_bit_exact(dut):
     i = first_mismatch(got, want)
     assert i is None, f"sample {i}: rtl {got[i]} model {want[i]}"
     assert not clips[:len(want)].any()
+    lat, busy = int(dut.lat_max.value), int(dut.busy_max.value)
+    errs = int(dut.u_decim.err_cnt.value)
     dut._log.info(f"decim: {len(want)} samples bit-exact "
-                  f"(peak {np.abs(want.astype(int)).max()})")
+                  f"(peak {np.abs(want.astype(int)).max()}), latency <= {lat} clk, "
+                  f"runner busy <= {busy} clk/frame, scheduler errors {errs}")
+    assert errs == 0, f"{errs} decim scheduler overruns"
+    assert busy <= DECIM_BUDGET_CLK, f"runner busy {busy} clk > {DECIM_BUDGET_CLK}"
+    assert lat < 512, f"latency {lat} clk"
+
+
+# decim.v cycle budget: the job runner must finish within one 512-clk frame
+DECIM_BUDGET_CLK = 512
 
 
 @cocotb.test()

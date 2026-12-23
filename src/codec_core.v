@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: © 2026 Thomas McDonagh
 // SPDX-License-Identifier: Apache-2.0
 //
-// codec_core: the digital macro of the mono I2S codec.
+// codec_core: the digital macro of the mono I2S codec, ADC only (spec
+// Revision 1: the DAC moves to a later project; src/dac_dsm.v stays in the
+// repo, but is not instantiated here).
 //
 //   ADC: comparator bit (adc_bit_int from the on-chip loop, or adc_bit_ext
 //        from the fallback pin, chosen by cfg_adc_ext) is registered on
@@ -9,9 +11,8 @@
 //        adc_fb (feedback to the loop), adc_raw (debug tap) and `decim`.
 //        The decimator's newest sample (it holds until the next one) is
 //        what the I2S slave latches at each LRCLK fall (mono: both slots).
-//   DAC: the I2S left word (rx_valid) loads `dac_dsm`; dac_bit is its 1-bit
-//        stream (fallback / debug and, in the full chip, the input of the
-//        analog reconstruction stage).
+//   I2S: transmit only. The slave's receive side has no data input (sdin
+//        tied 0) and its outputs are unused, so synthesis removes it.
 //
 // Clocking: a free-running clk/4 divider (reset by rst_n) makes mod_ce
 // (one clk wide, EXACTLY every 4 clk, as decim requires) and mod_clk (50 %
@@ -26,13 +27,13 @@
 //
 // Analog-facing timing contract (Plans 2/3 design the loop against this;
 // edges are clk rising edges, div = the clk/4 counter):
-//   - adc_bit_int / adc_bit_ext are sampled on the clk edge where mod_clk
-//     FALLS (div 3 -> 0, the mod_ce cycle); adc_fb and adc_raw change on
-//     that same edge. The comparator must be settled before it.
-//   - dac_bit changes on the clk edge where mod_clk RISES (div 1 -> 2, two
-//     clk after mod_ce; see dac_dsm pipelining). Reclocking dac_bit with
-//     mod_clk rising therefore races: reclock on mod_clk falling or use
-//     clk.
+//   - adc_bit_int / adc_bit_ext are sampled on the clk edge half a clk
+//     BEFORE mod_clk falls (div 3 -> 0, the mod_ce cycle); adc_fb and adc_raw
+//     change on that same edge. The comparator must be settled before it, i.e.
+//     1.5 clk after mod_clk rises.
+//   - mod_clk itself changes on FALLING clk edges: almost everything in this
+//     core switches on the rising edge and shakes the supplies, and the loop
+//     takes its input sample where mod_clk falls. Half a clk lets that settle.
 //   - mod_clk is held low in reset (div = 0).
 //   - Polarity everywhere: 1 = +full-scale feedback, 0 = -full-scale.
 //   - The comparator inputs are deliberately NOT synchronized: a 2-FF
@@ -51,16 +52,14 @@ module codec_core (
     input  wire rst_n,
     input  wire bclk,
     input  wire lrclk,
-    input  wire dac_sd,         // I2S data from the master (DAC)
     input  wire adc_bit_int,    // comparator, on-chip loop
     input  wire adc_bit_ext,    // comparator, external (pin threshold)
     input  wire cfg_adc_ext,    // 0 = on-chip loop, 1 = external
     output wire adc_sd,         // I2S data to the master (ADC)
     output wire adc_fb,         // modulator bit = loop feedback (1 = +FS)
-    output wire dac_bit,        // DAC 1-bit stream
     output wire adc_raw,        // modulator bitstream (debug)
-    output wire mod_clk,        // clk/4, 50 % duty
-    output wire clip            // clip LED (stretched)
+    output reg  mod_clk,        // clk/4, 50 % duty, on falling clk edges
+    output reg  clip            // clip LED (stretched, registered)
 );
   // ---------------- clk/4 ----------------
   reg [1:0] div;
@@ -68,7 +67,10 @@ module codec_core (
     if (!rst_n) div <= 2'd0;
     else        div <= div + 2'd1;
   wire mod_ce = (div == 2'd3);
-  assign mod_clk = div[1];
+  // launched on the falling clk edge, away from the core's own switching noise
+  always @(negedge clk or negedge rst_n)
+    if (!rst_n) mod_clk <= 1'b0;
+    else        mod_clk <= div[1];
 
   // ---------------- comparator select + modulator bit ----------------
   reg [1:0] cfg_s;
@@ -94,23 +96,25 @@ module codec_core (
   wire [15:0] rx_sample;
   wire        rx_valid, frame_start, locked;
   i2s_slave u_i2s (.clk(clk), .rst_n(rst_n), .bclk(bclk), .lrclk(lrclk),
-                   .sdin(dac_sd), .sdout(adc_sd), .tx_sample(adc_sample),
+                   .sdin(1'b0), .sdout(adc_sd), .tx_sample(adc_sample),
                    .rx_sample(rx_sample), .rx_valid(rx_valid),
                    .frame_start(frame_start), .locked(locked));
 
-  // ---------------- DAC modulator ----------------
-  dac_dsm u_dac (.clk(clk), .rst_n(rst_n), .mod_ce(mod_ce), .sample(rx_sample),
-                 .sample_load(rx_valid), .bit_out(dac_bit));
-
   // ---------------- clip stretcher (frames) ----------------
+  // clip is registered (1 clk after the counter) so the output pad path
+  // starts at a flop
   reg [10:0] clip_cnt;
   always @(posedge clk or negedge rst_n)
-    if (!rst_n) clip_cnt <= 11'd0;
-    else if (adc_valid) begin
-      if (adc_clip)             clip_cnt <= 11'd1920;
-      else if (clip_cnt != 0)   clip_cnt <= clip_cnt - 11'd1;
+    if (!rst_n) begin
+      clip_cnt <= 11'd0;
+      clip     <= 1'b0;
+    end else begin
+      clip <= (clip_cnt != 11'd0);
+      if (adc_valid) begin
+        if (adc_clip)             clip_cnt <= 11'd1920;
+        else if (clip_cnt != 0)   clip_cnt <= clip_cnt - 11'd1;
+      end
     end
-  assign clip = (clip_cnt != 11'd0);
 
-  wire _unused = &{1'b0, frame_start, locked};
+  wire _unused = &{1'b0, frame_start, locked, rx_valid, rx_sample};
 endmodule

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# FPGA build of tt_um_tmcdonagh_codec for the TT FPGA breakout (UP5K, fabricfoxv2 pcf).
-# Mirrors the sister project's fpga-bringup.md "Build". Output: build/tt_um_tmcdonagh_codec.bin
+# FPGA build of tt_um_tmcdonagh_guitar_adc for the TT FPGA breakout (UP5K, fabricfoxv2 pcf).
+# Mirrors the sister project's fpga-bringup.md "Build". Output: build/tt_um_tmcdonagh_guitar_adc.bin
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source ~/tools/oss-cad-suite/environment
-TOP=tt_um_tmcdonagh_codec
+TOP=tt_um_tmcdonagh_guitar_adc
 SEED=${SEED:-10}
 # check_fmax LOGFILE: last (post-route) clk "Max frequency" line must be >= 12.5 MHz
 check_fmax() {
@@ -19,9 +19,9 @@ check_fmax() {
 if [ "${1:-}" = "--check-only" ]; then check_fmax "$2"; exit; fi
 mkdir -p build
 sed "s/__tt_um_placeholder/$TOP/" ~/tools/tt/fpga/tt_fpga_top.v > build/_tt_fpga_top.v
-# NOTE: src/project.v (Task-1 structural analog spike top) defines the same top module name
-# (tt_um_tmcdonagh_codec) as the stub, so it is excluded.
-yosys -l build/01-synth.log -DSYNTH -p "read_verilog -sv build/_tt_fpga_top.v src/$TOP.v src/codec_core.v src/i2s_slave.v src/decim.v src/dac_dsm.v src/mult.v; synth_ice40 -top tt_fpga_top -json build/codec.json"
+# NOTE: src/project.v (the mixed-signal ASIC top) defines the same top module name
+# (tt_um_tmcdonagh_guitar_adc) as src/fpga_stub.v, so it is excluded.
+yosys -l build/01-synth.log -DSYNTH -p "read_verilog -sv build/_tt_fpga_top.v src/fpga_stub.v src/codec_core.v src/i2s_slave.v src/decim.v src/mult.v; synth_ice40 -top tt_fpga_top -json build/codec.json"
 nextpnr-ice40 -l build/02-nextpnr.log --pcf-allow-unconstrained --seed "$SEED" --freq 12.5 --package sg48 --up5k --asc build/$TOP.asc --pcf ~/tools/tt/fpga/tt_fpga_fabricfoxv2.pcf --json build/codec.json
 icepack build/$TOP.asc build/$TOP.bin
 sha256sum build/$TOP.bin

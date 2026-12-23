@@ -129,6 +129,29 @@ module tb_dsp ();
     end
   end
 
+  // decimator timing (test_decim_bit_exact): lat = clk from the mod_ce of
+  // bit 128n+127 (the bit that completes output n) to its sample_valid;
+  // busy = clk the job runner is not idle between two sample_valids (the
+  // per-frame cycle budget, <= 512); lat_max / busy_max are the maxima.
+  reg [31:0] nce = 0, lat = 0, lat_max = 0, busy = 0, busy_max = 0;
+  reg        lat_on = 1'b0, seen_valid = 1'b0;
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      nce <= 0; lat <= 0; lat_max <= 0; busy <= 0; busy_max <= 0;
+      lat_on <= 1'b0; seen_valid <= 1'b0;
+    end else if (running && decim_on) begin
+      if (mod_ce) nce <= nce + 1;
+      lat  <= (mod_ce && nce[6:0] == 7'd127) ? 32'd0 : lat + 1;
+      if (mod_ce && nce[6:0] == 7'd127) lat_on <= 1'b1;
+      busy <= sample_valid ? 32'd0 : busy + (u_decim.st != 2'd0);
+      if (sample_valid) begin
+        seen_valid <= 1'b1;
+        if (lat_on && lat > lat_max) lat_max <= lat;
+        if (seen_valid && busy > busy_max) busy_max <= busy;
+      end
+    end
+  end
+
   // done: inputs exhausted (+ a frame of tail for the decimator pipeline)
   always @(posedge clk) begin
     if (running && !done && bits_eof && (dac_nbits == 0 || nrec >= dac_nbits)) begin

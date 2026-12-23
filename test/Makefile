@@ -1,8 +1,11 @@
 # cocotb + Icarus RTL tests. Run: PATH=../.venv/bin:$PATH make -B MODULE=test_i2s
 #                                 PATH=../.venv/bin:$PATH make -B MODULE=test_dsp
 #                                 PATH=../.venv/bin:$PATH make -B MODULE=test_top
+#                                 PATH=../.venv/bin:$PATH make -B MODULE=test_chip
 SIM ?= icarus
 TOPLEVEL_LANG ?= verilog
+export OPENBLAS_NUM_THREADS ?= 1
+export OMP_NUM_THREADS ?= 1
 SRC_DIR = $(PWD)/../src
 B7_DIR  = $(PWD)/../../tt26d-guitar-pedal
 B7_SRC  = $(B7_DIR)/src
@@ -12,12 +15,12 @@ B7_SRC  = $(B7_DIR)/src
 B7_NEED = $(B7_SRC)/tt_um_tmcdonagh_guitar_pedal.v $(B7_DIR)/test/audio_in.wav
 B7_MISSING = $(filter-out $(wildcard $(B7_NEED)),$(B7_NEED))
 ifneq ($(B7_MISSING),)
-$(error B7 checkout missing ($(B7_MISSING)): clone tt26d-guitar-pedal next to ttgf-codec, see AGENTS.md "Build & test")
+$(error B7 checkout missing ($(B7_MISSING)): clone tt26d-guitar-pedal next to this repo, see AGENTS.md "Build & test")
 endif
 
 # Plain `make` / `make -B` runs every module (one sub-make each, own build
 # dir and results file); `make MODULE=test_x` runs one.
-ALL_MODULES = test_i2s test_dsp test_top
+ALL_MODULES = test_i2s test_dsp test_top test_chip
 ifeq ($(origin MODULE),undefined)
 .PHONY: all $(ALL_MODULES)
 all: $(ALL_MODULES)
@@ -32,11 +35,18 @@ VERILOG_SOURCES += $(SRC_DIR)/mult.v $(SRC_DIR)/decim.v $(SRC_DIR)/dac_dsm.v
 VERILOG_SOURCES += $(PWD)/tb_dsp.v
 TOPLEVEL = tb_dsp
 else ifeq ($(MODULE),test_top)
-VERILOG_SOURCES += $(SRC_DIR)/mult.v $(SRC_DIR)/decim.v $(SRC_DIR)/dac_dsm.v \
+VERILOG_SOURCES += $(SRC_DIR)/mult.v $(SRC_DIR)/decim.v \
                    $(SRC_DIR)/i2s_slave.v $(SRC_DIR)/codec_core.v \
-                   $(SRC_DIR)/tt_um_tmcdonagh_codec.v
+                   $(SRC_DIR)/fpga_stub.v
 VERILOG_SOURCES += $(PWD)/tb_top.v
 TOPLEVEL = tb_top
+else ifeq ($(MODULE),test_chip)
+COMPILE_ARGS += -DSIM_ANALOG
+VERILOG_SOURCES += $(SRC_DIR)/mult.v $(SRC_DIR)/decim.v \
+                   $(SRC_DIR)/i2s_slave.v $(SRC_DIR)/codec_core.v \
+                   $(SRC_DIR)/adc_analog.v $(SRC_DIR)/project.v
+VERILOG_SOURCES += $(PWD)/tb_chip.v
+TOPLEVEL = tb_chip
 else
 VERILOG_SOURCES += $(SRC_DIR)/i2s_slave.v
 VERILOG_SOURCES += $(B7_SRC)/tt_um_tmcdonagh_guitar_pedal.v $(B7_SRC)/mult.v \

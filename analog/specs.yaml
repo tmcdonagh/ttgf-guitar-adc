@@ -1,0 +1,312 @@
+# SPDX-FileCopyrightText: © 2026 Thomas McDonagh
+# SPDX-License-Identifier: Apache-2.0
+#
+# Analog block specs (Plan 2 Task 3). Every numeric limit a block test
+# asserts lives here; analog/specs.py::load() flattens it to dotted keys
+# (ota1.settle_ns_max) with float values. Where each number comes from:
+# docs/analog-arch.md (decisions (a)-(f), timing budget, noise budget).
+#
+# Conventions: units are in the key name. "diff" = differential (outp-outn).
+# Limits hold at every corner (typical ff ss fs sf) and at the temperatures
+# and supplies each test names (VDPWR 3.0 / 3.3 / 3.6 V) unless the comment
+# says typical. Areas are layout bounding boxes incl. the block's own guard
+# ring; together with decap.* and routing.* they must sum to <= 85,000 um^2.
+# Do NOT write 6.144e6: PyYAML reads that as a string (needs 6.144e+6).
+
+loop:                    # 2nd-order 1-bit FD SC modulator, separate Cdac
+  fs_hz: 6144000         # mod_clk = clk/4; half period 81.38 ns
+  vdd_v: 3.3             # nominal VDPWR; the ladder is ratiometric
+  vrefp_v: 2.85          # ladder taps 3:8:8:3 of VDD (19/22, 1/2, 3/22)
+  vcm_v: 1.65
+  vrefn_v: 0.45
+  fs_vpk_diff: 1.8       # differential full scale = cdac/cs x (vrefp-vrefn)
+  overload_dbfs: -2.0    # loop overload onset (model: collapses ~ -1 dBFS)
+  cs_ff: 500             # per side, int1 sampling cap (study point)
+  ci_ff: 2000            # per side, int1 integrating cap: a1 = b1 = 1/4
+  cdac_ff: 375           # per side, int1 DAC cap: cs x FS / spread
+  cs2_ff: 125            # per side, int2: cs/4
+  ci2_ff: 500            # per side, int2 input gain 1/4
+  cdac2_ff: 46.875       # per side, int2 feedback 1/8: ci2 x FS / (8 spread)
+  cp_ff: 200             # ASSUMED parasitic at each OTA1 summing node
+  sndr_db_typ_min: 84    # Task 8: -6 dBFS 1 kHz, typical 27 C, incl. kT/C
+  sndr_db_corner_min: 80 # Task 8: every corner x -40/27/125 C
+  clkgen_delta_db_max: 1 # Task 8: real clkgen vs ideal phases at typical (SNDR delta)
+  cm_offset_mv: 200      # Task 8 test_input_cm_offset: +-this on both inputs...
+  cm_offset_db_max: 1    # ...costs at most this much SNDR
+  idle_tone_dbfs_max: -100 # Task 8: largest in-band bin of the decimated output at zero
+                         # input (dBFS = sine of 32768), the dac_dsm test's level
+  overload_in_dbfs: 3    # Task 8 test_overload_recovery: DC input at +3 dBFS (overload)
+  recovery_us_max: 20    # Task 8 definition: after a rail clamp / overload is released,
+                         # integrators back inside ota1.swing_vpk_diff, both CMs within
+                         # cmfb.cm_err_mv_max within one 48 kHz output sample (20.8 us);
+                         # every 128-bit mean that starts after that within recovery_mean_max
+  recovery_mean_max: 0.05 # |mean(2 bit - 1)| over 128 bits at zero input (recovered)
+  # Ruling R20 record lengths (decimated 48 kHz samples after a 32-sample lead; the
+  # brief's 2048 cost 21-35 h per transistor run). SNDR estimate scatter (1 sigma, the
+  # behavioural twin over 8 noise seeds, Task 8): 0.3 dB at 1024, 0.9 dB at 256 (R20
+  # quoted +-0.5 dB), 1.3 dB at 128. The clkgen pair runs noise off, but it is NOT
+  # deterministic: different clock edges give a different bitstream, i.e. another
+  # realization of the shaped quantization noise (review, R25).
+  rec_typ_samples: 1024  # test_sndr_typical
+  rec_short_samples: 256 # corners, CM offset, idle tones, reltol check
+  rec_clkgen_samples: 128 # test_sndr_clkgen (both runs noise off)
+  reltol_delta_db_max: 0.5 # R20: reltol 1e-3 adopted if |SNDR(1e-3) - SNDR(1e-4)| <= this
+  # R25: a paired SNDR delta passes if |delta| <= its limit + 2 sigma_diff, sigma_diff = the
+  # scatter of the DIFFERENCE of two independent realizations (sqrt 2 x the per-run std),
+  # from the behavioural twin at the same record and noise setting, 16 seeds
+  # (test_loop.sigma_diff_twin; test_sigma_diff_specs checks these values):
+  clkgen_sigma_diff_db: 1.6 # 128 samples, noise off (+ a 1 nF kT/C dither, far below the
+                         # quantization noise, only to decorrelate the seeds): 1.59 dB
+  cm_sigma_diff_db: 1.5  # 256 samples, kT/C on (arch_noise_params, ota=False): 1.52 dB
+  pair_peak_tol_v: 0.05  # R25 co-metric: max |x1|, max |x2| (diff, at the stored points)
+                         # of a pair agree within this (reltol pair: 8 / 1.5 mV apart)
+  pair_mean_tol_v: 0.005 # ...and mean x1, mean x2 within this (reltol pair: < 0.2 mV)
+  area_um2_max: 21000    # all MOM signal caps above, both sides, int1+int2
+  band_lo_hz: 20         # audio band of every in-band noise / rms spec
+  band_hi_hz: 15000
+
+ota1:                    # FD folded cascode + SC CMFB, int1
+  gain_db_min: 60        # DC gain over the whole output swing below
+  swing_vpk_diff: 1.6    # +-0.8 V per side about VCM, at VDD 3.0 V
+  cl_pf: 1.3             # per-side test load (int1 network + CMFB + int2)
+  gbw_mhz_min: 55        # unity-gain frequency at cl_pf (sized for -50 % bias). Task 6
+                         # (R12): 50 -> 55 so the analytic half-bias check closes with the
+                         # per-output slew I_tail/4/CL at -50 % (measured 65-100 MHz)
+  pm_deg_min: 60
+  slew_vus_min: 30       # ruling R12: per output = I_tail/2 / CL (a FD folded cascode
+                         # gives each output half the tail), at cl_pf; 30 = worst corner at
+                         # nominal bias (measured 32.6 V/us, ss -40 C). Reported only: the
+                         # settling tests (test_settle_*) are the binding criterion
+  settle_pct: 0.1        # of the worst-case step
+  settle_ns_max: 62      # R23: 81.38 - nonoverlap 6 - 2 x advance 4 - comparator 5 = 62.4
+                         # (R21: the delayed phase also turns on adv late; was 66 = T/2 -
+                         # no - adv - cmp). Measured nominal settling 28-49 ns (ota1.txt)
+  settle_half_bias_pct: 0.1    # test_settle_half_bias: bias at the bias block's low limit
+                         # (R21: -bias.i_spread_lo_pct_max = -45 %; was -50 % in Task 6)...
+  settle_half_bias_ns_max: 66.9 # ...within the measured charge-transfer window. R21: the
+                         # window is p2 AND p2d both conducting (50 % points), measured in
+                         # test_clockgen; minus clockgen.window_guard_ns. R28 (Thomas
+                         # 2026-12-21): 67.8 -> 66.9 with clockgen.window_ns_min; measured
+                         # 64.4 ns schematic, 65.7 drawn (ota_layout.txt). Was 71 (R16)
+  gm_half_bias_frac: 0.6 # ASSUMED gm at -50 % bias (moderate inversion,
+                         # gm ~ I^0.75; strong inversion would give 0.71)
+  step_vpk_diff: 0.81    # worst-case update (|u| at -2 dBFS + FS) / 4
+  noise_uvrms_max: 11    # input-referred, diff, 20 Hz-15 kHz, incl. 1/f. Ruling R11: 6 ->
+                         # 11. Pair 1/f x input cap is fixed: at the cin_ff_max share of
+                         # loop.cp_ff the pair alone gives ~6 uV (measured 7.7-10.2 uV);
+                         # all-in SNR estimate ~84.6 dB at -6 dBFS (was 85.3 at 6 uV)
+  i_tail_ua: 120         # nominal tail; >= 2 x SR x CL (R12). Task 6: the OTA mirrors bias.i_ota1_ua
+                         # (80 uA into its own PMOS diode) by tail_mirror_ratio: at 80 uA the
+                         # FD folded cascode slews each output at only I_tail/2 / CL, and
+                         # test_settle_half_bias missed the 71 ns window (~88 ns)
+  tail_mirror_ratio: 1.5 # Task 6: I_tail / bias.i_ota1_ua (OTA2 the same, x ota2.scale)
+  cin_ff_max: 120        # Task 6: OTA1's own input cap per side (pair Cgs + Miller Cgd),
+                         # at ff, all temps: its share of loop.cp_ff (200, ASSUMED); the
+                         # rest (80 fF) is the summing-node switches, MOM top-plate
+                         # parasitics and wiring (Tasks 10/11 extraction checks the total)
+  cout_ff_max: 120       # Task 6: OTA1's own output cap per side (cascode drains + Cgd,
+                         # at ff, all temps): its share of the cl_pf budget, in place of
+                         # the loop.cp_ff / 2 = 100 fF output parasitic that test_specs
+                         # _ota1_load_ff assumes (the 109 fF slack covers the extra 20;
+                         # the rest of the slack is output wiring). OTA2: both x ota2.scale
+  area_um2_max: 6000
+
+ota2:                    # OTA1 scaled: every W and the bias x scale
+  scale: 0.25
+  gain_db_min: 50        # int2 errors are 1st-order shaped by int1
+  cl_pf: 0.3
+  gbw_mhz_min: 30        # at cl_pf
+  settle_pct: 1.0
+  settle_ns_max: 62      # same window as OTA1 (R23); measured 15.6-35.0 ns
+  area_um2_max: 2000
+
+cmfb:                    # switched-cap CMFB (Castello), one per OTA
+  cc_ff: 200             # OTA1 output -> control cap per side (OTA2 x scale)
+  cs_ff: 100             # OTA1 refresh cap per side (OTA2 x scale)
+  step_mv: 200           # CM step for test_cmfb_step_no_burst
+  settle_pct: 1.0
+  settle_ns_max: 3000    # ~18 mod_clk cycles
+  overshoot_pct_max: 5   # "monotonic": no ringing beyond this
+  cm_err_mv_max: 20      # output CM vs VCM in operation
+  area_um2_max: 2500
+
+comparator:              # StrongARM + matched inverters + NOR SR latch
+  res_uv: 100            # +-res resolves correctly...
+  t_ns_max: 5            # ...within this, from cmp_clk (also at half bias)
+  hyst_uv_max: 1000      # loop model: 10 mV costs < 0.5 dB
+  offset_mv_max: 20      # 3-sigma estimate; the loop suppresses it
+  kickback_mv_max: 10    # diff, at the int2 output
+  load_ff: 20            # Task 7, ASSUMED: q / qb load (codec_core adc_bit_int pin + route)
+  area_um2_max: 1500
+
+switches:                # transmission gates, 3.3 V devices
+  rc_ns_max: 1.5         # Ron x (Cs + Cdac) of the worst TG over the range
+  vmin_v: 0.30           # range the TGs must pass: the guitar input is
+  vmax_v: 3.00           # VCM +-1.2 V (0.3 V from the rails at VDD 3.0 V)
+  area_um2_max: 3000
+
+clockgen:                # non-overlapping phases from mod_clk, std cells
+  # Ruling R16 (Task 7): the minimums are measured at STRICT points, the maximums at 50 %
+  # points. A std-cell delay spreads ~2.7x from ff -40 C 3.6 V to ss 125 C 3.0 V, so the
+  # Task 3 windows (2.5-6 / 2.0-4, one measure for both) could not be met.
+  # - strict: a TG counts as off only when en < strict_frac x VDD AND enb > (1 - strict_frac)
+  #   x VDD. It counts as on as soon as en > strict_frac x VDD OR enb < (1 - strict_frac) x VDD.
+  # - 50 %: the en / enb crossings of VDD / 2. A TG conducts while either half does, so it
+  #   is on from the first crossing and off after the later one (the settling time lost).
+  # Minimums: at VDD 3.0 / 3.3 / 3.6 V. Maximums: at 3.3 V. At every VDD the binding
+  # check is the charge-transfer window (R21: measured directly, both phases of the pair
+  # conducting) >= ota1.settle_half_bias_ns_max + window_guard_ns.
+  nonoverlap_ns_min: 1.5 # strict: phase k fully off -> phase k+1 starts to turn on
+  nonoverlap_ns_max: 6   # 50 %, VDD 3.3 V
+  advance_ns_min: 0.4    # (0.6 until Task 12; with real cell delays 0.6 at ff costs the ss
+                         # window more than it has, and strict already means fully off)
+                         # strict: early (op-amp side) phase fully off -> its delayed
+                         # (input side) phase starts to turn off
+  advance_ns_max: 4      # 50 %, VDD 3.3 V
+  strict_frac: 0.1       # the strict points above (10 % / 90 % of VDD)
+  cell_delay_tol_pct: 10 # Task 12: extracted standard cells vs the foundry's Liberty delays
+  window_guard_ns: 0.5   # R21: measured window - ota1.settle_half_bias_ns_max (min guard)
+  window_ns_min: 67.4    # R21: the worst charge-transfer window over the clockgen PVT grid
+                         # (ss 125 C 3.0 V) must reach this, test_phi2_window guards it.
+                         # R28 (Thomas 2026-12-21, ADC frozen): 68.3 -> 67.4. The drawn
+                         # clock block gives 67.47 ns (schematic 68.46); OTA1 needs 65.7 drawn
+                         # + window_guard_ns, so the loop settles. Not worth a clockgen rework
+  load_ff: 200           # load per phase output. Task 12: the extracted switch banks take
+                         # 10-70 fF; the rest is allowed for the CMFB gates and top-level
+                         # wiring (was 350, assumed). Re-check on the assembled macro
+  edge_ns: 0.3           # ASSUMED 0-100 % edge of mod_clk / adc_fb from codec_core (testbench)
+  modclk_delay_ns: 22.3  # clk edge that samples the bit -> mod_clk falls at the analog block:
+                         # half a clk (20.3 ns, mod_clk is launched on falling clk edges, away
+                         # from the core's switching noise) + 2.0 ns ASSUMED (flop clk-to-q +
+                         # output buffer + route); the setup check counts it
+  fb_skew_ns: -18.8      # adc_fb, launched on the sampling edge itself, reaches the analog this
+                         # much before mod_clk falls: 3.5 ns ASSUMED after its own edge
+  setup_ns_min: 10       # q stable before the clk edge half a clk before mod_clk falls
+  hold_ns_min: 5         # q stays stable after that edge
+  fb_lead_ns_min: 1.0    # adc_fb settled in the DAC select logic before the phi2 switches
+                         # start to close (strict)
+  area_um2_max: 2500
+
+bias:                    # beta multiplier (constant-gm) + startup
+  iref_ua: 10            # core current, mirrored out
+  spread_pct_max: 30     # rulings R6/R9: constant-gm figure of merit -- gm of
+                         # a replica of the planned OTA1 input device (pfet_03v3
+                         # at fom_id_ua / fom_gm_id / fom_l_um, bulk = source),
+                         # biased from ibn_ota1 through a PMOS diode + PMOS tail
+                         # mirror (the folded-cascode tail path), vs typical
+                         # 27 C 3.3 V, over the full MOS x resistor corner cross
+                         # (R7) x -40/27/125 C x VDD 3.0-3.6. SC settling / GBW
+                         # scale with gm/C, which a beta multiplier holds
+  fom_id_ua: 40          # replica drain current (one device of the 80 uA pair)
+  fom_gm_id: 12.5        # replica gm/ID at typical (sized by devices.size_for)
+  fom_l_um: 0.5          # replica L
+  i_spread_lo_pct_max: 45  # rulings R6/R7: raw output current vs spec over the
+  i_spread_hi_pct_max: 110 # same full cross. Consumers (Tasks 6/9) design at the
+                         # cross worst case: slew/headroom at the low end, power
+                         # and compliance at the high end (see bias.txt)
+  startup_us_max: 50     # within +-5 % after a 10 us VDD ramp
+  startup_tol_pct: 5     # ...the +-5 % band (vs that PVT point's DC value)
+  vdd_ramp_us: 10        # ...the 0 -> 3.3 V VDD ramp of test_bias_startup
+  vout_test_v: 0.6       # output (sink) node voltage at which the output
+                         # currents are measured: an NMOS-pair tail sits at
+                         # ~VCM - VGS = 0.65-0.85 V; compliance is ~0.3 V
+  i_ota1_ua: 80          # tail
+  i_ota2_ua: 20          # tail (ota2.scale)
+  i_inbuf_ua: 100
+  i_probebuf_ua: 300     # only while probe enabled (10 kohm pull-down)
+  area_um2_max: 3000
+
+refs:                    # ppolyf_u_1k ladder from VDPWR + MOS decap
+  i_ladder_ua: 100
+  tol_mv: 15             # each tap vs loop.*_v, incl. average-load droop
+  cm_err_mv_max: 5       # (VREFP + VREFN)/2 - VCM
+  kick_ff: 421.875       # Cdac1 + Cdac2 switched onto each reference
+  recovery_lsb_max: 0.5  # Task 5 test_refs_recovery (ruling R2): the
+                         # bit-pattern-dependent part of the reference
+                         # error (VREFP - VREFN at the sampling edge after
+                         # a +1 vs after a -1 bit) <= this, in 16-bit LSB
+                         # of FS (0.5 LSB = FS/65536 = 27 uV); a constant
+                         # per-cycle droop is gain only and not counted
+  decap_diff_pf: 10      # VREFP-VREFN differential MOS decap
+  decap_vcm_pf: 10       # on-chip VCM decap (plus external on ua[2])
+  vcm_pad_r_ohm: 500     # series R between the VCM node and the ua[2] pad
+  pad_path_r_ohm: 500    # ruling R8, ASSUMED worst case: shared resistance between
+                         # the macro's ua[2] pin and the board cap (TT analog
+                         # routing/mux, ESD, bond wire, package); SKY130's
+                         # published analog-path limit until TT GF publishes
+  vcm_ext_uf_min: 1      # board decoupling on ua[2]: MANDATORY. The
+                         # guitar is AC-coupled to board ground, so VCM
+                         # noise enters the input in full (Cs1n samples it)
+  vcm_noise_uvrms_max: 3 # in-band VCM noise with the external cap, incl.
+                         # ladder thermal and 100 uV rms in-band VDPWR noise
+  vcm_psrr_db_min: 30    # VDPWR -> VCM at 1 kHz with vcm_ext_uf_min on ua[2]
+                         # (ladder /2 = 6 dB + RC pole ~18 Hz = ~41 dB)
+  vcm_psrr_f_hz: 1000    # ...the frequency vcm_psrr_db_min applies at (the
+                         # 20 Hz value, ~9 dB, is reported, not asserted)
+  vdpwr_noise_uvrms: 100 # ASSUMED in-band (20 Hz-15 kHz) VDPWR noise, white,
+                         # used by test_vcm_noise (TT supply noise unknown)
+  kick_mismatch_pct: 1   # test_refs_recovery stimulus: Cdac P vs N side
+                         # mismatch (MOM ~0.1 %; 1 % covers routing too)
+  area_um2_max: 8500     # Task 5 review: 2 x 27 MOS-cap units at the GF180 rule
+                         # pitch (1.29x gate area incl. ring) + ladder + VCM
+                         # divider = 8.0k; +1.5k taken from the unallocated reserve
+
+inbuf:                   # guitar input buffer, ua[0] -> modulator +input
+  guitar_vpk: 1.2        # hard-strummed humbucker peak at ua[0]
+  gain: 1.0              # V/V, gain_sel = 0 (humbucker)
+  gain_hi: 2.0           # V/V, gain_sel = 1 (single coil, FR-13 stretch): deferred, R26 (not
+                         # built, gain_sel tied low; kept for the later gain step)
+  gain_sel_inert_db_max: 0.1 # R26: gain at gain_sel = 1 equals gain at gain_sel = 0 within this
+  gain_tol_db: 0.2
+  thd_db_max: -80        # PASS at +-1.2 V peak 1 kHz (full guitar range)
+  thd_half_db_max: -90   # PASS at +-0.6 V peak (-6 dB re the guitar max);
+                         # -90 at +-1.2 V is the goal, not the pass mark
+  input_vcm_min_v: 0.30  # input range the pair must take at VDD 3.0 V:
+  input_vcm_max_v: 2.70  # VCM +-1.2 V (planned: native nfet_06v0_nvt pair)
+  noise_uvrms_max: 12    # input-referred, 20 Hz-15 kHz
+  leak_na_max: 1         # input leakage at 125 C (1 Mohm external bias)
+  peaking_db_max: 3      # closed-loop gain above 0 dB, any corner: the digital core's supply kick
+                         # makes a buffer that peaks more (10 dB before the snubber) ring for > 20 ns
+  flt_tau_ns_min: 15     # infilt R x C: holds the input to the chip's ground through a kick (~3 ns)
+  flt_r_ohm_max: 35000   # infilt R: its noise (3.0 uV in 20 Hz-15 kHz) stays small beside noise_uvrms_max
+  settle_pct: 0.1        # Cs kick in the sampling phase
+  settle_ns_max: 66.9    # Task 9 (R21 method): the sampling window is p1 AND p1d both
+                         # conducting (input TG on p1d, bottom plate on p1; the sample is taken
+                         # when p1 opens), measured in test_clockgen (win21 is in win_min:
+                         # clockgen.window_ns_min 67.4, R28) minus clockgen.window_guard_ns. No
+                         # comparator term: the comparator does not act on the sampling network.
+                         # Was 66 = T/2 - no - adv - cmp (the pre-R21 formula)
+  avt_nat_mv_um: 11.55   # R27, ASSUMED: Pelgrom A_VT of the native pair (sigma of a pair's
+                         # dVT = A_VT / sqrt(W L)). The PDK has no mismatch model for
+                         # nfet_06v0_nvt; this is nfet_06v0's par_vth (sm141064.ngspice fets_mm)
+  avt_p_mv_um: 6.66      # R27: pfet_03v3 par_vth (sm141064.ngspice fets_mm), same convention
+  thd_handover_db_max: -65 # R27 accepted by Thomas 2026-12-19 for the first chip: THD at +-1.2 V
+                         # with the +-handover_sigma pair offset (measured worst -65.3 dB, ss);
+                         # thd_db_max still holds without the offset
+  handover_sigma: 3      # R27: test_inbuf_handover_offset injects +-this x sigma between the
+                         # native and PMOS pairs (sigma = RSS of both pairs' dVT sigma)
+  loop_delta_db_max: 1   # Task 9 loop run with inbuf in front vs the direct run (typical,
+                         # loop.rec_short_samples): |delta SNDR| <= this + 2 loop.cm_sigma_diff_db
+  cl_ff: 700             # Cs1 + bypass mux + routing
+  area_um2_max: 7000
+
+probebuf:                # ua[3]: first-integrator output (one side)
+  load_pf: 5             # pad estimate
+  load_kohm: 10          # demo-board pull-down
+  gain_err_pct_max: 2
+  bw_mhz_min: 1          # into the load
+  vout_min_v: 0.8        # linear range into the load at VDD 3.0 V
+  vout_max_v: 2.4
+  cin_on_ff_max: 20      # load it adds to OTA1's output when on
+  cin_off_ff_max: 5      # ... and when off (plan Task 9)
+  off_leak_na_max: 100   # Task 9: |out current| when off, out forced over vout_min..max_v
+                         # (100 nA into the 10 kohm pull-down = 1 mV)
+  area_um2_max: 3000     # Task 13: was 2500 (drawn 2829); the total stays under the budget
+
+decap:                   # analog supply MOS decap (VDPWR-VGND, local)
+  supply_pf: 20
+  area_um2_max: 6500     # Task 12: was 5000, less than the bare gates need at 3.8 fF/um^2 (ss);
+                         # +1500 from what the drawn loop caps (16.7k of 21k) leave free
+
+routing:                 # guard rings, routing channels, pin straps
+  area_um2_max: 12000

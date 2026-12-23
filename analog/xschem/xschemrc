@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: © 2026 Thomas McDonagh
+# SPDX-License-Identifier: Apache-2.0
+# xschem reads this when it is started in this directory: the PDK's setup plus this library.
+source $env(PDK_ROOT)/$env(PDK)/libs.tech/xschem/xschemrc
+append XSCHEM_LIBRARY_PATH :[file dirname [file normalize [info script]]]
+# the opened schematic is written as a .subckt too, so it can be compared and simulated
+set top_is_subckt 1
+set netlist_dir /tmp
+set dark_colorscheme 0

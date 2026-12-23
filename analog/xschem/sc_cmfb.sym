@@ -1,0 +1,47 @@
+v {xschem version=3.4.5 file_version=1.2}
+G {}
+K {type=subcircuit
+format="@name @pinlist @symname"
+template="name=x1"}
+V {}
+S {}
+E {}
+L 4 -120 -40 120 -40 {}
+L 4 120 -40 120 40 {}
+L 4 -120 40 120 40 {}
+L 4 -120 -40 -120 40 {}
+L 4 120 -20 140 -20 {}
+L 4 120 20 140 20 {}
+L 4 -140 -20 -120 -20 {}
+L 4 -140 20 -120 20 {}
+L 4 0 -60 0 -40 {}
+L 4 -80 40 -80 60 {}
+L 4 -30 40 -30 60 {}
+L 4 20 40 20 60 {}
+L 4 70 40 70 60 {}
+L 4 60 -60 60 -40 {}
+L 4 110 40 110 60 {}
+B 5 137.5 -22.5 142.5 -17.5 {name=outp dir=in}
+T {outp} 115 -26 0 1 0.2 0.2 {}
+B 5 137.5 17.5 142.5 22.5 {name=outn dir=in}
+T {outn} 115 14 0 1 0.2 0.2 {}
+B 5 -142.5 -22.5 -137.5 -17.5 {name=vcm dir=in}
+T {vcm} -115 -26 0 0 0.2 0.2 {}
+B 5 -142.5 17.5 -137.5 22.5 {name=vbias_ref dir=in}
+T {vbias_ref} -115 14 0 0 0.2 0.2 {}
+B 5 -2.5 -62.5 2.5 -57.5 {name=ctl dir=out}
+T {ctl} 0 -30 0 0 0.2 0.2 {hcenter=true vcenter=true}
+B 5 -82.5 57.5 -77.5 62.5 {name=phi1 dir=in}
+T {phi1} -80 30 0 0 0.2 0.2 {hcenter=true vcenter=true}
+B 5 -32.5 57.5 -27.5 62.5 {name=phi2 dir=in}
+T {phi2} -30 30 0 0 0.2 0.2 {hcenter=true vcenter=true}
+B 5 17.5 57.5 22.5 62.5 {name=phi1b dir=in}
+T {phi1b} 20 30 0 0 0.2 0.2 {hcenter=true vcenter=true}
+B 5 67.5 57.5 72.5 62.5 {name=phi2b dir=in}
+T {phi2b} 70 30 0 0 0.2 0.2 {hcenter=true vcenter=true}
+B 5 57.5 -62.5 62.5 -57.5 {name=vdd dir=inout}
+T {vdd} 60 -30 0 0 0.2 0.2 {hcenter=true vcenter=true}
+B 5 107.5 57.5 112.5 62.5 {name=vss dir=inout}
+T {vss} 110 30 0 0 0.2 0.2 {hcenter=true vcenter=true}
+T {@name} 0.0 -8.0 0 0 0.2 0.2 {hcenter=true vcenter=true}
+T {sc_cmfb} 0.0 6.0 0 0 0.17 0.17 {hcenter=true vcenter=true}
