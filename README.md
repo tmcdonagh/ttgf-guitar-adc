@@ -40,3 +40,9 @@ The project began as a full codec (`ttgf-codec`). The DAC modulator
 - Spec and design history live outside the repo, in the AI dev archive:
   `projects/ttgf-codec/specs/mono-codec/spec.md` (plus handoffs and
   decisions alongside it).
+
+## AI Usage
+
+This project uses AI heavily. The design, code, tests and documentation were
+made with Claude: Opus 5.5 as the controller with Sonnet 5.5 and Opus 5.5
+subagents.
