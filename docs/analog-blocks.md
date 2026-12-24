@@ -16,12 +16,15 @@ simulated after layout. Values are the worst of the simulated corners unless not
 - The blocks are placed and wired into one macro, which passes DRC and LVS, and sits in the tile
   next to the digital core ([floorplan](../analog/results/floorplan.png)).
 - The complete modulator loop meets its limit in all nine simulated corners, on schematic
-  netlists, not extracted ones. With the drawn wiring three of four runs are good, and
-  **ff, -40 °C misses its limit** ([table](#noise-from-the-digital-core)).
+  netlists, not extracted ones. **With the drawn wiring and the real clock generator, typical and
+  ff, -40 °C miss their limits** ([table](#noise-from-the-digital-core)).
+- An earlier version of this page gave whole-macro results that were 4 to 12 dB too good: the score
+  of these short records left out the 2nd and 3rd harmonic. Corrected 2026-12-23.
 - Two problems found with the real clock generator and the digital core's noise are
-  much reduced ([clock](#the-real-clock-generator), [noise](#noise-from-the-digital-core)).
-- **The design is frozen** (2026-12-21): only fixes for real failures from here on.
-- **Not ready to submit** until the ff, -40 °C result is understood. The supply wiring outside the tile is
+  reduced, but not solved ([clock](#the-real-clock-generator), [noise](#noise-from-the-digital-core)).
+- **The design is frozen** (2026-12-21): only fixes for real failures. The fix for these misses is
+  in progress (2026-12-23).
+- **Not ready to submit** until these misses are fixed. The supply wiring outside the tile is
   assumed, and the noise result depends on it.
 
 ## Modulator loop (`dsm`)
@@ -32,28 +35,28 @@ Transistor-level, 1 kHz at -6 dBFS, noise on, ideal clock phases.
 | Corner | SNDR | All-in | Limit |
 |---|---|---|---|
 | typical, 27 °C (1024 samples) | 88.1 dB | 85.1 dB | 84 dB |
-| ff, 27 °C | 87.7 dB | 84.9 dB | 80 dB |
-| ss, 27 °C | 88.0 dB | 85.0 dB | 80 dB |
-| fs, 27 °C | 88.7 dB | 85.3 dB | 80 dB |
-| sf, 27 °C | 88.4 dB | 85.3 dB | 80 dB |
-| ss, -40 °C | 89.8 dB | 86.4 dB | 80 dB |
-| ss, 125 °C | 87.5 dB | 84.2 dB | 80 dB |
-| ff, -40 °C | 87.2 dB | 85.0 dB | 80 dB |
-| ff, 125 °C | 88.7 dB | 84.7 dB | 80 dB |
+| ff, 27 °C | 87.8 dB | 84.9 dB | 80 dB |
+| ss, 27 °C | 88.6 dB | 85.3 dB | 80 dB |
+| fs, 27 °C | 88.5 dB | 85.2 dB | 80 dB |
+| sf, 27 °C | 88.6 dB | 85.4 dB | 80 dB |
+| ss, -40 °C | 89.0 dB | 86.0 dB | 80 dB |
+| ss, 125 °C | 87.6 dB | 84.2 dB | 80 dB |
+| ff, -40 °C | 86.9 dB | 84.9 dB | 80 dB |
+| ff, 125 °C | 87.4 dB | 84.2 dB | 80 dB |
 
-The corners use 256 output samples each, so one SNDR value scatters by about 0.9 dB
+The corners use 256 output samples each, so one SNDR value scatters by about 0.5 dB
 (1 sigma); differences between corners of that size mean nothing.
 
 Other loop checks (typical, schematic netlists):
 
 | Check | Result | Limit |
 |---|---|---|
-| input common-mode offset +200 mV | -0.8 dB SNDR | ≤ 4 dB loss |
-| input common-mode offset -200 mV | -1.7 dB SNDR | ≤ 4 dB loss |
+| input common-mode offset +200 mV | -0.8 dB SNDR | ≤ 2.6 dB loss |
+| input common-mode offset -200 mV | -0.4 dB SNDR | ≤ 2.6 dB loss |
 | recovery, integrators forced to the rails as common mode | 1.5 µs | 20 µs |
 | recovery, integrators forced to opposite rails | 4.2 µs | 20 µs |
 | recovery after a +3 dBFS input | 6.3 µs | 20 µs |
-| real clock generator instead of ideal phases | old generator: -6.8 dB SNDR, failed; new one: rerun pending ² | ≤ 4.2 dB loss |
+| real clock generator instead of ideal phases | old generator: -8.9 dB SNDR, failed; new one: see ² | ≤ 3.2 dB loss |
 | idle tones at zero input, largest in-band bin | -104.9 dBFS | -100 dBFS |
 
 ² See [the real clock generator](#the-real-clock-generator).
@@ -110,18 +113,24 @@ With 2 nH it is -71 dBc (typical) and -66 dBc (ff, -40 °C), with 3 nH -67 and -
 
 Longer runs of the wired macro with the real clock generator, a -6 dBFS tone and 64 output
 samples ([top_loop.txt](../analog/results/top_loop.txt)). Amplifier noise is off, and a record
-this short scatters by 2.4 dB (1 sigma) and reads about 3 dB high:
+this short scatters by 0.9 dB (1 sigma):
 
 | Corner | Core's noise | SNDR | Limit |
 |---|---|---|---|
-| typical, 27 °C | no | 89.1 dB | 84 dB |
-| typical, 27 °C | yes | 88.0 dB | 84 dB |
-| ss, 125 °C | yes | 89.8 dB | 80 dB |
-| ff, -40 °C | yes | **78.8 dB, fails** | 80 dB |
+| typical, 27 °C | no | **79.3 dB, fails** | 84 dB |
+| typical, 27 °C | yes | **76.0 dB, fails** | 84 dB |
+| ss, 125 °C | yes | 84.7 dB | 80 dB |
+| ff, -40 °C | yes | **75.3 dB, fails** | 80 dB |
 
-The first design gave 61.5 dB in the second row. At ff, -40 °C the error is distortion: harmonics
-2 to 6 at -79 to -90 dBc, the 4th the largest. The four-level runs above did not show it:
-they fit only the 2nd and 3rd, and gave a lower 2nd. The cause is not known yet.
+The first design gave 50.7 dB in the second row. The error is distortion, mostly the 2nd harmonic
+(-77 to -81 dBc in the failing runs) and at ff, -40 °C also the 4th (-79 dBc). There are two causes:
+
+- **Sampling moment.** The clock edge that starts `mod_clk` also shakes the supply, and the loop takes
+  its input sample 6 to 18 ns later, while the input buffer still rings from it. 1 ns of timing moves
+  the sampled value by about 12 mV (ff, -40 °C); sampling 10 ns later brings the distortion back to
+  its level without the core's noise.
+- **Input filter.** Without the core's noise the typical macro has -81 dBc of distortion with the RC
+  filter at the input and -91 dBc without it. How the filter causes it is not known yet.
 
 Schematic: [dsm](../analog/xschem/png/dsm.png). `Cp` is the wiring
 capacitance assumed at the amplifier inputs, `Rdc` only helps the simulator start;

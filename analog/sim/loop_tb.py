@@ -67,7 +67,7 @@ import inbuf  # noqa: E402
 import modulator  # noqa: E402
 import clockgen  # noqa: E402
 import refs  # noqa: E402
-from model.analysis import snr_db_pcm  # noqa: E402
+from model.analysis import sinad_db_coherent, snr_db_pcm  # noqa: E402
 from model.decimator import decimate  # noqa: E402
 
 S = specs.load()
@@ -333,9 +333,12 @@ def pcm(bits, lead: int = N_LEAD) -> np.ndarray:
 
 
 def sndr(bits, n_out: int = N_OUT, lead: int = N_LEAD) -> float:
-    """SNDR [dB] over loop.band_lo/hi_hz of the decimated bits (model.analysis.snr_db_pcm),
+    """SNDR [dB] over loop.band_lo/hi_hz of the decimated bits (model.analysis),
     on the last n_out output samples (coherent tone f0(n_out))."""
     x = pcm(bits, lead)[-n_out:]
+    # short records: snr_db_pcm's signal window would swallow the 2nd and 3rd harmonic
+    if n_out < 1024:
+        return sinad_db_coherent(x, f0(n_out), FS_OUT, BAND)
     return snr_db_pcm(x, f0(n_out), FS_OUT, BAND)
 
 

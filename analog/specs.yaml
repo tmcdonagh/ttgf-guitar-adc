@@ -55,9 +55,9 @@ loop:                    # 2nd-order 1-bit FD SC modulator, separate Cdac
   # scatter of the DIFFERENCE of two independent realizations (sqrt 2 x the per-run std),
   # from the behavioural twin at the same record and noise setting, 16 seeds
   # (test_loop.sigma_diff_twin; test_sigma_diff_specs checks these values):
-  clkgen_sigma_diff_db: 1.6 # 128 samples, noise off (+ a 1 nF kT/C dither, far below the
-                         # quantization noise, only to decorrelate the seeds): 1.59 dB
-  cm_sigma_diff_db: 1.5  # 256 samples, kT/C on (arch_noise_params, ota=False): 1.52 dB
+  clkgen_sigma_diff_db: 1.1 # 128 samples, noise off (+ a 1 nF kT/C dither, far below the
+                         # quantization noise, only to decorrelate the seeds): 1.11 dB
+  cm_sigma_diff_db: 0.8  # 256 samples, kT/C on (arch_noise_params, ota=False): 0.76 dB
   pair_peak_tol_v: 0.05  # R25 co-metric: max |x1|, max |x2| (diff, at the stored points)
                          # of a pair agree within this (reltol pair: 8 / 1.5 mV apart)
   pair_mean_tol_v: 0.005 # ...and mean x1, mean x2 within this (reltol pair: < 0.2 mV)

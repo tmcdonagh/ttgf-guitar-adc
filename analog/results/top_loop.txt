@@ -1,8 +1,8 @@
 # The whole analog macro with its drawn wiring: -6 dBFS tone at ua[0]
 # (analog/sim/top_loop.py; simulation, not silicon). kT/C noise on, transistor noise off.
-# One record scatters by 1.9 dB (1 sigma) at 128 samples and 2.4 dB at 64, and 64 reads ~3 dB high.
+# One record scatters by 0.7 dB (1 sigma) at 128 samples and 0.9 dB at 64.
 corner   degC   VDD  kick  samples   SNDR dB  |x1| max V  CM1 err mV  sim h
-typical     27  3.3   yes       64     87.96     1.156       2.1     24.8
-typical     27  3.3    no       64     89.12     1.171       1.5     15.3
-ff         -40  3.6   yes       64     78.82     1.216       5.8     24.9
-ss         125  3.0   yes       64     89.83     1.137       8.4     23.7
+typical     27  3.3   yes       64     75.95     1.156       2.1     24.8
+typical     27  3.3    no       64     79.32     1.171       1.5     15.3
+ff         -40  3.6   yes       64     75.26     1.216       5.8     24.9
+ss         125  3.0   yes       64     84.73     1.137       8.4     23.7

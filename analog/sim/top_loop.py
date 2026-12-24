@@ -146,7 +146,7 @@ def main():
     text = "\n".join([
         "# The whole analog macro with its drawn wiring: -6 dBFS tone at ua[0]",
         "# (analog/sim/top_loop.py; simulation, not silicon). kT/C noise on, transistor noise off.",
-        "# One record scatters by 1.9 dB (1 sigma) at 128 samples and 2.4 dB at 64, and 64 reads ~3 dB high.",
+        "# One record scatters by 0.7 dB (1 sigma) at 128 samples and 0.9 dB at 64.",
         "corner   degC   VDD  kick  samples   SNDR dB  |x1| max V  CM1 err mV  sim h",
         *(line(*d) for d in done), ""])
     with open(RESULTS, "w") as f:
