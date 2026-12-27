@@ -8,6 +8,7 @@ import cocotb
 import numpy as np
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, RisingEdge
+from cocotb.utils import get_sim_time
 
 from i2s_master import I2SMaster
 import vectors as V
@@ -44,16 +45,18 @@ async def test_i2s_matches_decimator_bit_exact(dut):
     m = I2SMaster(dut)
     m.start()
     await ClockCycles(dut.clk, FRAME)
-    # Release reset at m.cnt == 100 so LRCLK fall (m.cnt == 0 -> l_fall ~415 clk
-    # after reset) lands well clear of decim sample_valid (~305 clk mod 512).
-    while m.cnt != 100:
+    while m.cnt != 219:              # any phase works: test_every_sample_is_sent_once
         await RisingEdge(dut.clk)
 
     settle = 16
     n_eval = 512
     f0 = FS * 11 / n_eval
     w = 2.0 * np.pi * f0 / (FS * OSR)
-    raw_bits = []
+    raw_bits, start_bit = [], []
+
+    async def decimator_start():
+        await RisingEdge(dut.u_top.u_core.aligned)
+        start_bit.append(len(raw_bits))
 
     async def capture_and_drive():
         k = 0
@@ -67,26 +70,27 @@ async def test_i2s_matches_decimator_bit_exact(dut):
 
     f_rst = len(m.rx_frames)
     dut.rst_n.value = 1
+    cocotb.start_soon(decimator_start())
     cap_task = cocotb.start_soon(capture_and_drive())
 
-    need_frames = settle + n_eval + 8
+    need_frames = settle + n_eval + 12
     while len(m.rx_frames) < f_rst + need_frames or len(raw_bits) < need_frames * OSR:
         await ClockCycles(dut.clk, FRAME)
     cap_task.cancel()
 
-    del raw_bits[0]          # the bit register's reset value: the decimator starts at the first real bit
-    n_blocks = len(raw_bits) // OSR
-    want = V.golden_decim(np.array(raw_bits[: n_blocks * OSR], dtype=np.uint8))
-
     matched_lag = None
-    for lag in range(1, 6):
-        got = to_int16(left_words(m, f_rst + lag + settle, n_eval))
-        if np.array_equal(got, want[settle : settle + n_eval]):
-            matched_lag = lag
+    for first in (0, 1):     # the bit at the decimator's first mod_ce: before or after its start
+        bits = raw_bits[start_bit[0] + first :]
+        want = V.golden_decim(np.array(bits[: len(bits) // OSR * OSR], dtype=np.uint8))
+        for lag in range(1, 8):
+            got = to_int16(left_words(m, f_rst + lag + settle, n_eval))
+            if matched_lag is None and np.array_equal(got, want[settle : settle + n_eval]):
+                matched_lag = lag
+        if matched_lag is not None:
             break
 
     assert matched_lag is not None, (
-        f"I2S output did not match decimate(uo[3]) at any frame lag 1..5; "
+        f"I2S output did not match decimate(uo[3]) at any frame lag 1..7; "
         f"want[{settle}:{settle+8}]={want[settle:settle+8]}, "
         f"rx={to_int16(left_words(m, f_rst + 2 + settle, 8))}"
     )
@@ -200,6 +204,7 @@ async def test_reset_holds_mod_clk_low_and_recovers(dut):
         )
 
     dut.rst_n.value = 1
+    await ClockCycles(dut.clk, 4)     # the reset synchronizer
     seen = []
     for _ in range(32):
         await RisingEdge(dut.clk)
@@ -233,3 +238,43 @@ async def test_reset_holds_mod_clk_low_and_recovers(dut):
     assert np.all(np.abs(recovered.astype(np.float64) - 16384.0) < 300.0), (
         f"output did not recover after second reset: {recovered}"
     )
+
+
+@cocotb.test()
+async def test_every_sample_is_sent_once(dut):
+    """Whatever the phase of the running I2S master when reset ends: exactly one new decimator
+    sample between two pick-ups, and none near a pick-up."""
+    cocotb.start_soon(Clock(dut.clk, 40.69, unit="ns").start())
+    dut.rst_n.value = 0
+    dut.cfg_ext.value = 0
+    dut.u_top.u_analog.vin.value = 0.3
+    m = I2SMaster(dut)
+    m.start()
+    core = dut.u_top.u_core
+    log = []
+
+    async def watch(sig, tag):
+        while True:
+            await RisingEdge(sig)
+            log.append((get_sim_time("ns") / 40.69, tag))
+
+    cocotb.start_soon(watch(core.adc_valid, "sample"))
+    cocotb.start_soon(watch(core.frame_start, "send"))
+    bad, near = [], 512.0
+    for phase in sorted({*range(0, 512, 16), *range(200, 240)}):
+        dut.rst_n.value = 0
+        await ClockCycles(dut.clk, 8)
+        while m.cnt != phase:
+            await RisingEdge(dut.clk)
+        dut.rst_n.value = 1
+        await ClockCycles(dut.clk, 6 * FRAME)
+        log.clear()
+        await ClockCycles(dut.clk, 24 * FRAME)
+        ev = list(log)
+        assert len(ev) > 40, (phase, len(ev))
+        if any(a[1] == b[1] for a, b in zip(ev, ev[1:])):
+            bad.append(phase)
+        near = min([near, *(b[0] - a[0] for a, b in zip(ev, ev[1:]))])
+    dut._log.info(f"slips at phases {bad}; closest sample to a pick-up: {near:.0f} clk")
+    assert not bad, bad
+    assert near > 100, near

@@ -25,6 +25,9 @@
 // clip stays high while it is non-zero, so every clipping sample gives
 // >= 40 ms on the LED.
 //
+// The decimator, and with it the clip LED, runs only while the I2S slave is locked. The
+// modulator (adc_fb, adc_raw, mod_clk) always runs.
+//
 // cfg_adc_ext crosses from a pin: 2-FF synchronizer.
 //
 // Analog-facing timing contract (Plans 2/3 design the loop against this;
@@ -84,20 +87,29 @@ module codec_core (
     output reg  mod_clk,        // clk/4, 50 % duty, on falling clk edges
     output reg  clip            // clip LED (stretched, registered)
 );
+  // ---------------- reset: starts at once, ends on a clk edge ----------------
+  // A glitch on the pin that is long enough to reset these two flops becomes a reset of
+  // at least one clk, so it cannot reset only a part of the state machines.
+  reg [1:0] rst_s;
+  always @(posedge clk or negedge rst_n)
+    if (!rst_n) rst_s <= 2'b00;
+    else        rst_s <= {rst_s[0], 1'b1};
+  wire core_rst_n = rst_s[1];
+
   // ---------------- on clk: clk/4, mod_clk, modulator bit, clock gate ----------------
   reg [1:0] div;
   reg       mbit;
   reg [1:0] cfg_s;                  // on gclk
-  always @(posedge clk or negedge rst_n)
-    if (!rst_n) begin
+  always @(posedge clk or negedge core_rst_n)
+    if (!core_rst_n) begin
       div  <= 2'd0;
       mbit <= 1'b0;
     end else begin
       div <= div + 2'd1;
       if (div == 2'd3) mbit <= cfg_s[1] ? adc_bit_ext : adc_bit_int;
     end
-  always @(negedge clk or negedge rst_n)
-    if (!rst_n) mod_clk <= 1'b0;
+  always @(negedge clk or negedge core_rst_n)
+    if (!core_rst_n) mod_clk <= 1'b0;
     else        mod_clk <= div[1];
   assign adc_fb  = mbit;
   assign adc_raw = mbit;
@@ -110,8 +122,8 @@ module codec_core (
   // last gclk edge of a period and low at the first; it moves on falling clk
   // edges, so neither setup nor hold depends on the skew between the clocks.
   reg mod_d;
-  always @(posedge gclk or negedge rst_n)
-    if (!rst_n) begin
+  always @(posedge gclk or negedge core_rst_n)
+    if (!core_rst_n) begin
       cfg_s <= 2'b00;
       mod_d <= 1'b0;
     end else begin
@@ -121,15 +133,25 @@ module codec_core (
   wire mod_ce = mod_d & ~mod_clk;
 
   // ---------------- ADC decimator ----------------
+  // It starts at the first LRCLK fall after the I2S slave has locked. Its sample then comes
+  // 216-229 gclk after an LRCLK fall (it moves inside that window from frame to frame), more
+  // than 150 away from the next one, where the I2S slave takes it. Started at any other time
+  // the two could meet, and samples would be sent twice or not at all.
+  reg         aligned;
+  wire        frame_start, locked;
+  always @(posedge gclk or negedge core_rst_n)
+    if (!core_rst_n)      aligned <= 1'b0;
+    else if (!locked)     aligned <= 1'b0;
+    else if (frame_start) aligned <= 1'b1;
   wire [15:0] adc_sample;
   wire        adc_valid, adc_clip;
-  decim u_decim (.clk(gclk), .rst_n(rst_n), .mod_ce(mod_ce), .bit_in(mbit),
+  decim u_decim (.clk(gclk), .rst_n(aligned), .mod_ce(mod_ce), .bit_in(mbit),
                  .sample(adc_sample), .sample_valid(adc_valid), .clip(adc_clip));
 
   // ---------------- I2S ----------------
   wire [15:0] rx_sample;
-  wire        rx_valid, frame_start, locked;
-  i2s_slave u_i2s (.clk(gclk), .rst_n(rst_n), .bclk(bclk), .lrclk(lrclk),
+  wire        rx_valid;
+  i2s_slave u_i2s (.clk(gclk), .rst_n(core_rst_n), .bclk(bclk), .lrclk(lrclk),
                    .sdin(1'b0), .sdout(adc_sd), .tx_sample(adc_sample),
                    .rx_sample(rx_sample), .rx_valid(rx_valid),
                    .frame_start(frame_start), .locked(locked));
@@ -138,8 +160,8 @@ module codec_core (
   // clip is registered (1 clk after the counter) so the output pad path
   // starts at a flop
   reg [10:0] clip_cnt;
-  always @(posedge gclk or negedge rst_n)
-    if (!rst_n) begin
+  always @(posedge gclk or negedge core_rst_n)
+    if (!core_rst_n) begin
       clip_cnt <= 11'd0;
       clip     <= 1'b0;
     end else begin
@@ -150,5 +172,5 @@ module codec_core (
       end
     end
 
-  wire _unused = &{1'b0, frame_start, locked, rx_valid, rx_sample};
+  wire _unused = &{1'b0, rx_valid, rx_sample};
 endmodule
