@@ -30,11 +30,12 @@
 // most one 17-bit add or the 32-bit accumulate. Pipelining for that:
 //   - bit_in is registered on mod_ce (b_r) and i1 adds it one clk later
 //     (ce1), so the integrator chain runs 1 clk later than before;
-//   - the three combs run one subtraction per clk (cic_ev, cs1, cs2), so
-//     cic_out is loaded 2 clk after cic_ev;
+//   - the three combs run one subtraction per clk (cic_ev, cs1, cs2), and the
+//     saturation follows in place one clk later (cs3), so cic_out is final 3 clk
+//     after cic_ev;
 //   - an operand stage (ms_r, ma_r, mb_r) between the op decision and the
 //     multiplier: +1 clk per job (inside the 11-clk slot, see scnt).
-// Net: CIC outputs +3 clk, each job +1 clk; arithmetic unchanged.
+// Net: CIC outputs +4 clk, each job +1 clk; arithmetic unchanged.
 //
 // ---- Storage (area, ruling R11) -----------------------------------------
 // Each half-band keeps only the taps it uses, split by polyphase:
@@ -69,7 +70,7 @@
 //   = 11 slots = 121 clk, + 2                                   <= 127 clk
 // Total <= 90 + 90 + 127 = 307 of 384 clk (80 %), 25 multiplies/frame
 // (test_dsp measures the runner busy <= 298 clk per frame on the riff).
-// Timeline (t = clk after CIC output 3 of the frame, i.e. bit 128n+127 + 6):
+// Timeline (t = clk after CIC output 3 of the frame, i.e. bit 128n+127 + 7):
 //   0..~96 job HB1 (output -> HB2 odd ring), ~97..~224 job HB2 (sample),
 //   ~225..~315 job HB1 of the CIC output at t=192 (-> HB2 even ring).
 //   The centre op is always the first op of a job, so the even-ring inserts
@@ -128,16 +129,18 @@ module decim (
   reg        [6:0]  cnt;              // mod_ce count within the frame
   reg signed [16:0] i1, i2, i3, d1, d2, d3;
   reg signed [16:0] t1, t2;           // comb pipeline, no reset (loaded before use)
-  reg               cs1, cs2, codd;   // comb pipeline strobes, parity of j
+  reg               cs1, cs2, cs3, codd;   // comb pipeline strobes, parity of j
   reg        [15:0] cic_out;          // no reset (loaded before use)
+  reg               cic_msb;          // bit 16 of the unsaturated cic_out, likewise
   reg               req_e1, req_o1;   // CIC output waiting for its HB1 ring
   reg               primed;           // first CIC output seen (ends flush)
 
   // combs, one subtraction per clk (timing at 24.576 MHz): cic_ev: t1 =
-  // i3 - d1; cs1: t2 = t1 - d2; cs2: c3 = t2 - d3 -> cic_out. d1..d3 load
-  // the same values as an unpipelined comb (i3, c1 = t1, c2 = t2).
+  // i3 - d1; cs1: t2 = t1 - d2; cs2: c3 = t2 - d3 -> cic_out; cs3:
+  // cic_out saturates in place. d1..d3 load the same values as an unpipelined comb
+  // (i3, c1 = t1, c2 = t2).
   wire signed [16:0] c3 = t2 - d3;
-  wire               cic_sat = c3[16] ^ c3[15];
+  wire               cic_sat = cic_msb ^ cic_out[15];       // valid on cs3
   // ce4 is the cycle after the next mod_ce: cnt already counts the next bit too
   wire               cic_ev  = ce4 && (cnt[4:0] == 5'd1);   // after bit 32j+31
   wire               cic_odd = !cnt[5];                     // j odd
@@ -240,14 +243,14 @@ module decim (
     if (mod_ce) b_r <= bit_in;
     if (cic_ev) t1 <= i3 - d1;
     if (cs1)    t2 <= t1 - d2;
-    if (cs2)
-      cic_out <= cic_sat ? {c3[16], {15{~c3[16]}}} : c3[15:0];
+    if (cs2) {cic_msb, cic_out} <= c3;
+    else if (cs3 && cic_sat) cic_out <= {cic_msb, {15{~cic_msb}}};
   end
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       {ce1, ce2, ce3, ce4} <= 4'b0000;
-      {cs1, cs2, codd} <= 3'b000;
+      {cs1, cs2, cs3, codd} <= 4'b0000;
       cnt <= 7'd0;
       {i1, i2, i3, d1, d2, d3} <= {6{17'sd0}};
       {req_e1, req_o1, primed} <= 3'b000;
@@ -268,14 +271,14 @@ module decim (
       if (ce1) i1 <= i1 + (b_r ? 17'sd1 : -17'sd1);
       if (ce2) i2 <= i2 + i1;
       if (ce3) i3 <= i3 + i2;
-      {cs1, cs2} <= {cic_ev, cs1};
+      {cs1, cs2, cs3} <= {cic_ev, cs1, cs2};
       if (cic_ev) begin
         d1   <= i3;
         codd <= cic_odd;
       end
       if (cs1) d2 <= t1;
-      if (cs2) begin
-        d3 <= t2;
+      if (cs2) d3 <= t2;
+      if (cs3) begin
         primed <= 1'b1;
         if (codd) req_o1 <= 1'b1;
         else      req_e1 <= 1'b1;
@@ -322,7 +325,7 @@ module decim (
             st <= S_IDLE;
           end
       endcase
-      if (cs2 && cic_sat) clip_pend <= 1'b1;
+      if (cs3 && cic_sat) clip_pend <= 1'b1;
 
     end
   end
@@ -336,7 +339,7 @@ module decim (
   integer err_cnt;
   initial err_cnt = 0;
   wire chk_o1 = o1_ins && pend1;                         // HB1 job overrun
-  wire chk_ci = cs2 && (req_e1 || req_o1);               // CIC ring insert overrun
+  wire chk_ci = cs3 && (req_e1 || req_o1);               // CIC ring insert overrun
   wire chk_o2 = o2_ins && pend2;                         // HB2 job overrun
   // an even-ring insert must not land between a job's request and its
   // centre-tap op (the centre reads the oldest even word)

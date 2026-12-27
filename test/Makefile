@@ -2,6 +2,8 @@
 #                                 PATH=../.venv/bin:$PATH make -B MODULE=test_dsp
 #                                 PATH=../.venv/bin:$PATH make -B MODULE=test_top
 #                                 PATH=../.venv/bin:$PATH make -B MODULE=test_chip
+# The same chip tests on the hardened macro's netlist (zero delays; timing is STA's job):
+#                                 PATH=../.venv/bin:$PATH make -B MODULE=test_chip GATES=1
 SIM ?= icarus
 TOPLEVEL_LANG ?= verilog
 export OPENBLAS_NUM_THREADS ?= 1
@@ -42,9 +44,19 @@ VERILOG_SOURCES += $(PWD)/tb_top.v
 TOPLEVEL = tb_top
 else ifeq ($(MODULE),test_chip)
 COMPILE_ARGS += -DSIM_ANALOG
+ifeq ($(GATES),1)
+export GATES
+COMPILE_ARGS += -DUSE_POWER_PINS -DFUNCTIONAL
+NETLIST ?= $(PWD)/../macro/codec_core/out/codec_core.pnl.v
+HARDEN_PDK ?= 54435919abffb937387ec956209f9cf5fd2dfbee
+CELLS ?= $(HOME)/.ciel/ciel/gf180mcu/versions/$(HARDEN_PDK)/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/verilog
+VERILOG_SOURCES += $(CELLS)/primitives.v $(CELLS)/gf180mcu_fd_sc_mcu7t5v0.v $(NETLIST)
+SIM_BUILD ?= sim_build_gates
+else
 VERILOG_SOURCES += $(SRC_DIR)/mult.v $(SRC_DIR)/decim.v \
-                   $(SRC_DIR)/i2s_slave.v $(SRC_DIR)/codec_core.v \
-                   $(SRC_DIR)/adc_analog.v $(SRC_DIR)/project.v
+                   $(SRC_DIR)/i2s_slave.v $(SRC_DIR)/codec_core.v
+endif
+VERILOG_SOURCES += $(SRC_DIR)/adc_analog.v $(SRC_DIR)/project.v
 VERILOG_SOURCES += $(PWD)/tb_chip.v
 TOPLEVEL = tb_chip
 else

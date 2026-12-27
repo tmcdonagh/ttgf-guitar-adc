@@ -261,7 +261,8 @@ async def test_every_sample_is_sent_once(dut):
     cocotb.start_soon(watch(core.adc_valid, "sample"))
     cocotb.start_soon(watch(core.frame_start, "send"))
     bad, near = [], 512.0
-    for phase in sorted({*range(0, 512, 16), *range(200, 240)}):
+    gates = os.environ.get("GATES") == "1"       # slow: only a few phases
+    for phase in (0, 212, 219, 226, 384) if gates else sorted({*range(0, 512, 16), *range(200, 240)}):
         dut.rst_n.value = 0
         await ClockCycles(dut.clk, 8)
         while m.cnt != phase:

@@ -44,7 +44,7 @@ CHIP_PF, CHIP_OHM = 500, 0.3           # decoupling cells of the always-on multi
 SWITCH_OHM = {("typical", 27): 1.32, ("ff", -40): 0.98, ("ff", 27): 1.15, ("ff", 125): 1.41,
               ("ss", 125): 1.93, ("ss", -40): 1.45}      # TT's power switch tt_pg_3v3_hp_2
 CORE_OHM, CORE_PF = 1.0, 70            # codec_core's own capacitance between its rails
-CORE_CK2Q_NS = {"typical": 3.5, "ff": 2.0, "ss": 7.2}    # clk edge at the pin -> mod_clk edge
+CORE_CK2Q_NS = {"typical": 3.1, "ff": 1.8, "ss": 6.1}    # clk edge at the pin -> mod_clk falls
 KICK_SCALE = {"typical": 1.0, "ff": 1.1, "ss": 1.0}      # charge against the typical waveform
 KICK_SPREAD = 0.1                      # sigma of the charge from clk to clk: the data differs
 HOLD = 8                               # clock periods in reset before the first bit

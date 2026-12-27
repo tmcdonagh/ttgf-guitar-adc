@@ -333,6 +333,30 @@ Result at the design point: setup WNS +13.23 ns at `max_ss_125C_3v00`
 items as in the trial (max-slew at ss, CTS leaf fanout, 1 max-cap on the
 clock root) are left for Plan 3.
 
+### Re-harden of 2026-12-27
+
+Settings changed in `config.json`: four more STA corners (ff 125 C, ss -40 C),
+repair margin 20 %, density 78 %, `SYNTH_STRATEGY` "AREA 2",
+`GRT_ADJUSTMENT` 0.25 and `GRT_ALLOW_CONGESTION` (global routing reports an
+overflow of 1; detailed routing resolves it with 0 DRC errors).
+`codec_core.sdc` adds two things to LibreLane's constraints:
+
+- `mod_clk` has an output delay of 11.5 ns, so that the analog sample is taken
+  before the core's next clock edge at every corner.
+- `clock_tree_synthesis` runs with `-no_insertion_delay`. Otherwise OpenROAD puts
+  delay buffers in front of the few flops on the ungated clock, to match the
+  latency of the gated clock. They nearly doubled the current in the quiet cycle
+  and delayed `mod_clk`. `CTS_DELAY_BUFFER_DERATE_PCT`,
+  `CTS_DISABLE_POST_PROCESSING` and `RSZ_DONT_TOUCH_RX` do not stop this.
+
+Result, worst of the 13 corners: setup +1.18 ns (the strict `mod_clk` limit),
+hold +0.105 ns; DRC, LVS and antenna 0. Left over: 37 slew violations, all at
+ss 125 C, 1 max-cap and 50 fanout violations.
+
+After every harden: `analog/sim/core_current.py` (the core's current for the
+analog simulations) and the gate-level test
+`cd test && make -B MODULE=test_chip GATES=1`.
+
 FPGA image of the ADC-only core (`fpga/build.sh`, seed 10): post-route fmax
 46.35 MHz (>= 12.5), 1031 LCs, bin sha256
 `c299d13a1099ba388c44d1bc6daaff8d9da582e65df01ff843fbd411abb3acfe`

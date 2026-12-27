@@ -54,7 +54,7 @@ Full commands, tool versions and gotchas: `docs/flow-notes.md`.
 - ADC study (regenerates docs/study.md): `.venv/bin/python -m model.study`
 - Analog specs: `analog/specs.yaml` (every block-test limit; `analog/specs.py::load()`), reasoning in `docs/analog-arch.md`; reference-loading model: `.venv/bin/python -m model.ref_loading`
 - FPGA build (iCE40 UP5K, digital stub `src/fpga_stub.v`): `fpga/build.sh` (docs/fpga.md)
-- Harden the digital macro: `scripts/harden_macro.sh codec_core` (LibreLane 3.0.14, docker)
+- Harden the digital macro: `scripts/harden_macro.sh codec_core` (LibreLane 3.0.14, docker). Then rerun `.venv/bin/python analog/sim/core_current.py` (the core's supply current for `top_loop.py`) and the gate-level test `cd test && make -B MODULE=test_chip GATES=1`
 - Assemble the top layout (gdstk + router, Magic for the LEF): `.venv/bin/python scripts/assemble_top.py` -> `gds/`, `lef/`
 - Precheck (TT, local, no Nix): `scripts/precheck_local.sh`
 - Top-level LVS (Magic + netgen): `scripts/lvs_top.sh`

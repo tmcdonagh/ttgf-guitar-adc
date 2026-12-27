@@ -9,6 +9,8 @@
   "VERILOG_DEFINES": ["CODEC_ICG"],
   "CLOCK_PORT": "clk",
   "CLOCK_PERIOD": 40.69,
+  "PNR_SDC_FILE": "dir::codec_core.sdc",
+  "SIGNOFF_SDC_FILE": "dir::codec_core.sdc",
   "FP_SIZING": "absolute",
   "DIE_AREA": [
     0,
@@ -45,7 +47,11 @@
     "min_ff_n40C_3v60",
     "max_tt_025C_3v30",
     "max_ss_125C_3v00",
-    "max_ff_n40C_3v60"
+    "max_ff_n40C_3v60",
+    "min_ff_125C_3v60",
+    "max_ff_125C_3v60",
+    "min_ss_n40C_3v00",
+    "max_ss_n40C_3v00"
   ],
   "LIB": {
     "*_tt_025C_3v30": [
@@ -56,13 +62,19 @@
     ],
     "*_ff_n40C_3v60": [
       "pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ff_n40C_3v60.lib"
+    ],
+    "*_ff_125C_3v60": [
+      "pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ff_125C_3v60.lib"
+    ],
+    "*_ss_n40C_3v00": [
+      "pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ss_n40C_3v00.lib"
     ]
   },
   "RUN_POST_GRT_DESIGN_REPAIR": true,
-  "DESIGN_REPAIR_MAX_SLEW_PCT": 25,
-  "DESIGN_REPAIR_MAX_CAP_PCT": 25,
-  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 25,
-  "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 25,
+  "DESIGN_REPAIR_MAX_SLEW_PCT": 20,
+  "DESIGN_REPAIR_MAX_CAP_PCT": 20,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 20,
+  "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 20,
   "CTS_APPLY_NDR": "root_only",
   "LAYERS_RC": {
     "*": {
@@ -73,7 +85,10 @@
       "Metal5": { "res": 0.33, "cap": 0.00012 }
     }
   },
-  "PL_TARGET_DENSITY_PCT": 75,
+  "PL_TARGET_DENSITY_PCT": 78,
+  "GRT_ADJUSTMENT": 0.25,
+  "GRT_ALLOW_CONGESTION": true,
+  "SYNTH_STRATEGY": "AREA 2",
   "EXTRA_EXCLUDED_CELLS": [
     "gf180mcu_fd_sc_mcu7t5v0__dly*"
   ]

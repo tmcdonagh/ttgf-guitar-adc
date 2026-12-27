@@ -56,7 +56,7 @@ Set `ui[3]` to `ui[6]` low for normal use.
 
 With no signal the output sits near zero, with a small DC offset. With a 1 kHz sine of
 0.9 V peak the output is a sine at half of full scale. `uo[4]` lights an LED for
-at least 40 ms when the filter clips.
+at least 40 ms when the filter clips. It works only while the I2S clocks run.
 
 **If something does not work**
 

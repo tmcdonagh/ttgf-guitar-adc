@@ -89,9 +89,10 @@ module codec_core (
 );
   // ---------------- reset: starts at once, ends on a clk edge ----------------
   // A glitch on the pin that is long enough to reset these two flops becomes a reset of
-  // at least one clk, so it cannot reset only a part of the state machines.
+  // at least one clk, so it cannot reset only a part of the state machines. Reset ends on a
+  // falling edge: half a clk away from the edges of clk and gclk, whatever their skew.
   reg [1:0] rst_s;
-  always @(posedge clk or negedge rst_n)
+  always @(negedge clk or negedge rst_n)
     if (!rst_n) rst_s <= 2'b00;
     else        rst_s <= {rst_s[0], 1'b1};
   wire core_rst_n = rst_s[1];
@@ -134,7 +135,7 @@ module codec_core (
 
   // ---------------- ADC decimator ----------------
   // It starts at the first LRCLK fall after the I2S slave has locked. Its sample then comes
-  // 216-229 gclk after an LRCLK fall (it moves inside that window from frame to frame), more
+  // 217-230 gclk after an LRCLK fall (it moves inside that window from frame to frame), more
   // than 150 away from the next one, where the I2S slave takes it. Started at any other time
   // the two could meet, and samples would be sent twice or not at all.
   reg         aligned;
