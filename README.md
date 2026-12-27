@@ -18,8 +18,14 @@ The project began as a full codec (`ttgf-codec`). The DAC modulator
   golden models (`model/`), hardened macro, FPGA build (`docs/fpga.md`).
 - **Analog circuits:** designed and simulated at transistor level
   (`analog/blocks/`, `analog/results/`), with readable schematics
-  (`analog/xschem/`). The modulator with conservative amplifier noise simulates
-  at 85 dB SNDR at the typical corner and 84 dB or better in the eight others.
+  (`analog/xschem/`). With perfectly matched transistors and the PDK's average
+  flicker noise, the modulator simulates at 85 dB SNDR at the typical corner and
+  84 dB or better in the eight others (−6 dBFS, 0.9 V peak).
+- **A real chip of this version would do worse.** Two effects were outside those
+  simulations: the ordinary mismatch between the input buffer's two transistor pairs
+  distorts loud signals (about −72 to −75 dB at 0.9 V peak; below −92 dB at 0.6 V), and with
+  the PDK's worst-case flicker noise the SNDR would be about 79 dB. A revision that
+  fixes both is in progress.
 - **Analog layout:** every block is drawn and passes DRC and LVS on its own
   (`analog/layout/`). Results per block, area and open risks:
   `docs/analog-blocks.md`.
