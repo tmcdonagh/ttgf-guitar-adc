@@ -127,6 +127,21 @@ def netlist(chain_no=None, chain_adv=None) -> str:
                       f".ends {NAME}"]) + "\n"
 
 
+CHOPGEN = "chopgen"
+CHOPGEN_PORTS = ("vdd", "vss", "p2b", "cha", "chab", "chb", "chbb")
+
+
+def chopgen_netlist() -> str:
+    """OTA1's chopping clock: mod_clk / 2, toggled when phase 2 ends (p2b rises), so OTA1 has
+    all of phase 1 to settle again. cha and chb never overlap."""
+    L = [cell("Xff", "dffq_1", "qb", "p2b", "q"), cell("Xiq", "inv_2", "q", "qb"),
+         cell("Xna", "nor2_1", "q", "chb", "na"), cell("Xnb", "nor2_1", "qb", "cha", "nb"),
+         cell("Xba", "buf_2", "na", "cha"), cell("Xbb", "buf_2", "nb", "chb"),
+         cell("Xia", "inv_2", "cha", "chab"), cell("Xib", "inv_2", "chb", "chbb")]
+    return "\n".join([f".subckt {CHOPGEN} " + " ".join(CHOPGEN_PORTS), *L,
+                      f".ends {CHOPGEN}"]) + "\n"
+
+
 def cell_counts() -> dict:
     return dict(Counter(ln.split()[-1][len(PREFIX):] for ln in _instances(CHAIN_NO, CHAIN_ADV)))
 

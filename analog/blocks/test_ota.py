@@ -115,7 +115,8 @@ def _bias_lines(cfg, half=False):
 
 
 def _head(cfg, half=False):
-    return ([ota.netlist(cfg["scale"]), "Vdd vdd 0 {vdd}", "Vcm vcm 0 {vdd/2}"]
+    txt = ota.still(ota.netlist(chop=True)) if cfg["name"] == "ota1" else ota.netlist(cfg["scale"])
+    return ([txt, "Vdd vdd 0 {vdd}", "Vcm vcm 0 {vdd/2}"]
             + _bias_lines(cfg, half))
 
 

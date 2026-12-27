@@ -84,7 +84,28 @@ DEFAULTS = dict(
     w_cp=90.0, l_cp=0.5,         # PMOS cascodes
     w_vcn=0.4, l_vcn=0.5,        # XNC vcn diode (leg current; see _diode for scale)
     w_vcp=1.3, l_vcp=0.5,        # XPC vcp diode (leg current)
+    # chopper switches (chop=True), L 0.28 um
+    w_chn=2.0, w_chp=4.0,        # input: TG halves, on the summing nodes
+    w_chf=16.0,                  # folding nodes: NMOS, under the NMOS cascodes
+    w_cht=40.0,                  # top: PMOS, above the PMOS cascodes
 )
+CHOP_PORTS = ("cha", "chab", "chb", "chbb")
+L_CH = 0.28
+
+
+def still(txt: str) -> str:
+    """A chopped OTA with its chopper parked, as `ota_fc` with the plain PORTS (test benches)."""
+    p = " ".join(PORTS)
+    return (txt.replace(f".subckt {NAME} ", ".subckt ota_ch ").replace(f".ends {NAME}", ".ends ota_ch")
+            + f".subckt {NAME} {p}\nXch {p} vdd vss vss vdd ota_ch\n.ends {NAME}\n")
+
+
+def _chop(name, ins, outs, typ, w, bulk, on, k):
+    """Crossing switches: ins -> outs straight while on[0] conducts, crossed while on[1] does."""
+    (a, b), (x, y) = ins, outs
+    return [_dev(f"{name}{i}", x_, g, a_, bulk, typ, w, L_CH, k)      # 4 fingers each
+            for i, (a_, x_, g) in enumerate(((a, x, on[0]), (b, y, on[0]),
+                                             (a, y, on[1]), (b, x, on[1])), 1)]
 
 
 def _geo(w: float) -> str:
@@ -122,40 +143,51 @@ def sizes(scale: float = 1.0, **params) -> dict:
     return {**DEFAULTS, **params}
 
 
-def netlist(scale: float = 1.0, **params) -> str:
-    """`.subckt ota_fc vdd vss inp inn outp outn cmfb_ctl ibias` (PORTS)."""
+def netlist(scale: float = 1.0, chop: bool = False, **params) -> str:
+    """`.subckt ota_fc vdd vss inp inn outp outn cmfb_ctl ibias` (PORTS). chop: CHOP_PORTS
+    follow; the input pair, the NMOS sinks and the top PMOS sources swap sides on them, so
+    their offset and 1/f noise move to the chopping frequency."""
     p = sizes(scale, **params)
     k = scale
     P, N = "pfet_03v3", "nfet_03v3"
     wp, ls, wt = p["w_pu"], p["l_s"], p["w_pu"] * p["top_trim"]
     wn, lk = p["w_nu"], p["l_sink"]
-    L = [f".subckt {NAME} " + " ".join(PORTS),
+    gp, gn, e1, e2, h1, h2 = (("gp", "gn", "e1", "e2", "h1", "h2") if chop else
+                              ("inp", "inn", "f1", "f2", "c1", "c2"))
+    L = [f".subckt {NAME} " + " ".join(PORTS + (CHOP_PORTS if chop else ())),
          "* bias input diode and tail",
          _units("XPD", "ibias", "ibias", "vdd", "vdd", P, wp, ls, p["n_d"], k),
          _units("XPT", "tail", "ibias", "vdd", "vdd", P, wp, ls, p["n_t"], k),
          "* PMOS input pair (bulk = source)",
-         _dev("XP1", "f1", "inp", "tail", "tail", P, p["w_in"], p["l_in"], k),
-         _dev("XP2", "f2", "inn", "tail", "tail", P, p["w_in"], p["l_in"], k),
+         _dev("XP1", "f1", gp, "tail", "tail", P, p["w_in"], p["l_in"], k),
+         _dev("XP2", "f2", gn, "tail", "tail", P, p["w_in"], p["l_in"], k),
          "* NMOS sinks and cascodes (f1 -> outn, f2 -> outp)",
          _units("XN1", "f1", "vbn", "vss", "vss", N, wn, lk, p["n_sink"], k),
          _units("XN2", "f2", "vbn", "vss", "vss", N, wn, lk, p["n_sink"], k),
-         _dev("XN3", "outn", "vcn", "f1", "vss", N, p["w_cn"], p["l_cn"], k),
-         _dev("XN4", "outp", "vcn", "f2", "vss", N, p["w_cn"], p["l_cn"], k),
+         _dev("XN3", "outn", "vcn", e1, "vss", N, p["w_cn"], p["l_cn"], k),
+         _dev("XN4", "outp", "vcn", e2, "vss", N, p["w_cn"], p["l_cn"], k),
          "* top PMOS sources (part on ibias, part on cmfb_ctl) and cascodes",
          _units("XP5a", "c1", "ibias", "vdd", "vdd", P, wt, ls, p["n_top_fix"], k),
          _units("XP5b", "c1", "cmfb_ctl", "vdd", "vdd", P, wt, ls, p["n_top_ctl"], k),
          _units("XP6a", "c2", "ibias", "vdd", "vdd", P, wt, ls, p["n_top_fix"], k),
          _units("XP6b", "c2", "cmfb_ctl", "vdd", "vdd", P, wt, ls, p["n_top_ctl"], k),
-         _dev("XP7", "outn", "vcp", "c1", "vdd", P, p["w_cp"], p["l_cp"], k),
-         _dev("XP8", "outp", "vcp", "c2", "vdd", P, p["w_cp"], p["l_cp"], k),
+         _dev("XP7", "outn", "vcp", h1, "vdd", P, p["w_cp"], p["l_cp"], k),
+         _dev("XP8", "outp", "vcp", h2, "vdd", P, p["w_cp"], p["l_cp"], k),
          "* bias legs: vbn, vcn, vcp",
          _units("XPL1", "vbn", "ibias", "vdd", "vdd", P, wp, ls, p["n_leg"], k),
          _units("XNB", "vbn", "vbn", "vss", "vss", N, wn, lk, p["n_nb"], k),
          _units("XPL2", "vcn", "ibias", "vdd", "vdd", P, wp, ls, p["n_leg"], k),
          _diode("XNC", "vcn", "vss", N, p["w_vcn"], p["l_vcn"], k),
          _units("XNL3", "vcp", "vbn", "vss", "vss", N, wn, lk, p["n_nb"], k),
-         _diode("XPC", "vcp", "vdd", P, p["w_vcp"], p["l_vcp"], k),
-         f".ends {NAME}"]
+         _diode("XPC", "vcp", "vdd", P, p["w_vcp"], p["l_vcp"], k)]
+    if chop:
+        A, Ab, B, Bb = CHOP_PORTS
+        L += ["* choppers: input, folding nodes, top sources",
+              *_chop("XCI", ("inp", "inn"), ("gp", "gn"), N, p["w_chn"], "vss", (A, B), k),
+              *_chop("XCJ", ("inp", "inn"), ("gp", "gn"), P, p["w_chp"], "vdd", (Ab, Bb), k),
+              *_chop("XCF", ("f1", "f2"), ("e1", "e2"), N, p["w_chf"], "vss", (A, B), k),
+              *_chop("XCT", ("c1", "c2"), ("h1", "h2"), P, p["w_cht"], "vdd", (Ab, Bb), k)]
+    L.append(f".ends {NAME}")
     return "\n".join(L) + "\n"
 
 

@@ -35,7 +35,7 @@ PORTS = {"ua0": (2, 251.5, 3.3), "ua1": (2, 251.5, 6.6), "ua2": (4, 239.98, 0.5)
 
 QUIET = ("s1", "s2", "b1", "b2", "a1", "a2", "d1", "d2", "o1", "o2", "ctl", "vref", "vcm", "ibn",
          "ua0", "ua2", "buf", "vinp")
-NOISY = ("p1", "p2", "cmp_clk", "mod_clk", "adc_", "sel")
+NOISY = ("p1", "p2", "cmp_clk", "mod_clk", "adc_", "sel", "ch")
 
 
 def kind(net):

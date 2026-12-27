@@ -28,14 +28,16 @@ from lay import Block, Layout, band, snap  # noqa: E402
 
 OUT = os.path.join(REPO, "build", "layout")
 NW_SPACE, RING_SPACE = 1400, 400             # between wells on different nets, ring implants
+CHOP_BUSES = ("vss", "cha", "chb", "outn", "vcn", "outp", "vbn", "f1", "f2", "vcp", "e1", "e2", "gp",
+              "gn", "tail", "inp", "inn", "c1", "c2", "ibias", "h1", "h2", "chab", "chbb", "vdd")
 BUSES = ("vss", "outn", "vcn", "outp", "vbn", "f1", "vcp", "f2", "tail", "c1", "ibias", "c2",
          "vdd")                              # Metal4, bottom to top: DC nets between signals
 
 
-def devices(scale):
+def devices(scale, chop=False):
     """name -> (d, g, s, w, l) in nm, from the schematic netlist."""
     out = {}
-    for ln in ota.netlist(scale).splitlines():
+    for ln in ota.netlist(scale, chop).splitlines():
         if ln.startswith("X"):
             t = ln.split()
             f = dict(x.split("=") for x in t if "=" in x)
@@ -86,24 +88,41 @@ def placement(scale=1.0):
     raise ValueError(f"no placement for scale {scale}")
 
 
-def _blocks(scale):
-    dev, pl = devices(scale), placement(scale)
+def _ring(name, rows, wraps=1):
+    """The four switches of a chopper as one chain: x - a - y - b - x, gates A, B, A, B."""
+    return [[f"{name}{i}~" for i in "1324"] * wraps] * rows
+
+
+def _blocks(scale, chop=False):
+    dev, pl = devices(scale, chop), placement(scale)
+    if chop:
+        pl |= {"chf": _ring("XCF", 4), "chi": _ring("XCI", 4), "chj": _ring("XCJ", 4),
+               "cht": _ring("XCT", 2, 2)}
     single = scale != 1.0                   # one unit per drain: cut after every even column
     cut = {k: [c for c in range(0, len(r[0]) - 1, 2)] if single else [] for k, r in pl.items()}
     if not single:
         cut["ncas"] = cut["pcas"] = [3]
-    bars = {"pair": {"inp": "b", "inn": "t"}, "top": {"cmfb_ctl": "b", "ibias": "t"}}
+    bars = {"pair": {"gp": "b", "gn": "t"} if chop else {"inp": "b", "inn": "t"},
+            "chf": {"cha": "b", "chb": "t"}, "chi": {"cha": "b", "chb": "t"},
+            "chj": {"chab": "b", "chbb": "t"}, "cht": {"chab": "b", "chbb": "t"},
+            "top": {"cmfb_ctl": "b", "ibias": "t"}}
     return {k: Block(r, dev, cut[k], bars.get(k), dummies=k in ("sinks", "pair", "psrc", "top"))
             for k, r in pl.items()}
 
 
-def generate(scale=1.0):
-    """Write the GDS; returns (path, "ota_fc")."""
-    lay, B = Layout(ota.NAME), _blocks(scale)
-    band(lay, [("vss", "n", ("sinks", "ncas", "nc"), RING_SPACE),
+def generate(scale=1.0, chop=None):
+    """Write the GDS; returns (path, "ota_fc"). chop: None = as in the modulator (OTA1 only)."""
+    chop = (scale == 1.0) if chop is None else chop
+    lay, B = Layout(ota.NAME), _blocks(scale, chop)
+    n, p = (("chf", "chi"), ("chj",)) if chop else ((), ())
+    band(lay, [("vss", "n", ("sinks", "ncas", "nc", *n), RING_SPACE),
                ("tail", "p", ("pair",), NW_SPACE),
-               ("vdd", "p", ("pcas", "pc", "psrc", "top"), 0)], B, BUSES,
-         {"inp": ("pair", "top"), "inn": ("pair", "top"), "cmfb_ctl": ("top", "top"),
+               ("vdd", "p", (*p, "pcas", "pc", "psrc", "top", *(("cht",) if chop else ())), 0)],
+         B, CHOP_BUSES if chop else BUSES,
+         {"inp": ("chi" if chop else "pair", "top"), "inn": ("chi" if chop else "pair", "top"),
+          **({"cha": ("chf", "bottom"), "chb": ("chf", "bottom"), "chab": ("cht", "bottom"),
+              "chbb": ("cht", "bottom")} if chop else {}),
+          "cmfb_ctl": ("top", "top"),
           "ibias": ("top", "top"), "outp": ("pcas", "bottom"), "outn": ("pcas", "bottom")},
          ("vss", "vdd"))
     os.makedirs(OUT, exist_ok=True)

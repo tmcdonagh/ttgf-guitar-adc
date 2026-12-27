@@ -78,6 +78,7 @@ PHASE_PORTS = ("p1", "p1d", "p2", "p2d", "p1b", "p1db", "p2b", "p2db", "cmp_clk"
 INCLUDE = clockgen.INCLUDE          # std cells (clkgen, dacsel): once per deck
 OTA2 = "ota_fc2"
 CMFB2 = "sc_cmfb2"
+CHOP = True                         # OTA1 chopped at mod_clk / 2
 R_DC = 1e11                         # ohm across each Ci (DC operating point only)
 
 _S = specs.load()
@@ -102,7 +103,7 @@ def _rename(txt: str, old: str, new: str) -> str:
 def blocks() -> str:
     """Every subckt dsm instantiates (Tasks 6-7), OTA2 / CMFB2 renamed."""
     c = caps_ff()
-    return "".join([ota.netlist(), _rename(ota.netlist(_S["ota2.scale"]), ota.NAME, OTA2),
+    return "".join([ota.netlist(chop=CHOP), clockgen.chopgen_netlist() if CHOP else "", _rename(ota.netlist(_S["ota2.scale"]), ota.NAME, OTA2),
                     cmfb.netlist(c["cc1"], c["ccs1"]),
                     _rename(cmfb.netlist(c["cc2"], c["ccs2"]), cmfb.NAME, CMFB2),
                     comparator.netlist(), switches.netlist(), clockgen.netlist()])
@@ -130,7 +131,8 @@ def _integrator(k, inp, inn, osum, ota_name, cmfb_name, ibias, c):
               f"XSdn{k}{x} {d} {ref_on_seln} seln selnb vdd vss tg"]
     L += [_tg(f"Ssh{k}", f"a{k}p", f"a{k}n", "p2d"),
           # OTA: s{k}n = inp, s{k}p = inn (inp up -> outp up; Ci{k}p s{k}p - o{k}p)
-          f"XO{k} vdd vss s{k}n s{k}p o{k}p o{k}n ctl{k} {ibias} {ota_name}",
+          f"XO{k} vdd vss s{k}n s{k}p o{k}p o{k}n ctl{k} {ibias} "
+          + ("cha chab chb chbb " if CHOP and k == 1 else "") + ota_name,
           f"XC{k} o{k}p o{k}n vcm {ibias} ctl{k} p1 p2 p1b p2b vdd vss {cmfb_name}"]
     return L
 
@@ -145,6 +147,8 @@ def netlist(clocks: str = "clkgen") -> str:
     L = [blocks(), f".subckt {NAME} " + " ".join(ports)]
     if clocks == "clkgen":
         L.append("XG vdd vss mod_clk " + " ".join(PHASE_PORTS) + " clkgen")
+    if CHOP:
+        L.append(f"XH vdd vss p2b cha chab chb chbb {clockgen.CHOPGEN}")
     L += _integrator(1, "vinp", "vinn", "s1", ota.NAME, cmfb.NAME, "ibias", c)
     L += _integrator(2, "o1p", "o1n", "s2", OTA2, CMFB2, "ibias2", c)
     L += ["* ---- quantizer and DAC select",

@@ -57,7 +57,7 @@ VDD, VSS = "VDPWR", "VGND"
 INT1, INT2, CDAC2 = "momcap_int1", "momcap_int2", "momcap_cdac2"
 
 _S = specs.load()
-DECAPS = ((14, 1), (21, 1), (5, 2), (4, 2))    # (columns, rows): the supply
+DECAPS = ((14, 1), (21, 1), (5, 2), (2, 2))    # (columns, rows): the supply
                                  # decap in pieces that fill the floorplan's gaps
 
 
@@ -77,10 +77,11 @@ def instances() -> dict[str, tuple[str, dict[str, str]]]:
     put("XP", probebuf.NAME, probebuf.PORTS, **{"in": "o1p"}, out="ua3", en="probe_en",
         ibias="ibn_probebuf")
     put("XG", clockgen.NAME, clockgen.PORTS)
+    put("XH", clockgen.CHOPGEN, clockgen.CHOPGEN_PORTS)
     for k, ib, amp, cm in ((1, "ibn_ota1", ota.NAME, cmfb.NAME),
                            (2, "ibn_ota2", modulator.OTA2, modulator.CMFB2)):
         # s{k}p is the amplifier's inverting input (modulator.py)
-        put(f"XO{k}", amp, ota.PORTS, inp=f"s{k}n", inn=f"s{k}p", outp=f"o{k}p", outn=f"o{k}n",
+        put(f"XO{k}", amp, ota.PORTS + (ota.CHOP_PORTS if k == 1 else ()), inp=f"s{k}n", inn=f"s{k}p", outp=f"o{k}p", outn=f"o{k}n",
             cmfb_ctl=f"ctl{k}", ibias=ib)
         put(f"XC{k}", cm, cmfb.PORTS, outp=f"o{k}p", outn=f"o{k}n", vbias_ref=ib, ctl=f"ctl{k}",
             phi1="p1", phi2="p2", phi1b="p1b", phi2b="p2b")
@@ -139,11 +140,11 @@ def _blocks(view):
     txt = [refs.netlist(), bias.netlist(), comparator.netlist(),
            switches_layout.netlist(1), switches_layout.netlist(2), 
            *(decap_layout.tile_netlist(*d) for d in DECAPS),
-           ota.netlist(), rename(ota.netlist(k), ota.NAME, modulator.OTA2)]
+           ota.netlist(chop=True), rename(ota.netlist(k), ota.NAME, modulator.OTA2)]
     if view == "sim":
         # the buffers as drawn: their wide devices in fingers (same total widths)
         txt += [*(buf_layout.CELLS[n]["source"]() for n in (inbuf.NAME, inbuf.MUX, probebuf.NAME)),
-                clockgen.netlist(), switches.netlist(), clockgen.antenna_netlist(),
+                clockgen.netlist(), clockgen.chopgen_netlist(), switches.netlist(), clockgen.antenna_netlist(),
                 cmfb.netlist(c["cc1"], c["ccs1"]),
                 rename(cmfb.netlist(c["cc2"], c["ccs2"]), cmfb.NAME, modulator.CMFB2),
                 _array(INT1, {"cs": c["cs1"], "ci": c["ci1"], "cdac": c["cd1"]}),
@@ -151,7 +152,7 @@ def _blocks(view):
                 _array(CDAC2, {"cdac2": c["cd2"]})]
     else:
         txt += [*(buf_layout.netlist(n) for n in (inbuf.NAME, inbuf.MUX, probebuf.NAME)),
-                clockgen_layout.netlist("clkgen"), clockgen_layout.netlist("dacsel"),
+                clockgen_layout.netlist("clkgen"), clockgen_layout.netlist(clockgen.CHOPGEN), clockgen_layout.netlist("dacsel"),
                 clockgen_layout.netlist(clockgen.ANTENNA),
                 cmfb_layout.netlist(1.0),
                 rename(cmfb_layout.netlist(k), cmfb.NAME, modulator.CMFB2),

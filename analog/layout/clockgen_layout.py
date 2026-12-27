@@ -28,13 +28,18 @@ ROWS = {
                 "Xno22", "Xno21", "Xno20"],
                ["Xad20", "Xad21", *_group("2d")], _group("2")],
     clockgen.ANTENNA: [["Xa", "Xb"]],
+    clockgen.CHOPGEN: [["Xba", "Xff"], ["Xia", "Xiq", "Xbb", "Xnb", "Xna", "Xib"]],
     "dacsel": [["Xnp", "Xbf", "Xip"], ["Xif", "Xnn", "Xin"]],
 }
+
+
+MARGIN = {clockgen.CHOPGEN: 2640}       # few cells, many nets: lanes outside the rows too
 
 
 def _source(name):
     txt = clockgen.netlist() if name == "clkgen" else \
         clockgen.antenna_netlist() if name == clockgen.ANTENNA else \
+        clockgen.chopgen_netlist() if name == clockgen.CHOPGEN else \
         switches.netlist()[switches.netlist().index(".subckt dacsel"):]
     return txt, {ln.split()[0]: ln for ln in txt.splitlines() if ln.startswith("X")}
 
@@ -51,7 +56,7 @@ def generate(name):
     assert sorted(i for r in ROWS[name] for i in r) == sorted(inst)
     lay = Layout(name)
     route(lay, [tied([inst[i] for i in r]) for r in ROWS[name]],
-          txt.split("\n")[0].split()[2:])
+          txt.split("\n")[0].split()[2:], MARGIN.get(name, 0))
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, f"{name}.gds")
     lay.write(path)

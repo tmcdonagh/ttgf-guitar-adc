@@ -82,7 +82,7 @@ DEFAULTS = dict(
     w_fu=28.0, l_fu=2.0,         # folding PMOS unit (5 uA, gm/ID ~11), on its own diode XPDF
     n_o=20,                      # output-stage PMOS source (PMOS units)
     n_leg=1,                     # bias legs (vbn, vcn, vcp, vs)
-    w_nat=10.0, l_nat=3.0, m_nat=3,   # native input pair, each (10 uA)
+    w_nat=20.0, l_nat=3.0, m_nat=2,   # native input pair, each (10 uA)
     w_pp=20.0, l_pp=1.0, m_pp=2,      # PMOS input pair, each (steered off above vs)
     w_ps=20.0, l_ps=1.0, m_ps=4,      # steering PMOS
     w_pc=100.0, l_pc=1.0,         # top PMOS cascodes
@@ -92,7 +92,8 @@ DEFAULTS = dict(
     r_nf_l=10.0, r_nf_w=1.0,     # ppolyf_u_1k source degeneration of the bottom mirror (0 = none)
     w_no=10.0, l_no=0.5,         # output NMOS driver
     w_vcn=0.4, l_vcn=2.0,        # vcn diode (NMOS, weak)
-    w_vs=4.0, l_vs=1.0,          # vs diode (NMOS): steering reference
+    m_vs=1, r_vs_l=15.0, r_vs_w=1.0,  # vs: one unit of the native pair as a diode, on a
+                                 # ppolyf_u_1k resistor (the tail's VDS): steering reference
     cc_ff=800.0,                 # Ahuja compensation cap out -> f2n (MOM)
     r_sn_l=1.0, r_sn_w=2.0,      # ppolyf_u_1k of the output snubber (0 = no snubber)
     w_sn=22.0, l_sn=5.0, m_sn=2,   # native NMOS as the snubber's capacitor
@@ -145,7 +146,8 @@ def netlist(**params) -> str:
          _m("XNL5", "pf", "vbn", "vss", "vss", N, wn, ln, p["n_leg"]),
          _m("XPDF", "pf", "pf", "vdd", "vdd", P, p["w_fu"], p["l_fu"]),
          _m("XPL4", "vs", "pb", "vdd", "vdd", P, wp, lp, p["n_leg"]),
-         _m("XNVS", "vs", "vs", "vss", "vss", N, p["w_vs"], p["l_vs"]),
+         _m("XNVS", "vs", "vs", "svs", "vss", NAT, p["w_nat"], p["l_nat"], p["m_vs"]),
+         f"XRVS svs vss vss ppolyf_u_1k r_length={p['r_vs_l']:.4g}u r_width={p['r_vs_w']:.4g}u",
          "* native input pair (gate in / out), NMOS tail",
          _m("XN1", "f1p", "out", "tn", "vss", NAT, p["w_nat"], p["l_nat"], p["m_nat"]),
          _m("XN2", "f2p", "in", "tn", "vss", NAT, p["w_nat"], p["l_nat"], p["m_nat"]),
@@ -219,10 +221,11 @@ def gate_area_um2(txt: str) -> float:
 
 def area_um2(**params) -> float:
     """Layout estimate (bias.py / ota.py model): LAYOUT_FACTOR x (gate area of inbuf + inmux
-    + the three ppolyf_u_1k resistors, body + 4 um heads), Cc as MOM (cmfb.MOM_FF_PER_UM2 x
+    + the four ppolyf_u_1k resistors, body + 4 um heads), Cc as MOM (cmfb.MOM_FF_PER_UM2 x
     MOM_FACTOR) and a guard ring."""
     import cmfb
     p = sizes(**params)
     res = p["r_vcp_w"] * (p["r_vcp_l"] + 2 * 4) + 2 * p["r_nf_w"] * (p["r_nf_l"] + 2 * 4)
+    res += p["r_vs_w"] * (p["r_vs_l"] + 2 * 4)
     mom = p["cc_ff"] / cmfb.MOM_FF_PER_UM2 * cmfb.MOM_FACTOR
     return LAYOUT_FACTOR * (gate_area_um2(netlist(**params)) + res) + mom + GUARD_RING_UM2

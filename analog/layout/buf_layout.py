@@ -54,9 +54,10 @@ CELLS = {
             "nvb": _b("NT NT / NT NT / NB NL3 / NL5 -", [0]),
             "nf": _b("NF1 NF2 / NF2 NF1 / NF1 NF2 / NF2 NF1 / NF1 NF2", [0]),
             "nc": _b("NC1 NC2~", [0]),
-            "no": _b("NO"), "nvc": _b("NVC"), "nvs": _b("NVS"), "ien": _b("IEN"),
+            "no": _b("NO"), "nvc": _b("NVC"), "ien": _b("IEN"),
             "noff": _b("SX~ SN~"),
-            "nat": _b("N1~ N2~ N2~ N1~ N1~ N2~", b="out", t="in"),
+            "nat": _b("N1~ N2~ N2~ N1~", b="out", t="in"),
+            "nvs": _b("NVS"),
             "csn": _b("CSN CSN"),
             "pp": _b("P1~ P2~ P2~ P1~", b="out", t="in"),
             "ps": _b("PS PS PS PS"),
@@ -69,10 +70,12 @@ CELLS = {
             "sb": _b("SB"), "poff": _b("IEP~ SU~ SF", [1]),
         },
         strips={"rn1": ("sn1", "vss", "r_nf"), "rn2": ("sn2", "vss", "r_nf"),
-                "rv": ("rv", "vdd", "r_vcp"), "rsn": ("csn", "out", "r_sn")},
-        regions=[("vss", "n", ["nvb", "nf", "nc", "no", "nvc", "nvs", "ien", "noff"], 1100),
-                 ("res", None, ["rn1", "rn2", "rv", "rsn"], 1100),
+                "rv": ("rv", "vdd", "r_vcp"), "rsn": ("csn", "out", "r_sn"),
+                "rvs": ("svs", "vss", "r_vs")},
+        regions=[("vss", "n", ["nvb", "nf", "nc", "no", "nvc", "ien", "noff"], 1100),
+                 ("res", None, ["rn1", "rn2", "rv", "rsn", "rvs"], 1100),
                  ("vss", "nat", ["csn"], RING_SPACE),
+                 ("vss", "nat", ["nvs"], RING_SPACE),
                  ("vss", "nat", ["nat"], NW_SPACE), ("tp", "p", ["pp", "ps"], NW_SPACE),
                  ("vdd", "p", ["pvc", "pc", "pf", "pu", "sb", "poff"], 0)],
         pins={"in": ("nat", "bottom"), "out": ("pu", "bottom"), "en": ("ien", "bottom"),
@@ -157,12 +160,12 @@ def generate(name):
         if k in c.get("sense", ()):
             d = {n: tuple(SENSE if t == "out" else t for t in v) for n, v in dev.items()}
             bars = {SENSE if n == "out" else n: side for n, side in bars.items()}
-        blocks[k] = Block(rows, d, cut, bars, dummies=False, native=k in ("nat", "csn"))
+        blocks[k] = Block(rows, d, cut, bars, dummies=False, native=k in ("nat", "csn", "nvs"))
     for k, order in c.get("order", {}).items():
         assert sorted(order) == blocks[k].nets
         blocks[k].nets = order
     size = {"r_nf": res.get("XRN1"), "r_vcp": res.get("XRV"),
-            "r_sn": res.get("XRSN")}
+            "r_sn": res.get("XRSN"), "r_vs": res.get("XRVS")}
     for k, (a, b, r) in c["strips"].items():
         blocks[k] = Strip("ppolyf_u_1k", (a, b), *size[r])
         blocks[k].pad = max(0, blocks[k].w - 1000) // 2    # band() leaves room for 1 um strips
