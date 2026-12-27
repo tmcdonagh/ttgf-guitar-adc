@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: © 2026 Thomas McDonagh
 // SPDX-License-Identifier: Apache-2.0
 //
-// codec_mult: shared serial shift-add multiplier of the codec decimator.
+// codec_mult: shared serial multiplier of the codec decimator.
 //
 // SOURCE: B7 (tt26d-guitar-pedal) src/mult.v, module `mult`, at commit
 // 1d9c5b8 (file unchanged since e7a93ec): a 17 x 12 signed-by-unsigned
@@ -15,21 +15,25 @@
 //     16384 = 2^14), and decim.v applies the coefficient sign itself
 //     (one's-complement of a plus an accumulator-init correction), so a
 //     signed b is not needed;
-//   - ra, p have no reset (both are loaded on start before any use; area).
-// The algorithm is B7's, unchanged: start (one clk) captures a into ra and
-// b into the low BW bits of p, then BW iterations, one per clk, consume b
-// LSB first:
-//   sum = p[PW-1:BW] + (p[0] ? ra : 0)          ((AW+1)-bit signed)
-//   p  <= {sum, p[BW-1:1]}                       (arithmetic shift right)
-// so the high part H = p[PW-1:BW] holds floor(a * (b mod 2^i) / 2^i) after
-// i iterations. After the BW-th, p = a * b exactly and done pulses for one
-// clk (p then holds until the next start).
+//   - p has no reset (loaded on start before any use; area), and a is not
+//     captured: the caller holds a and neg until done (area).
+//   - radix 4 (2026-12-23): B7's took one bit of b per clk (15 clk); the core's
+//     clock now skips one clk in four (codec_core.v), so this one takes two
+//     bits per clk, Booth recoded (digits -2..2: no 3a term), 8 iterations.
+//     neg = 1 gives -a * b (the digits' signs flip).
+// start (one clk) captures b into the low part of p, then NIT
+// iterations, one per clk, consume b two bits at a time, LSB first:
+//   d   = +- Booth digit of {p[1:0], q}          (q = the bit shifted out last)
+//   sum = H + d * a                              ((AW+2)-bit signed)
+//   {H, low} <= {sum, low} >>> 2
+// so after i iterations H = floor(a * (b's first i digits) / 4^i). After the
+// last, {H, low} = +-a * b exactly and done pulses for one clk (p then holds
+// until the next start).
 // Latency: start sampled at edge E0 -> done = 1 (and p final) after edge
-// E(BW); the consumer registers p at E(BW+1), and may issue the next start
+// E(NIT); the consumer registers p at E(NIT+1), and may issue the next start
 // in the same cycle (start has priority over iterating).
-// Bounds (AW = 16, BW = 15): |a| <= 32768, b <= 16384 -> |p| <= 2^29, so p
-// (PW = 31 bits signed) never wraps; H stays in [-32768, 32767] and H + a in
-// 17 bits.
+// Bounds: |d * a| <= 2^AW and |H| <= 2^(AW-1), so sum fits AW+2 bits. b is
+// unsigned and zero-extended, so its top digit is never negative (BW odd).
 
 `default_nettype none
 
@@ -40,27 +44,40 @@ module codec_mult #(
     input  wire                     clk,
     input  wire                     rst_n,
     input  wire                     start,
-    input  wire signed [AW-1:0]     a,
+    input  wire signed [AW-1:0]     a,       // hold until done
+    input  wire                     neg,     // hold until done
     input  wire        [BW-1:0]     b,
-    output reg  signed [AW+BW-1:0]  p,
+    output wire signed [AW+BW-1:0]  p,
     output reg                      done
 );
-  localparam PW = AW + BW;
-  localparam CW = $clog2(BW + 1);          // iteration counter width
-  localparam [CW-1:0] NIT = BW;
+  localparam NIT = (BW + 1) / 2;           // iterations; BW odd: the top digit is 0 or 1
+  localparam LW = 2 * NIT;                 // low part
+  localparam CW = $clog2(NIT + 1);         // iteration counter width
 
-  reg signed [AW-1:0] ra;    // captured multiplicand
+  reg signed [AW-1:0] h;     // high part
+  reg        [LW-1:0] lo;    // low part, b shifting out at the bottom
+  reg                 q;     // the bit of b shifted out last
   reg        [CW-1:0] cnt;   // iterations left (0 = idle)
 
-  wire signed [AW:0] sum = {p[PW-1], p[PW-1:BW]} + (p[0] ? {ra[AW-1], ra} : {(AW+1){1'b0}});
+  wire        sub  = neg ^ (lo[1] & ~(lo[0] & q));         // digit -2, -1
+  wire        one  = lo[0] ^ q;                            // digit +-1
+  wire        two  = (lo[1] & ~lo[0] & ~q) | (~lo[1] & lo[0] & q);   // digit +-2
+  wire [AW+1:0] mag = ({(AW+2){one}} & {{2{a[AW-1]}}, a}) |
+                      ({(AW+2){two}} & {a[AW-1], a, 1'b0});
+  wire [AW+1:0] sum = {{2{h[AW-1]}}, h} + (mag ^ {(AW+2){sub}}) + {{(AW+1){1'b0}}, sub};
 
   always @(posedge clk) begin
     if (start) begin
-      ra <= a;
-      p  <= {{AW{1'b0}}, b};
-    end else if (cnt != {CW{1'b0}})
-      p  <= {sum, p[BW-1:1]};
+      h  <= {AW{1'b0}};
+      lo <= {{(LW-BW){1'b0}}, b};
+      q  <= 1'b0;
+    end else if (cnt != {CW{1'b0}}) begin
+      h  <= sum[AW+1:2];
+      lo <= {sum[1:0], lo[LW-1:2]};
+      q  <= lo[1];
+    end
   end
+  assign p = {h[AW+BW-LW-1:0], lo};
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
@@ -69,7 +86,7 @@ module codec_mult #(
     end else begin
       done <= 1'b0;
       if (start)
-        cnt <= NIT;
+        cnt <= NIT[CW-1:0];
       else if (cnt != {CW{1'b0}}) begin
         cnt  <= cnt - 1'b1;
         done <= (cnt == {{(CW-1){1'b0}}, 1'b1});

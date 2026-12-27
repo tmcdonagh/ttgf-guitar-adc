@@ -191,7 +191,7 @@ def op_point(corner, temp, en=True, vdd=VDD_NOM):
                 v_out=float(d["v(out)"][0]), v_in=float(d["v(in)"][0]))
 
 
-# ---------------------------------------------------------------- stability, input filter
+# ---------------------------------------------------------------- stability
 def peaking_db(corner, temp, u, vdd=VDD_NOM):
     """Highest gain [dB] of the buffer over 1 MHz-1 GHz at input VCM + u, into inbuf.cl_ff."""
     L = _head() + [f"Vin in 0 dc {{vdd/2+{u}}} ac 1", "Xi vdd 0 in out vcm en gsel ib inbuf",
@@ -205,16 +205,6 @@ def peaking_grid():
     u = S["inbuf.guitar_vpk"]
     pts = [(c, t, k * u) for c, t in GRID for k in (-1, 0, 1)]
     return dict(zip(pts, _pmap(lambda p: peaking_db(*p), pts)))
-
-
-def filter_point(corner, temp, u, vdd=VDD_NOM):
-    """(resistance [ohm], capacitance [F]) of infilt at input VCM + u, from its AC response."""
-    f = 1e6
-    L = [inbuf.filter_netlist(), f"Vi in 0 dc {{vdd/2+{u}}} ac 1", "Xf 0 in out infilt",
-         f".ac lin 1 {f:g} {f:g}", ".save i(vi) v(out)"]
-    d = run("\n".join(L) + "\n", corner=corner, temp=temp, vdd=vdd)
-    i, v = -d["i(vi)"][0], d["v(out)"][0]
-    return float(((1 - v) / i).real), float((i / v).imag / (2 * np.pi * f))
 
 
 # ---------------------------------------------------------------- mux
@@ -350,19 +340,6 @@ def test_inbuf_does_not_ring():
     """A supply kick from the digital core must die out before the sampling instant."""
     lim = S["inbuf.peaking_db_max"]
     bad = {p: v for p, v in peaking_grid().items() if v > lim}
-    assert not bad, bad
-
-
-@pytest.mark.slow
-def test_input_filter():
-    """infilt keeps its time constant and adds little noise over corners and input level."""
-    lo, hi = S["inbuf.flt_tau_ns_min"], S["inbuf.flt_r_ohm_max"]
-    u = S["inbuf.guitar_vpk"]
-    pts = [(c, t, k * u) for c, t in GRID for k in (-1, 0, 1)]
-    g = dict(zip(pts, _pmap(lambda p: filter_point(*p), pts)))
-    print("R", min(r for r, _ in g.values()), max(r for r, _ in g.values()),
-          "tau ns", min(r * c for r, c in g.values()) * 1e9, max(r * c for r, c in g.values()) * 1e9)
-    bad = {p: (r, c) for p, (r, c) in g.items() if r * c * 1e9 < lo or r > hi}
     assert not bad, bad
 
 

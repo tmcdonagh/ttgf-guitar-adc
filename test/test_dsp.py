@@ -85,11 +85,11 @@ async def test_decim_bit_exact(dut):
                   f"runner busy <= {busy} clk/frame, scheduler errors {errs}")
     assert errs == 0, f"{errs} decim scheduler overruns"
     assert busy <= DECIM_BUDGET_CLK, f"runner busy {busy} clk > {DECIM_BUDGET_CLK}"
-    assert lat < 512, f"latency {lat} clk"
+    assert lat < DECIM_BUDGET_CLK, f"latency {lat} clk"
 
 
-# decim.v cycle budget: the job runner must finish within one 512-clk frame
-DECIM_BUDGET_CLK = 512
+# decim.v cycle budget: the job runner must finish within one 384-clk frame
+DECIM_BUDGET_CLK = 384
 
 
 @cocotb.test()

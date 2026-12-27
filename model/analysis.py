@@ -59,6 +59,26 @@ def snr_db_pcm(samples, f0, fs, band=(20, 15000)):
     return float(_snr(samples, f0, fs, band))
 
 
+def sinad_db_coherent(samples, f0, fs, band=(20, 15000)):
+    """SINAD (dB) of a short coherent PCM record: rectangular window, signal = the one bin of f0.
+
+    snr_db_pcm counts +-SIG_HALF_WIDTH bins around f0 as signal. In a short record the 2nd and
+    3rd harmonics fall inside that (64 samples, f0 in bin 3: bins 6 and 9) and are not seen.
+    Needs an integer number of cycles, and the PCM's out-of-band noise already filtered.
+    """
+    x = np.asarray(samples, dtype=np.float64)
+    n = len(x)
+    k = f0 * n / fs
+    if abs(k - round(k)) > 1e-6:
+        raise ValueError(f"f0={f0} Hz is not an FFT bin centre for n={n} at fs={fs}")
+    k = int(round(k))
+    p = np.abs(np.fft.rfft(x - x.mean())) ** 2
+    f = np.arange(len(p)) * fs / n
+    noise = (f >= band[0]) & (f <= band[1])
+    noise[[0, k]] = False
+    return float(10 * np.log10(p[k] / p[noise].sum()))
+
+
 def snr_db(bits, f0, fs, band=(20, 15000)):
     """SNR (dB) of a 1-bit stream at fs*128 after an ideal brick-wall
     low-pass at band[1] (i.e. only FFT bins inside `band` are counted).

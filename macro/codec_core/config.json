@@ -6,6 +6,7 @@
     "dir::../../src/i2s_slave.v",
     "dir::../../src/mult.v"
   ],
+  "VERILOG_DEFINES": ["CODEC_ICG"],
   "CLOCK_PORT": "clk",
   "CLOCK_PERIOD": 40.69,
   "FP_SIZING": "absolute",

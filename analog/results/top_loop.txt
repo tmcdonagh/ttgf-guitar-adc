@@ -1,0 +1,8 @@
+# The whole analog macro with its drawn wiring: -6 dBFS tone at ua[0]
+# (analog/sim/top_loop.py; simulation, not silicon). kT/C noise on, transistor noise off.
+# kick: the digital core's supply current, through the supply path of docs/supply-model.md.
+# One record scatters by 0.7 dB (1 sigma) at 128 samples and 0.9 dB at 64.
+corner   degC   VDD  kick  samples   SNDR dB  |x1| max V  CM1 err mV  sim h
+typical     27  3.3   yes       64     86.94     1.147       2.1     21.9
+ff         -40  3.3   yes       64     81.41     1.176      47.1     21.5
+ss         125  3.0   yes       64     83.81     1.111       6.8     20.5

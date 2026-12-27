@@ -55,9 +55,9 @@ loop:                    # 2nd-order 1-bit FD SC modulator, separate Cdac
   # scatter of the DIFFERENCE of two independent realizations (sqrt 2 x the per-run std),
   # from the behavioural twin at the same record and noise setting, 16 seeds
   # (test_loop.sigma_diff_twin; test_sigma_diff_specs checks these values):
-  clkgen_sigma_diff_db: 1.6 # 128 samples, noise off (+ a 1 nF kT/C dither, far below the
-                         # quantization noise, only to decorrelate the seeds): 1.59 dB
-  cm_sigma_diff_db: 1.5  # 256 samples, kT/C on (arch_noise_params, ota=False): 1.52 dB
+  clkgen_sigma_diff_db: 1.1 # 128 samples, noise off (+ a 1 nF kT/C dither, far below the
+                         # quantization noise, only to decorrelate the seeds): 1.11 dB
+  cm_sigma_diff_db: 0.8  # 256 samples, kT/C on (arch_noise_params, ota=False): 0.76 dB
   pair_peak_tol_v: 0.05  # R25 co-metric: max |x1|, max |x2| (diff, at the stored points)
                          # of a pair agree within this (reltol pair: 8 / 1.5 mV apart)
   pair_mean_tol_v: 0.005 # ...and mean x1, mean x2 within this (reltol pair: < 0.2 mV)
@@ -267,8 +267,6 @@ inbuf:                   # guitar input buffer, ua[0] -> modulator +input
   leak_na_max: 1         # input leakage at 125 C (1 Mohm external bias)
   peaking_db_max: 3      # closed-loop gain above 0 dB, any corner: the digital core's supply kick
                          # makes a buffer that peaks more (10 dB before the snubber) ring for > 20 ns
-  flt_tau_ns_min: 15     # infilt R x C: holds the input to the chip's ground through a kick (~3 ns)
-  flt_r_ohm_max: 35000   # infilt R: its noise (3.0 uV in 20 Hz-15 kHz) stays small beside noise_uvrms_max
   settle_pct: 0.1        # Cs kick in the sampling phase
   settle_ns_max: 66.9    # Task 9 (R21 method): the sampling window is p1 AND p1d both
                          # conducting (input TG on p1d, bottom plate on p1; the sample is taken

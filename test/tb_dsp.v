@@ -4,7 +4,7 @@
 // DSP bench (test_dsp.py). The clock, mod_ce (= clk/4) and the stimulus run
 // in Verilog for speed; cocotb only sets the file names / mode, pulses
 // `go` and waits for `done`.
-//  decim  : one bit per mod_ce from DSP_BITS_IN ('0'/'1' chars); every
+//  decim  : one bit per dec_ce (every 3 clk) from DSP_BITS_IN ('0'/'1' chars); every
 //           sample_valid writes "<hex sample> <clip>" to DSP_DECIM_OUT.
 //  dac_dsm: sample_load every 512 clk (first at clk `load_at` after go),
 //           samples from DSP_PCM_IN (hex lines); bit_out is recorded at
@@ -37,10 +37,15 @@ module tb_dsp ();
   end
 
   // ---------------- decimator ----------------
+  // its mod_ce comes every 3 clk (codec_core's gated clock), the DAC's every 4
+  reg  [1:0]  d3 = 2'd0;
+  wire        dec_ce  = running && (d3 == 2'd0);
+  wire        dec_pre = (d3 == 2'd2) || (!running && armed && pre_ce);
+  always @(posedge clk) d3 <= !running ? 2'd0 : (d3 == 2'd2) ? 2'd0 : d3 + 2'd1;
   reg         bit_in = 1'b0;
   wire [15:0] sample;
   wire        sample_valid, clip;
-  decim u_decim (.clk(clk), .rst_n(rst_n), .mod_ce(mod_ce), .bit_in(bit_in),
+  decim u_decim (.clk(clk), .rst_n(rst_n), .mod_ce(dec_ce), .bit_in(bit_in),
                  .sample(sample), .sample_valid(sample_valid), .clip(clip));
 
   // ---------------- DAC ----------------
@@ -92,7 +97,7 @@ module tb_dsp ();
 
   // decimator stimulus: next bit on the cycle of each mod_ce
   always @(posedge clk) begin
-    if (armed && decim_on && !bits_eof && pre_ce) begin
+    if (armed && decim_on && !bits_eof && dec_pre) begin
       c = $fgetc(fbits);
       if (c < 0) bits_eof = 1'b1;
       else bit_in <= (c == "1");
@@ -129,10 +134,10 @@ module tb_dsp ();
     end
   end
 
-  // decimator timing (test_decim_bit_exact): lat = clk from the mod_ce of
+  // decimator timing (test_decim_bit_exact): lat = clk from the dec_ce of
   // bit 128n+127 (the bit that completes output n) to its sample_valid;
   // busy = clk the job runner is not idle between two sample_valids (the
-  // per-frame cycle budget, <= 512); lat_max / busy_max are the maxima.
+  // per-frame cycle budget, <= 384); lat_max / busy_max are the maxima.
   reg [31:0] nce = 0, lat = 0, lat_max = 0, busy = 0, busy_max = 0;
   reg        lat_on = 1'b0, seen_valid = 1'b0;
   always @(posedge clk) begin
@@ -140,9 +145,9 @@ module tb_dsp ();
       nce <= 0; lat <= 0; lat_max <= 0; busy <= 0; busy_max <= 0;
       lat_on <= 1'b0; seen_valid <= 1'b0;
     end else if (running && decim_on) begin
-      if (mod_ce) nce <= nce + 1;
-      lat  <= (mod_ce && nce[6:0] == 7'd127) ? 32'd0 : lat + 1;
-      if (mod_ce && nce[6:0] == 7'd127) lat_on <= 1'b1;
+      if (dec_ce) nce <= nce + 1;
+      lat  <= (dec_ce && nce[6:0] == 7'd127) ? 32'd0 : lat + 1;
+      if (dec_ce && nce[6:0] == 7'd127) lat_on <= 1'b1;
       busy <= sample_valid ? 32'd0 : busy + (u_decim.st != 2'd0);
       if (sample_valid) begin
         seen_valid <= 1'b1;

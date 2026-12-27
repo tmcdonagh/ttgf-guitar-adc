@@ -9,7 +9,8 @@
 //    BCLK RISING edge (the edge B7 samples on): sdin is sampled there
 //    (through the same delay as bclk), and sdout is launched there with
 //    the bit the master will sample at its NEXT rising edge, 8 clk later.
-//    That leaves ~4-5 clk of round-trip margin (pad, wire, synchronizer).
+//    That leaves ~3-5 clk of round-trip margin (pad, wire, synchronizer; clk is
+//    codec_core's gated clock, which skips one cycle in four).
 //  - An LRCLK edge may land up to +-2 clk away from the BCLK falling edge
 //    it belongs to: the slot counter advances on BCLK rises only, and an
 //    LRCLK edge seen since the previous rise restarts it at slot 0.

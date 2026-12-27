@@ -440,8 +440,7 @@ def _write_results(path, png):
           f"network), ideal phases at the R16 maxima unless noted; reltol {L.RELTOL:g} (R23)",
           f"# records (R20): typical {N_TYP}, corners / CM / idle {N_SHORT}, clkgen {N_CLK} "
           f"output samples (+{L.N_LEAD} lead); SNDR 1-sigma scatter (behavioural twin): "
-          "0.3 dB at 1024, 0.9 dB at 256, 1.3 dB at 128 (8 seeds; 16 seeds give ~1.1 at 256 and "
-          "128); paired-delta sigma_diff (R25, 16 seeds): "
+          "0.4 dB at 1024, 0.5 dB at 256, 0.7 dB at 128 (32 seeds); paired-delta sigma_diff (R25, 16 seeds): "
           f"clkgen {S['loop.clkgen_sigma_diff_db']} dB, CM {S['loop.cm_sigma_diff_db']} dB",
           f"# all-in (R15/R22, binding, CONSERVATIVE): SNDR + g x OTA1 measured in-band noise "
           f"(g = {noise_gain():.2f}) + folded OTA1 thermal ({ota1_folded_v(27) * 1e6:.1f} uV at "

@@ -202,29 +202,6 @@ def mux_netlist() -> str:
     return "\n".join(L) + "\n"
 
 
-FLT = "infilt"
-FLT_PORTS = ("vss", "in", "out")
-FILTER = dict(r_n=2, r_w=1.0, r_l=9.5, c_w=9.0, c_l=5.0, c_m=12)
-
-
-def filter_netlist(**params) -> str:
-    """`.subckt infilt vss in out`: RC low-pass between the pad and inbuf's gates. The chip's
-    ground bounces against the board's at every clk edge, and the guitar is referred to the
-    board; the capacitor (native NMOS, channel to vss) holds the buffer's input to the chip's
-    ground meanwhile. r_n strips of ppolyf_u_1k in series, about 20 kohm."""
-    unknown = set(params) - set(FILTER)
-    if unknown:
-        raise TypeError(f"unknown infilt params {sorted(unknown)}")
-    p = {**FILTER, **params}
-    node = ["in", *(f"r{i}" for i in range(1, p["r_n"])), "out"]
-    L = [f".subckt {FLT} " + " ".join(FLT_PORTS),
-         *(f"XR{i} {a} {b} vss ppolyf_u_1k r_length={p['r_l']:.4g}u r_width={p['r_w']:.4g}u"
-           for i, (a, b) in enumerate(zip(node, node[1:]), 1)),
-         _m("XC", "vss", "out", "vss", "vss", "nfet_06v0_nvt", p["c_w"], p["c_l"], p["c_m"]),
-         f".ends {FLT}"]
-    return "\n".join(L) + "\n"
-
-
 GUARD_RING_UM2 = 500.0
 LAYOUT_FACTOR = 2.5
 

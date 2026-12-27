@@ -16,13 +16,16 @@ simulated after layout. Values are the worst of the simulated corners unless not
 - The blocks are placed and wired into one macro, which passes DRC and LVS, and sits in the tile
   next to the digital core ([floorplan](../analog/results/floorplan.png)).
 - The complete modulator loop meets its limit in all nine simulated corners, on schematic
-  netlists, not extracted ones. Runs with the drawn wiring are under way.
-- Two problems found with the real clock generator and the digital core's noise are fixed in
-  the design ([clock](#the-real-clock-generator), [noise](#noise-from-the-digital-core)). The
-  fixes are checked with short simulations; full-length runs are under way.
-- **The design is frozen** (2026-12-21): only fixes for real failures from here on.
-- **Not ready to submit** until those runs are in. The supply wiring outside the tile is
-  assumed, and the noise result depends on it.
+  netlists with ideal clocks, not extracted ones.
+- With the drawn wiring, the real clock generator and the digital core's noise, the previous version
+  missed its limits. It is fixed ([below](#noise-from-the-digital-core)): short tests put all seven
+  simulated corners above the limit, and full-length runs of three of them agree. **The margin is
+  thin**: with amplifier noise added, about 0.5 dB at typical and 0.7 dB at ff, -40 °C, less than
+  the 0.9 dB scatter of one run.
+- An earlier version of this page gave whole-macro results that were 4 to 12 dB too good: the score
+  of these short records left out the 2nd and 3rd harmonic. Corrected 2026-12-23.
+- **The design is frozen** (2026-12-21): only fixes for real failures. The change of 2026-12-23 is one.
+- **Not submitted.** The supply wiring outside the tile is derived from Tiny Tapeout's public files, not measured ([supply model](supply-model.md)).
 
 ## Modulator loop (`dsm`)
 
@@ -32,28 +35,28 @@ Transistor-level, 1 kHz at -6 dBFS, noise on, ideal clock phases.
 | Corner | SNDR | All-in | Limit |
 |---|---|---|---|
 | typical, 27 °C (1024 samples) | 88.1 dB | 85.1 dB | 84 dB |
-| ff, 27 °C | 87.7 dB | 84.9 dB | 80 dB |
-| ss, 27 °C | 88.0 dB | 85.0 dB | 80 dB |
-| fs, 27 °C | 88.7 dB | 85.3 dB | 80 dB |
-| sf, 27 °C | 88.4 dB | 85.3 dB | 80 dB |
-| ss, -40 °C | 89.8 dB | 86.4 dB | 80 dB |
-| ss, 125 °C | 87.5 dB | 84.2 dB | 80 dB |
-| ff, -40 °C | 87.2 dB | 85.0 dB | 80 dB |
-| ff, 125 °C | 88.7 dB | 84.7 dB | 80 dB |
+| ff, 27 °C | 87.8 dB | 84.9 dB | 80 dB |
+| ss, 27 °C | 88.6 dB | 85.3 dB | 80 dB |
+| fs, 27 °C | 88.5 dB | 85.2 dB | 80 dB |
+| sf, 27 °C | 88.6 dB | 85.4 dB | 80 dB |
+| ss, -40 °C | 89.0 dB | 86.0 dB | 80 dB |
+| ss, 125 °C | 87.6 dB | 84.2 dB | 80 dB |
+| ff, -40 °C | 86.9 dB | 84.9 dB | 80 dB |
+| ff, 125 °C | 87.4 dB | 84.2 dB | 80 dB |
 
-The corners use 256 output samples each, so one SNDR value scatters by about 0.9 dB
+The corners use 256 output samples each, so one SNDR value scatters by about 0.5 dB
 (1 sigma); differences between corners of that size mean nothing.
 
 Other loop checks (typical, schematic netlists):
 
 | Check | Result | Limit |
 |---|---|---|
-| input common-mode offset +200 mV | -0.8 dB SNDR | ≤ 4 dB loss |
-| input common-mode offset -200 mV | -1.7 dB SNDR | ≤ 4 dB loss |
+| input common-mode offset +200 mV | -0.8 dB SNDR | ≤ 2.6 dB loss |
+| input common-mode offset -200 mV | -0.4 dB SNDR | ≤ 2.6 dB loss |
 | recovery, integrators forced to the rails as common mode | 1.5 µs | 20 µs |
 | recovery, integrators forced to opposite rails | 4.2 µs | 20 µs |
 | recovery after a +3 dBFS input | 6.3 µs | 20 µs |
-| real clock generator instead of ideal phases | old generator: -6.8 dB SNDR, failed; new one: rerun pending ² | ≤ 4.2 dB loss |
+| real clock generator instead of ideal phases | old generator: -8.9 dB SNDR, failed; new one: see ² | ≤ 3.2 dB loss |
 | idle tones at zero input, largest in-band bin | -104.9 dBFS | -100 dBFS |
 
 ² See [the real clock generator](#the-real-clock-generator).
@@ -76,37 +79,55 @@ short runs that include the wiring's load on the clocks:
 
 ### Noise from the digital core
 
-The digital core draws its supply current in pulses of about 1 ns: 78 pC at every rising and
-45 pC at every falling clock edge, from a transistor-level simulation of the whole core
-(`analog/sim/core_current.csv`). Through 1 Ω + 1 nH in each supply rail, which is **assumed**,
-the tile's supply bounces by about 0.4 V. In the first design that caused strong distortion.
+The digital core draws its supply current in pulses of about 1 ns: 82 pC at a rising and 48 pC at
+a falling clock edge, from a transistor-level simulation of the whole core
+(`analog/sim/core_current.csv`). Through the [supply path](supply-model.md) each pulse shakes the
+tile's supply and its ground, and the input buffer needs 10-20 ns to calm down.
 
-What was wrong, and the fix:
+What keeps this out of the signal:
 
-- The loop took its input sample 4.5 ns after a clock edge. `mod_clk` now changes on falling
-  clock edges, where the pulse is smaller, and two delay cells in `clkgen` move the sample
-  further away from it.
-- The input buffer rang at 150-220 MHz for more than 20 ns after each pulse (up to 18 dB of
-  peaking). A snubber at its output, a larger Miller capacitor and shorter cascodes damp it. The
-  new limit is `inbuf.peaking_db_max`.
-- The guitar refers to the board's ground, which the chip's ground bounces against. A small RC
-  filter at the input ([infilt](../analog/xschem/png/infilt.png), 20 kΩ and 1.2 pF) keeps the buffer's
-  input steady meanwhile. It is about 6 MHz wide, so it does nothing to the sound.
+- **A quiet cycle.** The core's clock skips one cycle in four, the one around each input sample
+  (`src/codec_core.v`). 2.7 and 2.2 pC are left of the two pulses there, from four flip-flops and
+  the clock buffers in front of the gate.
+- **A damped input buffer.** It used to ring at 150-220 MHz with up to 18 dB of peaking. A snubber
+  at its output, a larger Miller capacitor and shorter cascodes hold it under
+  `inbuf.peaking_db_max`.
+- `mod_clk` changes on falling clock edges, and two delay cells in `clkgen` move the sample further
+  away from its own edge.
 
-Largest harmonic (2nd or 3rd) at the full ±0.9 V input, from short runs of the wired macro with four input
-levels. The method itself resolves about -80 dBc:
+An RC filter at the input (2026-12-21) was removed again: it added 2nd harmonic of its own, -81 dBc
+against -91 dBc without it (typical, core's noise off). How it did that is not known.
 
-| Corner | First design | Now |
-|---|---|---|
-| typical, 27 °C | -59 dBc | -77 dBc |
-| ff, -40 °C | - | -87 dBc |
-| ff, 125 °C | - | -78 dBc |
-| ss, 125 °C | - | -87 dBc |
-| ss, -40 °C | - | -80 dBc |
+Staircase test: the wired macro with the real clock generator, nine input levels over the range of a
+-6 dBFS tone, 18 bits each. "All-in" adds the noise of the modulator loop above:
 
-It depends on the assumed supply wiring. With 0.3 nH and 0.5 Ω the result is -82 to -83 dBc.
-With 2 nH it is -71 dBc (typical) and -66 dBc (ff, -40 °C), with 3 nH -67 and -61 dBc.
-(These came from versions just before the last clock and buffer changes.)
+| Corner | Harmonics 2-5 | All-in | Limit |
+|---|---|---|---|
+| typical, 27 °C, 3.3 V | -94.0 dBc | 84.6 dB | 84 dB |
+| ff, 27 °C, 3.6 V | -85.2 dBc | 82.0 dB | 80 dB |
+| ff, -40 °C, 3.3 V | -86.3 dBc | 82.5 dB | 80 dB |
+| ff, -40 °C, 3.6 V | -83.8 dBc | 81.3 dB | 80 dB |
+| ff, 125 °C, 3.6 V | -87.6 dBc | 82.6 dB | 80 dB |
+| ss, -40 °C, 3.0 V | -87.6 dBc | 83.7 dB | 80 dB |
+| ss, 125 °C, 3.0 V | -90.2 dBc | 83.2 dB | 80 dB |
+
+With the same supply path the previous version gives -72 dBc (typical) and -68 dBc (ff, -40 °C), and
+without its input filter -63 and -59 dBc.
+
+Full-length runs of the same macro: a -6 dBFS tone, 64 output samples, the core's noise on
+([top_loop.txt](../analog/results/top_loop.txt)). The simulation leaves amplifier noise out;
+"all-in" is an estimate that adds it from the modulator loop above. One run scatters by 0.9 dB
+(1 sigma):
+
+| Corner | SNDR | All-in | Limit |
+|---|---|---|---|
+| typical, 27 °C, 3.3 V | 86.9 dB | 84.5 dB | 84 dB |
+| ff, -40 °C, 3.3 V | 81.4 dB | 80.7 dB | 80 dB |
+| ss, 125 °C, 3.0 V | 83.8 dB | 82.1 dB | 80 dB |
+
+The worst corner of the staircase test, ff, -40 °C at 3.6 V, has no full-length run. The previous
+version gave 76.0 dB (typical) and 75.3 dB (ff, -40 °C, 3.6 V) before amplifier noise, with an
+assumed supply path of 1 Ω + 1 nH per rail.
 
 Schematic: [dsm](../analog/xschem/png/dsm.png). `Cp` is the wiring
 capacitance assumed at the amplifier inputs, `Rdc` only helps the simulator start;
@@ -174,7 +195,6 @@ Drawn area of each block on its own, in µm².
 | CMFB, both | 1,971 | 2,500 |
 | OTA2 | 1,917 | 2,000 |
 | clock generator | 2,126 | 2,500 |
-| input filter | 1,209 | - |
 | switch banks + DAC select | 1,146 | 3,000 |
 | comparator | 552 | 1,500 |
 | **sum of the blocks** | **57,610** | 66,500 |
@@ -191,10 +211,11 @@ In rough order of importance.
 2. **The clock window has little margin**: 67.47 ns drawn against 67.4 ns at ss
    125 °C (R28), and the gap between phases 1.58 ns against 1.5 ns at ff -40 °C. The load on each
    phase must stay under the assumed 200 fF.
-3. **Noise from the digital core.** Fixed in short simulations, see
-   [above](#noise-from-the-digital-core), but the result depends on the supply's resistance and
-   inductance outside the tile, which are assumed (1 Ω, 1 nH per rail). Tiny Tapeout's real
-   values for a GF180 analog tile are the open question.
+3. **Noise from the digital core.** Fixed in simulation, see [above](#noise-from-the-digital-core),
+   with little margin. The supply path outside the tile is derived from public files, not
+   measured ([supply model](supply-model.md)). At ff, -40 °C this noise also moves the integrators'
+   common mode, by 44 mV (first) and 28 mV (second) at 3.3 V; without it both stay within 3 mV. The
+   offset is steady and its effect is in the results above. How it arises is not known.
 4. **Voltage drops in shared wires.** The input buffer lost 13 dB of distortion
    margin until its output got a separate sense wire. Supplies, references and
    outputs need the same care at the top level.
@@ -206,8 +227,8 @@ In rough order of importance.
    supply-rejection numbers do not hold.
 8. **Long input wire.** The wire from pin `ua[0]` to the input gates needs the
    antenna check.
-9. **Whole-macro tone runs are still running** (`analog/sim/top_loop.py`, the drawn wiring, the
-   real clock generator and the digital core's current; about a day). The tile passes the Tiny
+9. **Whole-macro tone runs cover three corners only** (`analog/sim/top_loop.py`; a run takes about
+   a day). The tile passes the Tiny
    Tapeout precheck and top-level LVS.
 
 ## Schematics

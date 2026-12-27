@@ -3,9 +3,12 @@
 //
 // decim: codec ADC decimator, bit-exact with model/decimator.py `decimate`.
 //
-// One modulator bit per mod_ce (clk/4, 6.144 MHz at MCLK 24.576 MHz; bit 1
-// = +1, bit 0 = -1); one int16 `sample` per 128 mod_ce, flagged by a
-// one-clk `sample_valid`.
+// One modulator bit per mod_ce (6.144 MHz; bit 1 = +1, bit 0 = -1); one int16
+// `sample` per 128 mod_ce, flagged by a one-clk `sample_valid`.
+//
+// clk here is codec_core's gated clock: 24.576 MHz with every 4th cycle
+// skipped, so mod_ce comes every 3 clk and an output frame has 384 clk. All
+// clk counts below are cycles of this clock.
 //
 //   CIC3, R = 32, 17-bit wrapping integrators/combs, zero-initialised, the
 //   32nd input of each block kept, output saturated to int16 (cic_out).
@@ -18,8 +21,8 @@
 //   with no stage saturating).
 //
 // Latency: the bit that completes output n is bit 128n+127; sample_valid
-// for it follows that bit's mod_ce by at most ~345 clk (HB2 job end, see
-// budget; 338 measured by test_dsp). Output n of the RTL is output n of
+// for it follows that bit's mod_ce by at most ~240 clk (HB2 job end, see
+// budget; 229 measured by test_dsp). Output n of the RTL is output n of
 // decimate() (no extra delay samples); GROUP_DELAY_SAMPLES (7) is the
 // filters' own linear-phase delay.
 //
@@ -30,7 +33,7 @@
 //   - the three combs run one subtraction per clk (cic_ev, cs1, cs2), so
 //     cic_out is loaded 2 clk after cic_ev;
 //   - an operand stage (ms_r, ma_r, mb_r) between the op decision and the
-//     multiplier: +1 clk per job (the slot stays 17 clk, see scnt).
+//     multiplier: +1 clk per job (inside the 11-clk slot, see scnt).
 // Net: CIC outputs +3 clk, each job +1 clk; arithmetic unchanged.
 //
 // ---- Storage (area, ruling R11) -----------------------------------------
@@ -48,36 +51,31 @@
 // so symmetric pairs are NOT pre-added (that needs a W:1 partner mux per
 // ring); every non-zero tap is its own multiply. Zero taps are skipped.
 //
-// ---- Multiplies and cycle budget (per 512-clk output frame) ---------------
-// One codec_mult (16-bit signed data x 15-bit unsigned |coef|, 15 clk) does
-// every product. A slot is 17 clk: start decision, operand register, 15
-// iterations, and the next start decision right after (no idle); the
-// accumulate on `done` overlaps the next start decision. Slots are 17 clk so that
+// ---- Multiplies and cycle budget (per 384-clk output frame) ---------------
+// One codec_mult (16-bit signed data x 15-bit unsigned |coef|, 8 clk) does
+// every product. A slot is 11 clk: start decision, operand register, 8
+// iterations, accumulate on `done`. Slots are 11 clk so that
 // consecutive slots see consecutive-but-different ages in r[0]:
-// 17 mod 6 = 5 and 17 mod 10 = 7 are coprime to the ring length, so 6 (10)
+// 11 mod 6 = 5 and 11 mod 10 = 1 are coprime to the ring length, so 6 (10)
 // back-to-back slots visit every word of the odd ring exactly once; the
 // coefficient follows the age that is in r[0] at start.
-// A negative coefficient multiplies ~x = -x-1 by |c| (16 XORs instead of a
-// negator/subtractor); the -|c| error per such product is a constant that is
-// pre-loaded in the accumulator together with the 2^14 rounding term:
-//   ACC0_HB1 = 2^14 + 2*1781         = 19946
-//   ACC0_HB2 = 2^14 + 2*(368+2757)  = 22634
+// The multiplier takes |c| and its sign. The accumulator starts at 2^14, the
+// rounding term.
 // Job HB1 (twice per frame): 1 centre (waits <= 2 clk for x[m-5] in r[0])
-//   + 6 side taps = 7 slots = 119 clk, + 1 (start) + <= 10 (insert the
+//   + 6 side taps = 7 slots = 77 clk, + 1 (start) + <= 10 (insert the
 //   result into the HB2 ring when its oldest word is in r[0])
-//   + 1 (operand stage)                                         <= 133 clk
+//                                                               <=  90 clk
 // Job HB2 (once per frame): 1 centre (waits <= 4) + 10 side taps
-//   = 11 slots = 187 clk, + 2 + 1 (operand stage)               <= 194 clk
-// Total <= 133 + 133 + 194 = 460 of 512 clk (90 %), 25 multiplies/frame
-// (test_dsp measures the runner busy <= 449 clk per frame on the riff).
-// Timeline (t = clk after CIC output 3 of the frame, i.e. bit 128n+127 + 6;
-// the times below are pre-pipelining, each job now ends 1 clk later):
-//   0..~138 job HB1 (output -> HB2 odd ring), ~139..~332 job HB2 (sample),
-//   ~333..~460 job HB1 of the CIC output at t=256 (-> HB2 even ring).
+//   = 11 slots = 121 clk, + 2                                   <= 127 clk
+// Total <= 90 + 90 + 127 = 307 of 384 clk (80 %), 25 multiplies/frame
+// (test_dsp measures the runner busy <= 298 clk per frame on the riff).
+// Timeline (t = clk after CIC output 3 of the frame, i.e. bit 128n+127 + 6):
+//   0..~96 job HB1 (output -> HB2 odd ring), ~97..~224 job HB2 (sample),
+//   ~225..~315 job HB1 of the CIC output at t=192 (-> HB2 even ring).
 //   The centre op is always the first op of a job, so the even-ring inserts
-//   (CIC outputs at t=128, 384) never disturb a job; HB2 has priority over a
+//   (CIC outputs at t=96, 288) never disturb a job; HB2 has priority over a
 //   pending HB1 job (the HB1 result would otherwise overwrite HB2's centre).
-//   Worst case the last HB1 job ends ~52 clk before the next frame starts.
+//   Worst case the last HB1 job ends ~65 clk before the next frame starts.
 
 `default_nettype none
 
@@ -112,9 +110,9 @@ endmodule
 module decim (
     input  wire        clk,
     input  wire        rst_n,
-    input  wire        mod_ce,      // period must be exactly 4 clk (fixed clk/4
-                                    // divider in the top): the CIC strobes and
-                                    // the HB cycle budget assume it
+    input  wire        mod_ce,      // period must be exactly 3 clk (see the top's
+                                    // clock gate): the CIC strobes and the HB
+                                    // cycle budget assume it
     input  wire        bit_in,
     output reg  [15:0] sample,
     output reg         sample_valid,
@@ -140,8 +138,8 @@ module decim (
   // the same values as an unpipelined comb (i3, c1 = t1, c2 = t2).
   wire signed [16:0] c3 = t2 - d3;
   wire               cic_sat = c3[16] ^ c3[15];
-  // ce4 is the next mod_ce cycle: cnt already counts this bit, not the next
-  wire               cic_ev  = ce4 && (cnt[4:0] == 5'd0);   // after bit 32j+31
+  // ce4 is the cycle after the next mod_ce: cnt already counts the next bit too
+  wire               cic_ev  = ce4 && (cnt[4:0] == 5'd1);   // after bit 32j+31
   wire               cic_odd = !cnt[5];                     // j odd
 
   // ---------------- rings ----------------
@@ -171,9 +169,10 @@ module decim (
   reg               stage;            // 0 = HB1, 1 = HB2
   reg        [3:0]  opn;              // ops started in this job
   reg               rdy;              // may start the next op
-  reg        [4:0]  scnt;             // clk left in the current slot
+  reg        [3:0]  scnt;             // clk left in the current slot
   reg               ms_r;             // registered mstart (multiplier start)
-  reg        [15:0] ma_r;             // registered operand, no reset
+  reg        [15:0] ma_r;             // operand, held for the whole multiply, no reset
+  reg               mn_r;             // sign of its coefficient, likewise
   reg        [14:0] mb_r;             // registered |coefficient|, no reset
   reg               pend1, pend2;     // job waiting
   reg               h1par;            // parity of the next HB1 output
@@ -212,16 +211,17 @@ module decim (
   wire               mdone;
   // Operand stage (timing at 24.576 MHz): the op decision, operand mux and
   // coefficient decode of cycle c are registered and start the multiplier
-  // in cycle c + 1, so mstart no longer drives the 47 multiplier load
-  // muxes. done is one clk later than without this stage; scnt keeps the
-  // slot at 17 clk (rdy rises in cycle c + 17, as before), so the ring-age
-  // walk of the slots is unchanged; only the job end moves 1 clk.
+  // in cycle c + 1, so mstart does not drive the multiplier's load
+  // muxes. scnt keeps the slot at 11 clk (rdy rises in cycle c + 11).
   always @(posedge clk) begin
-    ma_r <= xsel ^ {16{cneg}};
+    if (mstart) begin
+      ma_r <= xsel;
+      mn_r <= cneg;
+    end
     mb_r <= cmag;
   end
   codec_mult #(.AW(16), .BW(15)) u_mult (
-      .clk(clk), .rst_n(rst_n), .start(ms_r), .a(ma_r),
+      .clk(clk), .rst_n(rst_n), .start(ms_r), .a(ma_r), .neg(mn_r),
       .b(mb_r), .p(p), .done(mdone));
 
   // result: sat16(acc >>> 15) (the 2^14 rounding term is in the init)
@@ -234,7 +234,7 @@ module decim (
 
   always @(posedge clk) begin
     if (st == S_IDLE && (pend1 || pend2))
-      acc <= pend2 ? 32'sd22634 : 32'sd19946;
+      acc <= 32'sd16384;
     else if (mdone)
       acc <= acc + {{1{p[30]}}, p};
     if (mod_ce) b_r <= bit_in;
@@ -255,7 +255,7 @@ module decim (
       stage <= 1'b0;
       opn <= 4'd0;
       rdy <= 1'b0;
-      scnt <= 5'd0;
+      scnt <= 4'd0;
       ms_r <= 1'b0;
       {pend1, pend2, h1par, clip_pend} <= 4'b0000;
       sample <= 16'd0;
@@ -286,11 +286,11 @@ module decim (
       // runner
       sample_valid <= 1'b0;
       ms_r <= mstart;
-      if (scnt != 5'd0) scnt <= scnt - 5'd1;
+      if (scnt != 4'd0) scnt <= scnt - 4'd1;
       if (mstart) begin
         rdy  <= 1'b0;
         opn  <= opn + 4'd1;
-        scnt <= 5'd16;
+        scnt <= 4'd10;
       end
       case (st)
         S_IDLE:
@@ -303,9 +303,9 @@ module decim (
             rdy <= 1'b1;
           end
         S_RUN: begin
-          // slot end (cycle c + 16 of an op started in cycle c): next op
-          // may start in c + 17; the last op's done (c + 17) ends the job
-          if (scnt == 5'd1 && opn != (stage ? 4'd11 : 4'd7)) rdy <= 1'b1;
+          // slot end (cycle c + 10 of an op started in cycle c): next op
+          // may start in c + 11; the last op's done (c + 10) ends the job
+          if (scnt == 4'd1 && opn != (stage ? 4'd11 : 4'd7)) rdy <= 1'b1;
           if (mdone && opn == (stage ? 4'd11 : 4'd7)) st <= S_FIN;
         end
         default: // S_FIN
