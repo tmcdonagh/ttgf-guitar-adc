@@ -1,0 +1,23 @@
+v {xschem version=3.4.5 file_version=1.2}
+G {}
+K {type=primitive
+format="@name @pinlist vdd vdd vss vss @symname"
+template="name=x1"}
+V {}
+S {}
+E {}
+L 4 -30 -40 30 -40 {}
+L 4 30 -40 30 40 {}
+L 4 -30 40 30 40 {}
+L 4 -30 -40 -30 40 {}
+L 4 -50 -20 -30 -20 {}
+L 4 -50 20 -30 20 {}
+L 4 30 -20 50 -20 {}
+B 5 -52.5 -22.5 -47.5 -17.5 {name=d dir=in}
+T {d} -25 -26 0 0 0.2 0.2 {}
+B 5 -52.5 17.5 -47.5 22.5 {name=clk dir=in}
+T {clk} -25 14 0 0 0.2 0.2 {}
+B 5 47.5 -22.5 52.5 -17.5 {name=q dir=in}
+T {q} 25 -26 0 1 0.2 0.2 {}
+T {@name} 0.0 -8.0 0 0 0.2 0.2 {hcenter=true vcenter=true}
+T {dffq_1} 0.0 6.0 0 0 0.17 0.17 {hcenter=true vcenter=true}

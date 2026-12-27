@@ -33,7 +33,7 @@ pair (nfet_06v0_nvt) alone cannot cover it at every corner: its VGS at 10 uA spr
 -0.18 V at ff 125 C at the bottom of the range). At ss / -40 C an input of 0.3 V would need
 the pair's source below ground; at ff / 125 C the source sits above the gate and the drains
 must stay within ~0.1-0.15 V of VDD. So:
-- a native NMOS pair (W/L 10/3 x 3 each, 10 uA) with a high-headroom folded-cascode load
+- a native NMOS pair (W/L 20/3 x 2 each, 10 uA) with a high-headroom folded-cascode load
   (R5): PMOS folding sources on their own diode XPDF (gm/ID ~11, L 2) whose drains sit at
   VDD - I_leg x R - (VSG(XPVC) - VSG(XPC)) ~ VDD - 0.1 V (vcp leg: a ppolyf_u_1k resistor
   above a cascode-density PMOS diode; the bias's constant-gm current x poly R tracks the
@@ -41,11 +41,16 @@ must stay within ~0.1-0.15 V of VDD. So:
   the noise (more gm against the folding devices) and costs top headroom at ff / 125 C
   (THD at +-1.2 V: -87 dB at L 2, -90 dB at L 3 and 4, Task 9 sweep);
 - a PMOS pair (pfet_03v3, bulk = source, 10 uA tail) for the bottom of the range, STEERED
-  off above vs: the steering PMOS XPS takes the PMOS tail when the input is above vs = VGS
-  of an NMOS diode (~0.66-0.92 V over corners: it tracks the native's threshold, high at
-  ss, low at ff). Within +-0.6 V of VCM (thd_half) only the native pair is on; on the
-  hardest strums (+-1.2 V) the PMOS pair takes over at the bottom (a smooth hand-over in
-  simulation; test_inbuf_handover_offset injects a +-3 sigma Pelgrom pair offset, R27);
+  off above vs: the steering PMOS XPS takes the PMOS tail when the input is above vs. The two
+  pairs never have the same offset, so the output steps by the difference (sigma 1.5 mV)
+  where the input crosses vs, and a step inside the signal is distortion: -62..-73 dB at
+  0.9 V peak while vs was the VGS of an NMOS diode, 0.66-0.92 V. So vs is now as low as the
+  native pair itself allows: one unit of that pair as a diode (XNVS, same current density)
+  on a resistor XRVS that stands for the tail source's VDSAT. It follows the native's
+  threshold over corners exactly, and normal playing (0.9 V peak, VDD 3.3 V) never crosses
+  it (THD <= -128 dB with a 3 sigma offset, 7 corners). Only the hardest strums (+-1.2 V)
+  still do: worst -88.6 dB at 3.3 V, -67.5 dB at 3.0 V and ss -40 C
+  (test_inbuf_handover_offset injects the +-3 sigma Pelgrom offset, R27);
 - both pairs fold into the same nodes: the native pair into the top PMOS sources, the PMOS
   pair into the bottom NMOS mirror (self-biased on x1, 10 kohm ppolyf_u_1k source
   degeneration: the mirror's 1/f, referred by (gm_load / gm_pair)^2, dominated the noise;

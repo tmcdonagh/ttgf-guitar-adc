@@ -27,31 +27,31 @@ EDGE = RING + RING_GAP + IMP_TAP
 
 
 def _tgs(k):
-    """name -> (a, b, en, enb) of integrator k, from the modulator netlist."""
+    """name -> (a, b, en, enb, cell) of integrator k, from the modulator netlist."""
     names = {n.format(k=k) for c in CHAINS for n in c}
     out = {}
     for ln in modulator.netlist().splitlines():
         t = ln.split()
-        if t and t[0][1:] in names and t[-1] == "tg":
-            out[t[0][1:]] = tuple(t[1:5])
+        if t and t[0][1:] in names and t[-1] in switches.SIZES:
+            out[t[0][1:]] = (*t[1:5], t[-1])
     assert set(out) == names
     return out
 
 
 def ports(k):
-    return tuple(sorted({n for t in _tgs(k).values() for n in t})) + ("vdd", "vss")
+    return tuple(sorted({n for t in _tgs(k).values() for n in t[:4]})) + ("vdd", "vss")
 
 
 def netlist(k):
-    tg = switches.netlist().split(".ends tg")[0] + ".ends tg"
-    return "\n".join([tg, f".subckt swbank{k} " + " ".join(ports(k)),
-                      *(f"X{n} {' '.join(t)} vdd vss tg" for n, t in _tgs(k).items()),
+    cells = [switches.tg_netlist(c) for c in sorted({t[4] for t in _tgs(k).values()})]
+    return "\n".join([*cells, f".subckt swbank{k} " + " ".join(ports(k)),
+                      *(f"X{n} {' '.join(t[:4])} vdd vss {t[4]}" for n, t in _tgs(k).items()),
                       ".ends", ""])
 
 
 def generate(k):
     """Write the GDS; returns (path, "swbank<k>")."""
-    tg, size = _tgs(k), switches.TG
+    tg = _tgs(k)
     row, breaks = {"n": [], "p": []}, []
     dev = {"n": {}, "p": {}}
     for chain in CHAINS:
@@ -60,7 +60,8 @@ def generate(k):
         node = (set(tg[names[0]][:2]) - set(tg[names[1]][:2])).pop() if len(names) > 1 else (
             f"d{k}p" if row["n"] == [] else "vrefn")
         for n in names:
-            a, b, en, enb = tg[n]
+            a, b, en, enb, cell = tg[n]
+            size = switches.SIZES[cell]
             right = b if a == node else a
             c = len(row["n"])
             for pol, g, w in (("n", en, size["wn"]), ("p", enb, size["wp"])):
@@ -100,7 +101,7 @@ def generate(k):
         lay.stack("m1", "m3", trunk[n], foot)
         lay.vwire("m3", trunk[n], foot, max(edges))
     for n, ys in tap.items():
-        ys = ys + [min(edges) if n in tg["Ssh%d" % k][2:] or n[0] == "p" or n[:3] == "sel" else max(edges)]
+        ys = ys + [min(edges) if n in tg["Ssh%d" % k][2:4] or n[0] == "p" or n[:3] == "sel" else max(edges)]
         lay.vwire("m3", trunk[n], min(ys), max(ys))
         lay.label(n, "m3", trunk[n], ys[-1])
     os.makedirs(OUT, exist_ok=True)

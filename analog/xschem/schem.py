@@ -121,7 +121,7 @@ class Symbol:
                     out.append(f"T {{{n}}} {x} {y0 + 10 if y <= y0 else y1 - 10} 0 0 0.2 0.2 {{hcenter=true vcenter=true}}")
         tx, ty = self.text or ((x0 + x1) / 2, (y0 + y1) / 2)
         short = self.name.replace("gf180mcu_fd_sc_mcu7t5v0__", "")
-        if self.name == "tg":       # beside the enable pin; its name says which switch it is
+        if self.name in ("tg", "tg_s"):       # beside the enable pin; its name says which switch it is
             out.append("T {@name} 8 -28 0 0 0.17 0.17 {}")
             short = ""
         else:
@@ -225,7 +225,7 @@ class Schematic:
             return (x - 30 - w, y - 20, x - 30, y + 24) if flip else (x + 30, y - 20, x + 30 + w, y + 24)
         if d.pins is RES:
             return x + 12, y - 26, x + 100, y + 28
-        if d.sym == "tg.sym":
+        if d.sym in ("tg.sym", "tg_s.sym"):
             a, b = turn(8, -30, rot, flip), turn(52, -8, rot, flip)
             return x + min(a[0], b[0]), y + min(a[1], b[1]), x + max(a[0], b[0]), y + max(a[1], b[1])
         return (x, y, x, y)

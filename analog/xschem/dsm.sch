@@ -10,6 +10,7 @@ T {integrator 2} 1060 -110 0 0 0.3 0.3 {layer=8}
 T {1-bit quantizer} 1960 300 0 0 0.3 0.3 {layer=8}
 T {DAC select} 1920 720 0 0 0.3 0.3 {layer=8}
 T {clock phases} -100 1330 0 0 0.3 0.3 {layer=8}
+T {chopper clock of OTA1} 360 1330 0 0 0.3 0.3 {layer=8}
 N 590 140 590 220 {lab=s1p}
 N 650 140 650 220 {lab=o1p}
 N 590 680 590 760 {lab=s1n}
@@ -104,6 +105,9 @@ N 180 810 200 810 {lab=p1b}
 N 0 570 0 580 {lab=selpb}
 N 660 530 660 540 {lab=ctl1}
 N 620 530 620 550 {lab=ibias}
+N 610 360 610 370 {lab=cha}
+N 630 350 630 370 {lab=chab}
+N 670 370 690 370 {lab=chbb}
 N 1100 -10 1100 0 {lab=a2p}
 N 1250 -10 1250 0 {lab=b2p}
 N 1100 190 1100 200 {lab=d2p}
@@ -136,6 +140,7 @@ C {ipin.sym} -340 220 0 0 {name=p10 lab=ibias}
 C {ipin.sym} -340 250 0 0 {name=p11 lab=ibias2}
 C {ipin.sym} -340 280 0 0 {name=p12 lab=fb}
 C {clkgen.sym} 0 1180 0 0 {name=XG}
+C {chopgen.sym} 420 1180 0 0 {name=XH}
 C {capa.sym} 160 0 3 0 {name=Cs1p m=1 value=500.0f}
 C {capa.sym} 160 200 3 0 {name=Cd1p m=1 value=375.0f}
 C {capa.sym} 620 220 3 0 {name=Ci1p m=1 value=2000.0f}
@@ -143,7 +148,7 @@ C {res.sym} 620 140 3 0 {name=Rdc1p m=1 value=1e+11}
 C {capa.sym} 440 110 0 0 {name=Cp1p m=1 value=80f}
 C {tg.sym} 0 0 0 1 {name=XSin1p}
 C {tg.sym} 0 200 0 1 {name=XSdr1p}
-C {tg.sym} 230 90 1 0 {name=XSbv1p}
+C {tg_s.sym} 230 90 1 0 {name=XSbv1p}
 C {tg.sym} 330 0 0 0 {name=XSbs1p}
 C {tg.sym} 0 290 0 1 {name=XSdp1p}
 C {tg.sym} 0 380 0 1 {name=XSdn1p}
@@ -154,7 +159,7 @@ C {res.sym} 620 760 3 0 {name=Rdc1n m=1 value=1e+11}
 C {capa.sym} 440 790 0 0 {name=Cp1n m=1 value=80f}
 C {tg.sym} 0 900 0 1 {name=XSin1n}
 C {tg.sym} 0 700 0 1 {name=XSdr1n}
-C {tg.sym} 230 810 3 0 {name=XSbv1n}
+C {tg_s.sym} 230 810 3 0 {name=XSbv1n}
 C {tg.sym} 330 900 0 0 {name=XSbs1n}
 C {tg.sym} 0 610 0 1 {name=XSdp1n}
 C {tg.sym} 0 520 0 1 {name=XSdn1n}
@@ -201,145 +206,156 @@ C {lab_pin.sym} 120 1200 0 1 {name=p21 lab=p1db}
 C {lab_pin.sym} 120 1220 0 1 {name=p22 lab=p2b}
 C {lab_pin.sym} 120 1240 0 1 {name=p23 lab=p2db}
 C {lab_pin.sym} 120 1260 0 1 {name=p24 lab=cmp_clk}
-C {lab_pin.sym} 40 -10 0 1 {name=p25 lab=a1p}
-C {lab_pin.sym} 190 -10 0 1 {name=p26 lab=b1p}
-C {lab_pin.sym} 40 190 0 1 {name=p27 lab=d1p}
-C {lab_pin.sym} 380 0 0 1 {name=p28 lab=s1p}
-C {lab_pin.sym} 650 130 0 1 {name=p29 lab=o1p}
-C {vss_tap.sym} 440 140 0 0 {name=p30 lab=vss}
-C {lab_pin.sym} -40 0 0 0 {name=p31 lab=vinp}
-C {lab_pin.sym} 0 30 0 0 {name=p32 lab=p1d}
-C {lab_pin.sym} 0 -30 0 1 {name=p33 lab=p1db}
-C {lab_pin.sym} -40 200 0 0 {name=p34 lab=vcm}
-C {lab_pin.sym} 0 230 0 0 {name=p35 lab=p1d}
-C {lab_pin.sym} 0 170 0 1 {name=p36 lab=p1db}
-C {lab_pin.sym} 230 130 0 0 {name=p37 lab=vcm}
-C {lab_pin.sym} 180 90 0 0 {name=p38 lab=p1}
-C {lab_pin.sym} 260 90 0 1 {name=p39 lab=p1b}
-C {lab_pin.sym} 330 30 0 0 {name=p40 lab=p2}
-C {lab_pin.sym} 330 -30 0 0 {name=p41 lab=p2b}
-C {lab_pin.sym} -40 290 0 0 {name=p42 lab=vrefp}
-C {lab_pin.sym} 0 320 0 0 {name=p43 lab=selp}
-C {lab_pin.sym} 0 250 0 0 {name=p44 lab=selpb}
-C {lab_pin.sym} -40 380 0 0 {name=p45 lab=vrefn}
-C {lab_pin.sym} 0 410 0 0 {name=p46 lab=seln}
-C {lab_pin.sym} 0 340 0 0 {name=p47 lab=selnb}
-C {lab_pin.sym} 40 890 0 1 {name=p48 lab=a1n}
-C {lab_pin.sym} 190 690 0 1 {name=p49 lab=b1n}
-C {lab_pin.sym} 40 510 0 1 {name=p50 lab=d1n}
-C {lab_pin.sym} 440 750 0 0 {name=p51 lab=s1n}
-C {lab_pin.sym} 650 670 0 1 {name=p52 lab=o1n}
-C {vss_tap.sym} 440 820 0 0 {name=p53 lab=vss}
-C {lab_pin.sym} -40 900 0 0 {name=p54 lab=vinn}
-C {lab_pin.sym} 0 930 0 0 {name=p55 lab=p1d}
-C {lab_pin.sym} 0 870 0 1 {name=p56 lab=p1db}
-C {lab_pin.sym} -40 700 0 0 {name=p57 lab=vcm}
-C {lab_pin.sym} 0 730 0 0 {name=p58 lab=p1d}
-C {lab_pin.sym} 0 660 0 0 {name=p59 lab=p1db}
-C {lab_pin.sym} 230 770 0 1 {name=p60 lab=vcm}
-C {lab_pin.sym} 260 810 0 1 {name=p61 lab=p1}
-C {lab_pin.sym} 180 810 0 0 {name=p62 lab=p1b}
-C {lab_pin.sym} 330 930 0 0 {name=p63 lab=p2}
-C {lab_pin.sym} 330 870 0 0 {name=p64 lab=p2b}
-C {lab_pin.sym} -40 610 0 0 {name=p65 lab=vrefn}
-C {lab_pin.sym} 0 640 0 0 {name=p66 lab=selp}
-C {lab_pin.sym} 0 570 0 0 {name=p67 lab=selpb}
-C {lab_pin.sym} -40 520 0 0 {name=p68 lab=vrefp}
-C {lab_pin.sym} 0 550 0 0 {name=p69 lab=seln}
-C {lab_pin.sym} 0 490 0 1 {name=p70 lab=selnb}
-C {lab_pin.sym} -200 410 0 0 {name=p71 lab=a1p}
-C {lab_pin.sym} -200 490 0 0 {name=p72 lab=a1n}
-C {lab_pin.sym} -230 450 0 0 {name=p73 lab=p2d}
-C {lab_pin.sym} -170 450 0 1 {name=p74 lab=p2db}
-C {vdd_tap.sym} 590 370 0 0 {name=p75 lab=vdd}
-C {vss_tap.sym} 590 530 0 0 {name=p76 lab=vss}
-C {lab_pin.sym} 660 540 0 0 {name=p77 lab=ctl1}
-C {lab_pin.sym} 620 550 0 0 {name=p78 lab=ibias}
-C {lab_pin.sym} 760 1010 0 1 {name=p79 lab=o1p}
-C {lab_pin.sym} 760 1050 0 1 {name=p80 lab=o1n}
-C {lab_pin.sym} 480 1010 0 0 {name=p81 lab=vcm}
-C {lab_pin.sym} 480 1050 0 0 {name=p82 lab=ibias}
-C {lab_pin.sym} 620 970 0 0 {name=p83 lab=ctl1}
-C {lab_pin.sym} 540 1090 0 0 {name=p84 lab=p1}
-C {lab_pin.sym} 590 1090 0 0 {name=p85 lab=p2}
-C {lab_pin.sym} 640 1090 0 0 {name=p86 lab=p1b}
-C {lab_pin.sym} 690 1090 0 0 {name=p87 lab=p2b}
-C {vdd_tap.sym} 680 970 0 0 {name=p88 lab=vdd}
-C {vss_tap.sym} 730 1090 0 0 {name=p89 lab=vss}
-C {lab_pin.sym} 1100 -10 0 1 {name=p90 lab=a2p}
-C {lab_pin.sym} 1250 -10 0 1 {name=p91 lab=b2p}
-C {lab_pin.sym} 1100 190 0 1 {name=p92 lab=d2p}
-C {lab_pin.sym} 1440 0 0 1 {name=p93 lab=s2p}
-C {lab_pin.sym} 1710 130 0 1 {name=p94 lab=o2p}
-C {vss_tap.sym} 1500 140 0 0 {name=p95 lab=vss}
-C {lab_pin.sym} 1020 0 0 0 {name=p96 lab=o1p}
-C {lab_pin.sym} 1060 30 0 0 {name=p97 lab=p1d}
-C {lab_pin.sym} 1060 -30 0 1 {name=p98 lab=p1db}
-C {lab_pin.sym} 1020 200 0 0 {name=p99 lab=vcm}
-C {lab_pin.sym} 1060 230 0 0 {name=p100 lab=p1d}
-C {lab_pin.sym} 1060 170 0 1 {name=p101 lab=p1db}
-C {lab_pin.sym} 1290 130 0 0 {name=p102 lab=vcm}
-C {lab_pin.sym} 1240 90 0 0 {name=p103 lab=p1}
-C {lab_pin.sym} 1320 90 0 1 {name=p104 lab=p1b}
-C {lab_pin.sym} 1390 30 0 0 {name=p105 lab=p2}
-C {lab_pin.sym} 1390 -30 0 0 {name=p106 lab=p2b}
-C {lab_pin.sym} 1020 290 0 0 {name=p107 lab=vrefp}
-C {lab_pin.sym} 1060 320 0 0 {name=p108 lab=selp}
-C {lab_pin.sym} 1060 250 0 0 {name=p109 lab=selpb}
-C {lab_pin.sym} 1020 380 0 0 {name=p110 lab=vrefn}
-C {lab_pin.sym} 1060 410 0 0 {name=p111 lab=seln}
-C {lab_pin.sym} 1060 340 0 0 {name=p112 lab=selnb}
-C {lab_pin.sym} 1100 890 0 1 {name=p113 lab=a2n}
-C {lab_pin.sym} 1250 690 0 1 {name=p114 lab=b2n}
-C {lab_pin.sym} 1100 510 0 1 {name=p115 lab=d2n}
-C {lab_pin.sym} 1500 750 0 0 {name=p116 lab=s2n}
-C {lab_pin.sym} 1710 670 0 1 {name=p117 lab=o2n}
-C {vss_tap.sym} 1500 820 0 0 {name=p118 lab=vss}
-C {lab_pin.sym} 1020 900 0 0 {name=p119 lab=o1n}
-C {lab_pin.sym} 1060 930 0 0 {name=p120 lab=p1d}
-C {lab_pin.sym} 1060 870 0 1 {name=p121 lab=p1db}
-C {lab_pin.sym} 1020 700 0 0 {name=p122 lab=vcm}
-C {lab_pin.sym} 1060 730 0 0 {name=p123 lab=p1d}
-C {lab_pin.sym} 1060 660 0 0 {name=p124 lab=p1db}
-C {lab_pin.sym} 1290 770 0 1 {name=p125 lab=vcm}
-C {lab_pin.sym} 1320 810 0 1 {name=p126 lab=p1}
-C {lab_pin.sym} 1240 810 0 0 {name=p127 lab=p1b}
-C {lab_pin.sym} 1390 930 0 0 {name=p128 lab=p2}
-C {lab_pin.sym} 1390 870 0 0 {name=p129 lab=p2b}
-C {lab_pin.sym} 1020 610 0 0 {name=p130 lab=vrefn}
-C {lab_pin.sym} 1060 640 0 0 {name=p131 lab=selp}
-C {lab_pin.sym} 1060 570 0 0 {name=p132 lab=selpb}
-C {lab_pin.sym} 1020 520 0 0 {name=p133 lab=vrefp}
-C {lab_pin.sym} 1060 550 0 0 {name=p134 lab=seln}
-C {lab_pin.sym} 1060 490 0 1 {name=p135 lab=selnb}
-C {lab_pin.sym} 860 410 0 0 {name=p136 lab=a2p}
-C {lab_pin.sym} 860 490 0 0 {name=p137 lab=a2n}
-C {lab_pin.sym} 830 450 0 0 {name=p138 lab=p2d}
-C {lab_pin.sym} 890 450 0 1 {name=p139 lab=p2db}
-C {vdd_tap.sym} 1650 370 0 0 {name=p140 lab=vdd}
-C {vss_tap.sym} 1650 530 0 0 {name=p141 lab=vss}
-C {lab_pin.sym} 1720 540 0 0 {name=p142 lab=ctl2}
-C {lab_pin.sym} 1680 550 0 0 {name=p143 lab=ibias2}
-C {lab_pin.sym} 1820 1010 0 1 {name=p144 lab=o2p}
-C {lab_pin.sym} 1820 1050 0 1 {name=p145 lab=o2n}
-C {lab_pin.sym} 1540 1010 0 0 {name=p146 lab=vcm}
-C {lab_pin.sym} 1540 1050 0 0 {name=p147 lab=ibias2}
-C {lab_pin.sym} 1680 970 0 0 {name=p148 lab=ctl2}
-C {lab_pin.sym} 1600 1090 0 0 {name=p149 lab=p1}
-C {lab_pin.sym} 1650 1090 0 0 {name=p150 lab=p2}
-C {lab_pin.sym} 1700 1090 0 0 {name=p151 lab=p1b}
-C {lab_pin.sym} 1750 1090 0 0 {name=p152 lab=p2b}
-C {vdd_tap.sym} 1740 970 0 0 {name=p153 lab=vdd}
-C {vss_tap.sym} 1790 1090 0 0 {name=p154 lab=vss}
-C {vdd_tap.sym} 2020 370 0 0 {name=p155 lab=vdd}
-C {vss_tap.sym} 2020 530 0 0 {name=p156 lab=vss}
-C {lab_pin.sym} 1940 450 0 0 {name=p157 lab=cmp_clk}
-C {lab_pin.sym} 2100 430 0 1 {name=p158 lab=bit}
-C {lab_pin.sym} 2100 460 0 1 {name=p159 lab=qb}
-C {vss_tap.sym} 2160 570 0 0 {name=p160 lab=vss}
-C {lab_pin.sym} 1920 780 0 0 {name=p161 lab=fb}
-C {lab_pin.sym} 1920 820 0 0 {name=p162 lab=p2d}
-C {lab_pin.sym} 2120 770 0 1 {name=p163 lab=selp}
-C {lab_pin.sym} 2120 790 0 1 {name=p164 lab=selpb}
-C {lab_pin.sym} 2120 810 0 1 {name=p165 lab=seln}
-C {lab_pin.sym} 2120 830 0 1 {name=p166 lab=selnb}
+C {vdd_tap.sym} 420 1110 0 0 {name=p25 lab=vdd}
+C {vss_tap.sym} 420 1250 0 0 {name=p26 lab=vss}
+C {lab_pin.sym} 340 1180 0 0 {name=p27 lab=p2b}
+C {lab_pin.sym} 500 1150 0 1 {name=p28 lab=cha}
+C {lab_pin.sym} 500 1170 0 1 {name=p29 lab=chab}
+C {lab_pin.sym} 500 1190 0 1 {name=p30 lab=chb}
+C {lab_pin.sym} 500 1210 0 1 {name=p31 lab=chbb}
+C {lab_pin.sym} 40 -10 0 1 {name=p32 lab=a1p}
+C {lab_pin.sym} 190 -10 0 1 {name=p33 lab=b1p}
+C {lab_pin.sym} 40 190 0 1 {name=p34 lab=d1p}
+C {lab_pin.sym} 380 0 0 1 {name=p35 lab=s1p}
+C {lab_pin.sym} 650 130 0 1 {name=p36 lab=o1p}
+C {vss_tap.sym} 440 140 0 0 {name=p37 lab=vss}
+C {lab_pin.sym} -40 0 0 0 {name=p38 lab=vinp}
+C {lab_pin.sym} 0 30 0 0 {name=p39 lab=p1d}
+C {lab_pin.sym} 0 -30 0 1 {name=p40 lab=p1db}
+C {lab_pin.sym} -40 200 0 0 {name=p41 lab=vcm}
+C {lab_pin.sym} 0 230 0 0 {name=p42 lab=p1d}
+C {lab_pin.sym} 0 170 0 1 {name=p43 lab=p1db}
+C {lab_pin.sym} 230 130 0 0 {name=p44 lab=vcm}
+C {lab_pin.sym} 180 90 0 0 {name=p45 lab=p1}
+C {lab_pin.sym} 260 90 0 1 {name=p46 lab=p1b}
+C {lab_pin.sym} 330 30 0 0 {name=p47 lab=p2}
+C {lab_pin.sym} 330 -30 0 0 {name=p48 lab=p2b}
+C {lab_pin.sym} -40 290 0 0 {name=p49 lab=vrefp}
+C {lab_pin.sym} 0 320 0 0 {name=p50 lab=selp}
+C {lab_pin.sym} 0 250 0 0 {name=p51 lab=selpb}
+C {lab_pin.sym} -40 380 0 0 {name=p52 lab=vrefn}
+C {lab_pin.sym} 0 410 0 0 {name=p53 lab=seln}
+C {lab_pin.sym} 0 340 0 0 {name=p54 lab=selnb}
+C {lab_pin.sym} 40 890 0 1 {name=p55 lab=a1n}
+C {lab_pin.sym} 190 690 0 1 {name=p56 lab=b1n}
+C {lab_pin.sym} 40 510 0 1 {name=p57 lab=d1n}
+C {lab_pin.sym} 440 750 0 0 {name=p58 lab=s1n}
+C {lab_pin.sym} 650 670 0 1 {name=p59 lab=o1n}
+C {vss_tap.sym} 440 820 0 0 {name=p60 lab=vss}
+C {lab_pin.sym} -40 900 0 0 {name=p61 lab=vinn}
+C {lab_pin.sym} 0 930 0 0 {name=p62 lab=p1d}
+C {lab_pin.sym} 0 870 0 1 {name=p63 lab=p1db}
+C {lab_pin.sym} -40 700 0 0 {name=p64 lab=vcm}
+C {lab_pin.sym} 0 730 0 0 {name=p65 lab=p1d}
+C {lab_pin.sym} 0 660 0 0 {name=p66 lab=p1db}
+C {lab_pin.sym} 230 770 0 1 {name=p67 lab=vcm}
+C {lab_pin.sym} 260 810 0 1 {name=p68 lab=p1}
+C {lab_pin.sym} 180 810 0 0 {name=p69 lab=p1b}
+C {lab_pin.sym} 330 930 0 0 {name=p70 lab=p2}
+C {lab_pin.sym} 330 870 0 0 {name=p71 lab=p2b}
+C {lab_pin.sym} -40 610 0 0 {name=p72 lab=vrefn}
+C {lab_pin.sym} 0 640 0 0 {name=p73 lab=selp}
+C {lab_pin.sym} 0 570 0 0 {name=p74 lab=selpb}
+C {lab_pin.sym} -40 520 0 0 {name=p75 lab=vrefp}
+C {lab_pin.sym} 0 550 0 0 {name=p76 lab=seln}
+C {lab_pin.sym} 0 490 0 1 {name=p77 lab=selnb}
+C {lab_pin.sym} -200 410 0 0 {name=p78 lab=a1p}
+C {lab_pin.sym} -200 490 0 0 {name=p79 lab=a1n}
+C {lab_pin.sym} -230 450 0 0 {name=p80 lab=p2d}
+C {lab_pin.sym} -170 450 0 1 {name=p81 lab=p2db}
+C {vdd_tap.sym} 590 370 0 0 {name=p82 lab=vdd}
+C {vss_tap.sym} 590 530 0 0 {name=p83 lab=vss}
+C {lab_pin.sym} 660 540 0 0 {name=p84 lab=ctl1}
+C {lab_pin.sym} 620 550 0 0 {name=p85 lab=ibias}
+C {lab_pin.sym} 610 360 0 1 {name=p86 lab=cha}
+C {lab_pin.sym} 630 350 0 1 {name=p87 lab=chab}
+C {lab_pin.sym} 650 370 0 1 {name=p88 lab=chb}
+C {lab_pin.sym} 690 370 0 1 {name=p89 lab=chbb}
+C {lab_pin.sym} 760 1010 0 1 {name=p90 lab=o1p}
+C {lab_pin.sym} 760 1050 0 1 {name=p91 lab=o1n}
+C {lab_pin.sym} 480 1010 0 0 {name=p92 lab=vcm}
+C {lab_pin.sym} 480 1050 0 0 {name=p93 lab=ibias}
+C {lab_pin.sym} 620 970 0 0 {name=p94 lab=ctl1}
+C {lab_pin.sym} 540 1090 0 0 {name=p95 lab=p1}
+C {lab_pin.sym} 590 1090 0 0 {name=p96 lab=p2}
+C {lab_pin.sym} 640 1090 0 0 {name=p97 lab=p1b}
+C {lab_pin.sym} 690 1090 0 0 {name=p98 lab=p2b}
+C {vdd_tap.sym} 680 970 0 0 {name=p99 lab=vdd}
+C {vss_tap.sym} 730 1090 0 0 {name=p100 lab=vss}
+C {lab_pin.sym} 1100 -10 0 1 {name=p101 lab=a2p}
+C {lab_pin.sym} 1250 -10 0 1 {name=p102 lab=b2p}
+C {lab_pin.sym} 1100 190 0 1 {name=p103 lab=d2p}
+C {lab_pin.sym} 1440 0 0 1 {name=p104 lab=s2p}
+C {lab_pin.sym} 1710 130 0 1 {name=p105 lab=o2p}
+C {vss_tap.sym} 1500 140 0 0 {name=p106 lab=vss}
+C {lab_pin.sym} 1020 0 0 0 {name=p107 lab=o1p}
+C {lab_pin.sym} 1060 30 0 0 {name=p108 lab=p1d}
+C {lab_pin.sym} 1060 -30 0 1 {name=p109 lab=p1db}
+C {lab_pin.sym} 1020 200 0 0 {name=p110 lab=vcm}
+C {lab_pin.sym} 1060 230 0 0 {name=p111 lab=p1d}
+C {lab_pin.sym} 1060 170 0 1 {name=p112 lab=p1db}
+C {lab_pin.sym} 1290 130 0 0 {name=p113 lab=vcm}
+C {lab_pin.sym} 1240 90 0 0 {name=p114 lab=p1}
+C {lab_pin.sym} 1320 90 0 1 {name=p115 lab=p1b}
+C {lab_pin.sym} 1390 30 0 0 {name=p116 lab=p2}
+C {lab_pin.sym} 1390 -30 0 0 {name=p117 lab=p2b}
+C {lab_pin.sym} 1020 290 0 0 {name=p118 lab=vrefp}
+C {lab_pin.sym} 1060 320 0 0 {name=p119 lab=selp}
+C {lab_pin.sym} 1060 250 0 0 {name=p120 lab=selpb}
+C {lab_pin.sym} 1020 380 0 0 {name=p121 lab=vrefn}
+C {lab_pin.sym} 1060 410 0 0 {name=p122 lab=seln}
+C {lab_pin.sym} 1060 340 0 0 {name=p123 lab=selnb}
+C {lab_pin.sym} 1100 890 0 1 {name=p124 lab=a2n}
+C {lab_pin.sym} 1250 690 0 1 {name=p125 lab=b2n}
+C {lab_pin.sym} 1100 510 0 1 {name=p126 lab=d2n}
+C {lab_pin.sym} 1500 750 0 0 {name=p127 lab=s2n}
+C {lab_pin.sym} 1710 670 0 1 {name=p128 lab=o2n}
+C {vss_tap.sym} 1500 820 0 0 {name=p129 lab=vss}
+C {lab_pin.sym} 1020 900 0 0 {name=p130 lab=o1n}
+C {lab_pin.sym} 1060 930 0 0 {name=p131 lab=p1d}
+C {lab_pin.sym} 1060 870 0 1 {name=p132 lab=p1db}
+C {lab_pin.sym} 1020 700 0 0 {name=p133 lab=vcm}
+C {lab_pin.sym} 1060 730 0 0 {name=p134 lab=p1d}
+C {lab_pin.sym} 1060 660 0 0 {name=p135 lab=p1db}
+C {lab_pin.sym} 1290 770 0 1 {name=p136 lab=vcm}
+C {lab_pin.sym} 1320 810 0 1 {name=p137 lab=p1}
+C {lab_pin.sym} 1240 810 0 0 {name=p138 lab=p1b}
+C {lab_pin.sym} 1390 930 0 0 {name=p139 lab=p2}
+C {lab_pin.sym} 1390 870 0 0 {name=p140 lab=p2b}
+C {lab_pin.sym} 1020 610 0 0 {name=p141 lab=vrefn}
+C {lab_pin.sym} 1060 640 0 0 {name=p142 lab=selp}
+C {lab_pin.sym} 1060 570 0 0 {name=p143 lab=selpb}
+C {lab_pin.sym} 1020 520 0 0 {name=p144 lab=vrefp}
+C {lab_pin.sym} 1060 550 0 0 {name=p145 lab=seln}
+C {lab_pin.sym} 1060 490 0 1 {name=p146 lab=selnb}
+C {lab_pin.sym} 860 410 0 0 {name=p147 lab=a2p}
+C {lab_pin.sym} 860 490 0 0 {name=p148 lab=a2n}
+C {lab_pin.sym} 830 450 0 0 {name=p149 lab=p2d}
+C {lab_pin.sym} 890 450 0 1 {name=p150 lab=p2db}
+C {vdd_tap.sym} 1650 370 0 0 {name=p151 lab=vdd}
+C {vss_tap.sym} 1650 530 0 0 {name=p152 lab=vss}
+C {lab_pin.sym} 1720 540 0 0 {name=p153 lab=ctl2}
+C {lab_pin.sym} 1680 550 0 0 {name=p154 lab=ibias2}
+C {lab_pin.sym} 1820 1010 0 1 {name=p155 lab=o2p}
+C {lab_pin.sym} 1820 1050 0 1 {name=p156 lab=o2n}
+C {lab_pin.sym} 1540 1010 0 0 {name=p157 lab=vcm}
+C {lab_pin.sym} 1540 1050 0 0 {name=p158 lab=ibias2}
+C {lab_pin.sym} 1680 970 0 0 {name=p159 lab=ctl2}
+C {lab_pin.sym} 1600 1090 0 0 {name=p160 lab=p1}
+C {lab_pin.sym} 1650 1090 0 0 {name=p161 lab=p2}
+C {lab_pin.sym} 1700 1090 0 0 {name=p162 lab=p1b}
+C {lab_pin.sym} 1750 1090 0 0 {name=p163 lab=p2b}
+C {vdd_tap.sym} 1740 970 0 0 {name=p164 lab=vdd}
+C {vss_tap.sym} 1790 1090 0 0 {name=p165 lab=vss}
+C {vdd_tap.sym} 2020 370 0 0 {name=p166 lab=vdd}
+C {vss_tap.sym} 2020 530 0 0 {name=p167 lab=vss}
+C {lab_pin.sym} 1940 450 0 0 {name=p168 lab=cmp_clk}
+C {lab_pin.sym} 2100 430 0 1 {name=p169 lab=bit}
+C {lab_pin.sym} 2100 460 0 1 {name=p170 lab=qb}
+C {vss_tap.sym} 2160 570 0 0 {name=p171 lab=vss}
+C {lab_pin.sym} 1920 780 0 0 {name=p172 lab=fb}
+C {lab_pin.sym} 1920 820 0 0 {name=p173 lab=p2d}
+C {lab_pin.sym} 2120 770 0 1 {name=p174 lab=selp}
+C {lab_pin.sym} 2120 790 0 1 {name=p175 lab=selpb}
+C {lab_pin.sym} 2120 810 0 1 {name=p176 lab=seln}
+C {lab_pin.sym} 2120 830 0 1 {name=p177 lab=selnb}

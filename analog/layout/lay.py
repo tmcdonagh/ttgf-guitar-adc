@@ -126,8 +126,8 @@ class Layout:
 class Block:
     """rows: device name or None per column, bottom row first; "name~" swaps its drain and
     source. dev: name -> (d, g, s, w, l) in nm. bars: gate net -> "b" / "t". native: 6 V native gates. With risers=True
-    (one row) every gate instead goes up on Metal1 to a Metal2 track of its net above the row,
-    so any number of gate nets fits. Nets whose tracks do not overlap in x share a track.
+    (one row, which may mix widths) every gate instead goes up on Metal1 to a Metal2 track of
+    its net above the row, so any number of gate nets fits. Nets whose tracks do not overlap in x share a track.
     Call draw() after choosing the trunk x positions."""
 
     def __init__(self, rows, dev, breaks=(), bars=None, dummies=True, risers=False, twins=None,
@@ -159,8 +159,8 @@ class Block:
         self.y, self.tracks, y = [], [], 0
         for row in rows:
             ds = [dev[u] for u in row if u]
-            w = ds[0][3]
-            assert {d[3] for d in ds} == {w}, "one width per row"
+            w = max(d[3] for d in ds)
+            assert risers or {d[3] for d in ds} == {w}, "one width per row"
             nets = sorted({n for d in ds for n in (d[0], d[2])})
             span = (len(nets) - 1) * PITCH
             if span + WIRE + 20 <= w:              # tracks evenly over the transistor
@@ -244,10 +244,11 @@ class Block:
             yb, w = self.y[r][0] + y0, self.y[r][1]
             tr = {n: y + y0 for n, y in self.tracks[r].items()}
             top = max([yb + w - 10] + [y + WIRE // 2 for y in tr.values()])
-            at = {n: set() for n in tr}
+            at = {n: {} for n in tr}               # net -> {strip x: narrowest device beside it}
             for c, u in enumerate(row):
                 if not u:
                     continue
+                w = self.dev[u][3]
                 gl, gr = x0 + self.gx[c], x0 + self.gx[c] + self.l
                 left, right = self.sides(r, c)
                 for side, net in ((-1, left), (1, right)):
@@ -264,15 +265,16 @@ class Block:
                         near, d = edge + side * (self.cg - CO_EN), (COMP_CO - w) // 2
                         lay.rect("comp", edge - side * 10, yb, far, yb + w)
                         lay.rect("comp", near, yb - d, far, yb - d + COMP_CO)
-                    at[net].add(edge + side * (self.cg + CO // 2))
+                    x = edge + side * (self.cg + CO // 2)
+                    at[net][x] = min(w, at[net].get(x, w))
                 lay.rect("comp", gl, yb, gr, yb + w)
             for net, xs in at.items():
-                for x in xs:
+                for x, w in xs.items():
                     d = max(0, COMP_CO - w) // 2
                     lay.contacts(x - CO // 2 - CO_EN, yb - d, x + CO // 2 + CO_EN, yb + w + d)
                     lay.rect("m1", x - STRIP // 2, yb + 10, x + STRIP // 2, top)
                     lay.square("v1", x, tr[net], VIA)
-                lay.hwire("m2", min(xs | {trunk[net]}), max(xs | {trunk[net]}), tr[net])
+                lay.hwire("m2", min({*xs, trunk[net]}), max({*xs, trunk[net]}), tr[net])
                 lay.square("v2", trunk[net], tr[net], VIA)
                 taps[net].append(tr[net])
         for c, g in enumerate(self.gate):

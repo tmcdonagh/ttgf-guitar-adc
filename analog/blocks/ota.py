@@ -47,6 +47,19 @@ Headroom (VDD 3.0 V, +-0.8 V per side, bias current up to +90 % at hot fast corn
 0.7 V at each end for two devices; vcn/vcp diodes are sized so each device keeps VDS -
 VDSAT >= ~0.04 V over the corners (worst: the NMOS cascode at sf/125 C).
 
+Chopping (chop=True, OTA1 in the modulator; CHOP_PORTS)
+------------------------------------------------------
+The flicker noise of the pair, the sinks and the top sources was the largest noise in the
+audio band (~30 uV with the PDK's worst-case flicker). Three choppers move it, and the
+offsets with it, to the chopper frequency, mod_clk / 2 = 3.072 MHz, far above the band:
+    XCI/XCJ  transmission gates in front of the pair's gates (gp, gn)
+    XCF      between the folding nodes f1/f2 and the NMOS cascodes' sources e1/e2: undoes
+             the pair's swap, and chops the sinks
+    XCT      between the top sources c1/c2 and the PMOS cascodes' sources h1/h2
+clockgen.chopgen_netlist() makes the clocks: they toggle when phase 2 ends, so a swap has all
+of phase 1 to settle, and cha / chb never overlap. The cascodes are not chopped: their
+noise and offset are divided by their own gain. still() parks the choppers for the benches.
+
 Sizing (devices.size_for, typical tables): PMOS source unit L 1 gm/ID 10 at 2.5 uA -> 4.71
 um; NMOS sink unit L 4 gm/ID 8 at 2.5 uA -> 2.91 um (long L: the sinks are the largest
 1/f source after the pair); pair 56.5 / 0.5 um; cascodes L 0.5 at 70 uA: nfet 50 um

@@ -31,7 +31,7 @@ N 1320 300 1320 330 {lab=vss}
 N 1520 300 1520 330 {lab=vss}
 N 1520 -30 1520 0 {lab=vdd}
 N 1880 -30 1880 0 {lab=vdd}
-N 1880 300 1880 330 {lab=vss}
+N 1880 330 1880 360 {lab=svs}
 N 130 980 130 1010 {lab=vss}
 N 460 720 460 750 {lab=tp}
 N 640 720 640 750 {lab=tp}
@@ -110,6 +110,7 @@ N 1280 70 1280 80 {lab=vcp}
 N 1270 300 1280 300 {lab=vbn}
 N 1320 50 1330 50 {lab=rv}
 N 1830 300 1840 300 {lab=vs}
+N 1860 360 1880 360 {lab=svs}
 N 40 810 40 820 {lab=f1p}
 N 40 880 40 890 {lab=tn}
 N 220 810 220 820 {lab=f2p}
@@ -158,9 +159,10 @@ C {symbols/pfet_03v3.sym} 1300 80 0 0 {name=PVC spiceprefix=X model=pfet_03v3 m=
 C {symbols/nfet_03v3.sym} 1500 300 0 0 {name=NL5 spiceprefix=X model=nfet_03v3 m=1 L=2u W=2.77u nf=1 nrd=0 nrs=0 sa=0 sb=0 sd=0 ad=0.9972p as=0.9972p pd=3.49u ps=3.49u}
 C {symbols/pfet_03v3.sym} 1500 0 0 0 {name=PDF spiceprefix=X model=pfet_03v3 m=1 L=2u W=28u nf=1 nrd=0 nrs=0 sa=0 sb=0 sd=0 ad=10.08p as=10.08p pd=28.72u ps=28.72u}
 C {symbols/pfet_03v3.sym} 1860 0 0 0 {name=PL4 spiceprefix=X model=pfet_03v3 m=1 L=0.5u W=3.95u nf=1 nrd=0 nrs=0 sa=0 sb=0 sd=0 ad=1.422p as=1.422p pd=4.67u ps=4.67u}
-C {symbols/nfet_03v3.sym} 1860 300 0 0 {name=NVS spiceprefix=X model=nfet_03v3 m=1 L=1u W=4u nf=1 nrd=0 nrs=0 sa=0 sb=0 sd=0 ad=1.44p as=1.44p pd=4.72u ps=4.72u}
-C {symbols/nfet_06v0_nvt.sym} 20 850 0 0 {name=N1 spiceprefix=X model=nfet_06v0_nvt m=3 L=3u W=10u nf=1 nrd=0 nrs=0 sa=0 sb=0 sd=0 ad=3.6p as=3.6p pd=10.72u ps=10.72u}
-C {symbols/nfet_06v0_nvt.sym} 240 850 0 1 {name=N2 spiceprefix=X model=nfet_06v0_nvt m=3 L=3u W=10u nf=1 nrd=0 nrs=0 sa=0 sb=0 sd=0 ad=3.6p as=3.6p pd=10.72u ps=10.72u}
+C {symbols/nfet_06v0_nvt.sym} 1860 300 0 0 {name=NVS spiceprefix=X model=nfet_06v0_nvt m=1 L=3u W=20u nf=1 nrd=0 nrs=0 sa=0 sb=0 sd=0 ad=7.2p as=7.2p pd=20.72u ps=20.72u}
+C {symbols/ppolyf_u_1k.sym} 1880 390 2 1 {name=RVS spiceprefix=X model=ppolyf_u_1k m=1 L=15u W=1u}
+C {symbols/nfet_06v0_nvt.sym} 20 850 0 0 {name=N1 spiceprefix=X model=nfet_06v0_nvt m=2 L=3u W=20u nf=1 nrd=0 nrs=0 sa=0 sb=0 sd=0 ad=7.2p as=7.2p pd=20.72u ps=20.72u}
+C {symbols/nfet_06v0_nvt.sym} 240 850 0 1 {name=N2 spiceprefix=X model=nfet_06v0_nvt m=2 L=3u W=20u nf=1 nrd=0 nrs=0 sa=0 sb=0 sd=0 ad=7.2p as=7.2p pd=20.72u ps=20.72u}
 C {symbols/nfet_03v3.sym} 110 980 0 0 {name=NT spiceprefix=X model=nfet_03v3 m=4 L=2u W=2.77u nf=1 nrd=0 nrs=0 sa=0 sb=0 sd=0 ad=0.9972p as=0.9972p pd=3.49u ps=3.49u}
 C {symbols/pfet_03v3.sym} 440 750 0 0 {name=P1 spiceprefix=X model=pfet_03v3 m=2 L=1u W=20u nf=1 nrd=0 nrs=0 sa=0 sb=0 sd=0 ad=7.2p as=7.2p pd=20.72u ps=20.72u}
 C {symbols/pfet_03v3.sym} 660 750 0 1 {name=P2 spiceprefix=X model=pfet_03v3 m=2 L=1u W=20u nf=1 nrd=0 nrs=0 sa=0 sb=0 sd=0 ad=7.2p as=7.2p pd=20.72u ps=20.72u}
@@ -220,58 +222,61 @@ C {vdd_tap.sym} 1520 -30 0 0 {name=p44 lab=vdd}
 C {lab_pin.sym} 1830 300 0 0 {name=p45 lab=vs}
 C {lab_pin.sym} 1840 0 0 0 {name=p46 lab=pb}
 C {vdd_tap.sym} 1880 -30 0 0 {name=p47 lab=vdd}
-C {vss_tap.sym} 1880 330 0 0 {name=p48 lab=vss}
-C {lab_pin.sym} 40 810 0 0 {name=p49 lab=f1p}
-C {lab_pin.sym} 0 850 0 0 {name=p50 lab=out}
-C {lab_pin.sym} 40 890 0 0 {name=p51 lab=tn}
-C {bulk.sym} 40 850 0 0 {name=p52 lab=vss}
-C {lab_pin.sym} 220 810 0 0 {name=p53 lab=f2p}
-C {lab_pin.sym} 260 850 0 1 {name=p54 lab=in}
-C {bulk.sym} 220 850 0 1 {name=p55 lab=vss}
-C {lab_pin.sym} 90 980 0 0 {name=p56 lab=vbn}
-C {vss_tap.sym} 130 1010 0 0 {name=p57 lab=vss}
-C {lab_pin.sym} 460 790 0 0 {name=p58 lab=f1n}
-C {lab_pin.sym} 420 750 0 0 {name=p59 lab=out}
-C {lab_pin.sym} 460 710 0 0 {name=p60 lab=tp}
-C {lab_pin.sym} 640 790 0 0 {name=p61 lab=f2n}
-C {lab_pin.sym} 680 750 0 1 {name=p62 lab=in}
-C {vss_tap.sym} 860 780 0 0 {name=p63 lab=vss}
-C {lab_pin.sym} 820 750 0 0 {name=p64 lab=vs}
-C {lab_pin.sym} 860 710 0 0 {name=p65 lab=tp}
-C {lab_pin.sym} 510 620 0 0 {name=p66 lab=pb}
-C {vdd_tap.sym} 550 590 0 0 {name=p67 lab=vdd}
-C {lab_pin.sym} 1130 700 0 1 {name=p68 lab=f1p}
-C {lab_pin.sym} 1080 610 0 0 {name=p69 lab=pf}
-C {vdd_tap.sym} 1120 590 0 0 {name=p70 lab=vdd}
-C {lab_pin.sym} 1350 700 0 1 {name=p71 lab=f2p}
-C {vdd_tap.sym} 1340 590 0 0 {name=p72 lab=vdd}
-C {lab_pin.sym} 1130 840 0 1 {name=p73 lab=x1}
-C {lab_pin.sym} 1070 730 0 0 {name=p74 lab=vcp}
-C {bulk.sym} 1120 730 0 0 {name=p75 lab=vdd}
-C {lab_pin.sym} 1350 840 0 1 {name=p76 lab=x2}
-C {bulk.sym} 1340 730 0 0 {name=p77 lab=vdd}
-C {lab_pin.sym} 1070 870 0 0 {name=p78 lab=vcn}
-C {lab_pin.sym} 1130 950 0 1 {name=p79 lab=f1n}
-C {bulk.sym} 1120 870 0 0 {name=p80 lab=vss}
-C {lab_pin.sym} 1350 950 0 1 {name=p81 lab=f2n}
-C {bulk.sym} 1340 870 0 0 {name=p82 lab=vss}
-C {lab_pin.sym} 1080 980 0 0 {name=p83 lab=x1}
-C {lab_pin.sym} 1100 1030 0 0 {name=p84 lab=sn1}
-C {bulk.sym} 1120 980 0 0 {name=p85 lab=vss}
-C {lab_pin.sym} 1300 980 0 0 {name=p86 lab=x1}
-C {lab_pin.sym} 1320 1030 0 0 {name=p87 lab=sn2}
-C {bulk.sym} 1340 980 0 0 {name=p88 lab=vss}
-C {vss_tap.sym} 1120 1090 0 0 {name=p89 lab=vss}
-C {bulk.sym} 1100 1060 0 1 {name=p90 lab=vss}
-C {vss_tap.sym} 1340 1090 0 0 {name=p91 lab=vss}
-C {bulk.sym} 1320 1060 0 1 {name=p92 lab=vss}
-C {lab_pin.sym} 1890 950 0 1 {name=p93 lab=out}
-C {lab_pin.sym} 1840 620 0 0 {name=p94 lab=pb}
-C {vdd_tap.sym} 1880 590 0 0 {name=p95 lab=vdd}
-C {lab_pin.sym} 1840 980 0 0 {name=p96 lab=x2}
-C {vss_tap.sym} 1880 1010 0 0 {name=p97 lab=vss}
-C {lab_pin.sym} 2110 900 0 0 {name=p98 lab=csn}
-C {bulk.sym} 2140 760 0 1 {name=p99 lab=vss}
-C {lab_pin.sym} 2160 860 0 0 {name=p100 lab=vss}
-C {vss_tap.sym} 2160 930 0 0 {name=p101 lab=vss}
-C {lab_pin.sym} 1720 840 0 0 {name=p102 lab=f2n}
+C {lab_pin.sym} 1860 360 0 0 {name=p48 lab=svs}
+C {bulk.sym} 1880 300 0 0 {name=p49 lab=vss}
+C {vss_tap.sym} 1880 420 0 0 {name=p50 lab=vss}
+C {bulk.sym} 1860 390 0 1 {name=p51 lab=vss}
+C {lab_pin.sym} 40 810 0 0 {name=p52 lab=f1p}
+C {lab_pin.sym} 0 850 0 0 {name=p53 lab=out}
+C {lab_pin.sym} 40 890 0 0 {name=p54 lab=tn}
+C {bulk.sym} 40 850 0 0 {name=p55 lab=vss}
+C {lab_pin.sym} 220 810 0 0 {name=p56 lab=f2p}
+C {lab_pin.sym} 260 850 0 1 {name=p57 lab=in}
+C {bulk.sym} 220 850 0 1 {name=p58 lab=vss}
+C {lab_pin.sym} 90 980 0 0 {name=p59 lab=vbn}
+C {vss_tap.sym} 130 1010 0 0 {name=p60 lab=vss}
+C {lab_pin.sym} 460 790 0 0 {name=p61 lab=f1n}
+C {lab_pin.sym} 420 750 0 0 {name=p62 lab=out}
+C {lab_pin.sym} 460 710 0 0 {name=p63 lab=tp}
+C {lab_pin.sym} 640 790 0 0 {name=p64 lab=f2n}
+C {lab_pin.sym} 680 750 0 1 {name=p65 lab=in}
+C {vss_tap.sym} 860 780 0 0 {name=p66 lab=vss}
+C {lab_pin.sym} 820 750 0 0 {name=p67 lab=vs}
+C {lab_pin.sym} 860 710 0 0 {name=p68 lab=tp}
+C {lab_pin.sym} 510 620 0 0 {name=p69 lab=pb}
+C {vdd_tap.sym} 550 590 0 0 {name=p70 lab=vdd}
+C {lab_pin.sym} 1130 700 0 1 {name=p71 lab=f1p}
+C {lab_pin.sym} 1080 610 0 0 {name=p72 lab=pf}
+C {vdd_tap.sym} 1120 590 0 0 {name=p73 lab=vdd}
+C {lab_pin.sym} 1350 700 0 1 {name=p74 lab=f2p}
+C {vdd_tap.sym} 1340 590 0 0 {name=p75 lab=vdd}
+C {lab_pin.sym} 1130 840 0 1 {name=p76 lab=x1}
+C {lab_pin.sym} 1070 730 0 0 {name=p77 lab=vcp}
+C {bulk.sym} 1120 730 0 0 {name=p78 lab=vdd}
+C {lab_pin.sym} 1350 840 0 1 {name=p79 lab=x2}
+C {bulk.sym} 1340 730 0 0 {name=p80 lab=vdd}
+C {lab_pin.sym} 1070 870 0 0 {name=p81 lab=vcn}
+C {lab_pin.sym} 1130 950 0 1 {name=p82 lab=f1n}
+C {bulk.sym} 1120 870 0 0 {name=p83 lab=vss}
+C {lab_pin.sym} 1350 950 0 1 {name=p84 lab=f2n}
+C {bulk.sym} 1340 870 0 0 {name=p85 lab=vss}
+C {lab_pin.sym} 1080 980 0 0 {name=p86 lab=x1}
+C {lab_pin.sym} 1100 1030 0 0 {name=p87 lab=sn1}
+C {bulk.sym} 1120 980 0 0 {name=p88 lab=vss}
+C {lab_pin.sym} 1300 980 0 0 {name=p89 lab=x1}
+C {lab_pin.sym} 1320 1030 0 0 {name=p90 lab=sn2}
+C {bulk.sym} 1340 980 0 0 {name=p91 lab=vss}
+C {vss_tap.sym} 1120 1090 0 0 {name=p92 lab=vss}
+C {bulk.sym} 1100 1060 0 1 {name=p93 lab=vss}
+C {vss_tap.sym} 1340 1090 0 0 {name=p94 lab=vss}
+C {bulk.sym} 1320 1060 0 1 {name=p95 lab=vss}
+C {lab_pin.sym} 1890 950 0 1 {name=p96 lab=out}
+C {lab_pin.sym} 1840 620 0 0 {name=p97 lab=pb}
+C {vdd_tap.sym} 1880 590 0 0 {name=p98 lab=vdd}
+C {lab_pin.sym} 1840 980 0 0 {name=p99 lab=x2}
+C {vss_tap.sym} 1880 1010 0 0 {name=p100 lab=vss}
+C {lab_pin.sym} 2110 900 0 0 {name=p101 lab=csn}
+C {bulk.sym} 2140 760 0 1 {name=p102 lab=vss}
+C {lab_pin.sym} 2160 860 0 0 {name=p103 lab=vss}
+C {vss_tap.sym} 2160 930 0 0 {name=p104 lab=vss}
+C {lab_pin.sym} 1720 840 0 0 {name=p105 lab=f2n}

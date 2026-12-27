@@ -384,10 +384,10 @@ def test_area():
 def pair_gm_grid():
     """gm of OTA1's real input device XP1 (fed by the real bias) over the full MOS x
     resistor cross x -40/27/125 C x VDD 3.0/3.3/3.6 (open-loop testbench, .dc on VDD)."""
-    net = _tb_open(_cfg("ota1"), ".dc Vdd 3.0 3.6 0.3\n.save @m.xo.xp1.m0[gm]")
+    net = _tb_open(_cfg("ota1"), ".dc Vdd 3.0 3.6 0.3\n.save @m.xo.xch.xp1.m0[gm]")
     net = net.replace("Vdd vdd 0 {vdd}", "Vdd vdd 0 3.3")
     res = _pmap(lambda p: run(net, corner=p[0], temp=p[1], res_corner=p[2]), CROSS)
-    return {p: np.abs(d["@m.xo.xp1.m0[gm]"]) for p, d in zip(CROSS, res)}
+    return {p: np.abs(d["@m.xo.xch.xp1.m0[gm]"]) for p, d in zip(CROSS, res)}
 
 
 @pytest.mark.slow

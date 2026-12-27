@@ -49,7 +49,10 @@ the per-side swing). See (f).
   switches that would short each other are ever on together.
 - **Bottom-plate sampling:** the switch on the op-amp side of Cs opens a
   little before the input-side switch (the **advance**). The charge that
-  switch injects then does not depend on the signal.
+  switch injects then hardly depends on the signal. What is left depends on
+  the input switch's resistance, which changes with the signal: it was the
+  largest source of 2nd harmonic. So that switch of Cs (`Sbv1`) is half the
+  size of the others (`tg_s`, 2/4 µm) since 2026-12-27.
 - **kT/C:** the thermal noise a switch leaves on a capacitor when it opens.
   Its variance is kT/C, so a bigger C means less noise.
 - **dBFS:** level relative to the modulator's full scale (FS).
@@ -509,12 +512,18 @@ riskiest analog block.
   MOS corners and −40..125 °C (+0.47 V at ss/−40 °C, −0.18 V at
   ff/125 °C, at 10 µA). At ss/−40 °C a 0.3 V input would need the pair's
   source below ground. The built buffer therefore adds a PMOS pair that a
-  steering transistor switches on only below `vs` ≈ 0.66-0.92 V (an NMOS
-  VGS, which tracks the native threshold). Within ±0.6 V of VCM only the
-  native pair conducts. The N/P hand-over happens only on ±1.2 V peaks. It
-  is smooth in simulation; R27's ±3σ pair-offset check (Pelgrom A_VT) is in
-  `test_inbuf_handover_offset`: the worst is -65.3 dB THD at ±1.2 V, accepted for
-  the first chip (2026-12-19, `inbuf.thd_handover_db_max` = -65). The top of the range uses low-VDSAT PMOS folding sources
+  steering transistor switches on only below a voltage `vs`.
+  **The hand-over point (changed 2026-12-27).** The two pairs never have
+  the same offset (σ 1.5 mV; the native pair's A_VT is assumed), so the
+  output makes a small step where the signal crosses `vs`. With the first
+  `vs`, an NMOS VGS of 0.66-0.92 V, that point lay inside a 0.9 V peak
+  signal: 1σ of mismatch gave -72 to -75 dB THD there. Now `vs` comes from
+  a diode made of one unit of the native pair on a resistor. It sits just
+  above the voltage where the native pair stops working, at every corner.
+  At 0.9 V peak and 3.3 V the signal never reaches it: THD ≤ -128 dB with a
+  3σ offset. Only ±1.2 V peaks still cross it (R27,
+  `test_inbuf_handover_offset`): worst -70.4 dB at 27 °C, 3σ and 3.0 V (was
+  -65.3 dB), and -67.5 dB at ss, -40 °C. The top of the range uses low-VDSAT PMOS folding sources
   (their own diode, gm/ID ~11) whose drains sit ~0.1-0.15 V below VDD
   (R5). FR-13 (gain 2) is deferred per ruling R26: `gain_sel` is tied low
   and inert. Results: `analog/results/inbuf.txt`.
@@ -657,14 +666,23 @@ gain error and is not counted.
   allowance, and R11 set the spec to 11 µV, about 84 dB all-in. Chopping,
   or a larger pair with a larger `loop.cp_ff`, are the levers if Task 8
   falls short.
+  **OTA1 is chopped since 2026-12-27.** The numbers above use the PDK's
+  average flicker noise. With its worst case (`fnoicor` = 1) OTA1 would have
+  about 30 µV, and the ADC about 79 dB. Choppers at the input pair, the
+  folding nodes and the top current sources now move OTA1's flicker noise
+  and offset to `mod_clk` / 2 = 3.072 MHz (`ota.py`, `chopgen` in
+  `clockgen.py`). In-band noise of OTA1 falls to about 1.6 µV in the
+  worst case. `ota1.txt` lists the noise with the choppers parked, so
+  without this gain.
 - TT supply noise in band (c) is unknown. Ratiometric references make it
   a gain modulation.
-- `loop.cp_ff` (200 fF, assumed) is too low. The Ci array alone puts about
+- `loop.cp_ff` (200 fF, assumed; 225 fF since OTA1 has choppers, whose
+  switches add 25 fF) is too low. The Ci array alone puts about
   182 fF on each OTA1 summing node (84 fF to substrate, the rest to
   neighbours), against the 80 fF left after the OTA's own 120 fF. With
   about 302 fF the hand estimate is: feedback factor 0.650 → 0.630 (about
   3 % slower settling) and typical all-in SNDR 85.1 → about 84.7 dB
-  (limit 84). `cp_ff` stays at 200 until the Task 8 campaign is done,
+  (limit 84). `cp_ff` stayed at 200 until the Task 8 campaign was done,
   because it is in the loop deck and a change would orphan the cached
   runs. Task 11 must re-check settling and noise with the extracted value,
   or lower the parasitic (Ci shape, shielding).

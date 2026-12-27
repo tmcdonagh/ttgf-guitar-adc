@@ -22,6 +22,7 @@ import bias  # noqa: E402
 import clockgen  # noqa: E402
 import inbuf  # noqa: E402
 import modulator  # noqa: E402
+import ota  # noqa: E402
 import probebuf  # noqa: E402
 import refs  # noqa: E402
 from schem import Schematic, Symbol  # noqa: E402
@@ -43,8 +44,9 @@ def subckts():
 
 # ---------------------------------------------------------------- symbols
 OUTPUTS = {  # vdd and vss are inout, every other port is an input
-    "ota_fc": "outp outn", "ota_fc2": "outp outn", "sc_cmfb": "ctl", "sc_cmfb2": "ctl", "cmp": "q qb", "tg": "b",
+    "ota_fc": "outp outn", "ota_fc2": "outp outn", "sc_cmfb": "ctl", "sc_cmfb2": "ctl", "cmp": "q qb", "tg": "b", "tg_s": "b",
     "dacsel": "selp selpb seln selnb", "clkgen": "p1 p1d p2 p2d p1b p1db p2b p2db cmp_clk", "dsm": "bit",
+    "chopgen": "cha chab chb chbb",
     "refs_cdiff": "", "refs_cvcm": "", "refs": "vrefp vcm vrefn", "inbuf": "out", "inmux": "out", "probebuf": "out",
     "bias": "ibn_ota1 ibn_ota2 ibn_inbuf ibn_probebuf"}
 
@@ -71,12 +73,15 @@ def std_symbol(model):
     if kind in ("nand2", "nor2"):
         return Symbol(model, [("a1", -40, -20), ("a2", -40, 20), ("z", 40, 0)], (-20, -30, 28, 30), gate(kind),
                       text=(0, -42), **sup)
+    if kind == "dffq":
+        return Symbol(model, [("d", -50, -20), ("clk", -50, 20), ("q", 50, -20)], (-30, -40, 30, 40), **sup)
     return Symbol(model, [("i", -40, 0), ("z", 40, 0)], (-20, -20, 24, 20), triangle("inv" in kind), text=(0, -32), **sup)
 
 
-def ota_symbol(name):
+def ota_symbol(name, chop=()):
     return Symbol(name, [("vdd", -30, -80), ("vss", -30, 80), ("inp", -80, 40), ("inn", -80, -40), ("outp", 80, -40),
-                         ("outn", 80, 40), ("cmfb_ctl", 40, 80), ("ibias", 0, 80)], (-60, -60, 60, 60),
+                         ("outn", 80, 40), ("cmfb_ctl", 40, 80), ("ibias", 0, 80)]
+                  + [(n, -10 + 20 * i, -80) for i, n in enumerate(chop)], (-60, -60, 60, 60),
                   labels={"cmfb_ctl": "ctl"})
 
 
@@ -86,12 +91,17 @@ def cmfb_symbol(name):
                          ("vss", 110, 60)], (-120, -40, 120, 40))
 
 
+TG_ART = [[(-40, 0), (-20, 0)], [(20, 0), (40, 0)], [(-20, -15), (-20, 15), (20, -15), (20, 15), (-20, -15)],
+          [(0, 0), (0, 30)], [(0, -8), (0, 0)], [(0, -8), (-4, -12), (0, -16), (4, -12), (0, -8)],
+          [(0, -16), (0, -30)]]
+
+
 def symbols():
     out = [
         Symbol("tg", [("a", -40, 0), ("b", 40, 0), ("en", 0, 30), ("enb", 0, -30)], (-20, -20, 20, 20),
-               [[(-40, 0), (-20, 0)], [(20, 0), (40, 0)], [(-20, -15), (-20, 15), (20, -15), (20, 15), (-20, -15)],
-                [(0, 0), (0, 30)], [(0, -8), (0, 0)], [(0, -8), (-4, -12), (0, -16), (4, -12), (0, -8)],
-                [(0, -16), (0, -30)]], hidden=["vdd", "vss"], text=(44, 18)),
+               TG_ART, hidden=["vdd", "vss"], text=(44, 18)),
+        Symbol("tg_s", [("a", -40, 0), ("b", 40, 0), ("en", 0, 30), ("enb", 0, -30)], (-20, -20, 20, 20),
+               TG_ART, hidden=["vdd", "vss"], text=(44, 18)),
         Symbol("dacsel", [("fb", -100, -20), ("ph", -100, 20), ("selp", 100, -30), ("selpb", 100, -10),
                           ("seln", 100, 10), ("selnb", 100, 30)], (-80, -45, 80, 45), hidden=["vdd", "vss"]),
         Symbol("cmp", [("vdd", 0, -80), ("vss", 0, 80), ("inp", -80, -40), ("inn", -80, 40), ("clk", -80, 0),
@@ -99,9 +109,11 @@ def symbols():
         Symbol("clkgen", [("vdd", 0, -120), ("vss", 0, 120), ("mod_clk", -120, 0)]
                + [(n, 120, -80 + 20 * i) for i, n in
                   enumerate(("p1", "p1d", "p2", "p2d", "p1b", "p1db", "p2b", "p2db", "cmp_clk"))], (-100, -100, 100, 100)),
+        Symbol("chopgen", [("vdd", 0, -70), ("vss", 0, 70), ("p2b", -80, 0)]
+               + [(n, 80, -30 + 20 * i) for i, n in enumerate(ota.CHOP_PORTS)], (-60, -50, 60, 50)),
         Symbol("refs_cdiff", [("p", 0, -50), ("n", 0, 50), ("vss", -80, 0)], (-60, -30, 60, 30)),
         Symbol("refs_cvcm", [("v", 0, -50), ("vss", 0, 50)], (-60, -30, 60, 30)),
-        ota_symbol("ota_fc"), ota_symbol("ota_fc2"), cmfb_symbol("sc_cmfb"), cmfb_symbol("sc_cmfb2"),
+        ota_symbol("ota_fc", ota.CHOP_PORTS), ota_symbol("ota_fc2"), cmfb_symbol("sc_cmfb"), cmfb_symbol("sc_cmfb2"),
     ]
     used = sorted({t for s in subckts().values() for t in s.split() if t.startswith(STD)})
     for s in out:
@@ -141,6 +153,21 @@ OTA = dict(
     notes=[(0, 520, "bias input and legs: vbn, vcn, vcp"), (760, 520, "tail and input pair"),
            (1260, 520, "folded cascode, outn"), (1700, 520, "folded cascode, outp")])
 
+# OTA1: the choppers sit between each pair of sources and its cascodes
+OTA_CHOP = dict(
+    place={d: at for d, at in OTA["place"].items() if d[2:3] not in "5678" and d[:3] not in ("XN1", "XN2", "XN3", "XN4")}
+    | {"XP5a": (1500, 0), "XP5b": (1740, 0), "XP6a": (1980, 0), "XP6b": (2220, 0),
+       "XCT1": (1500, 130), "XCT4": (1740, 130), "XCT3": (1980, 130), "XCT2": (2220, 130),
+       "XP7": (1620, 260), "XP8": (2100, 260), "XN3": (1620, 420), "XN4": (2100, 420),
+       "XCF1": (1500, 550), "XCF4": (1740, 550), "XCF3": (1980, 550), "XCF2": (2220, 550),
+       "XN1": (1620, 680), "XN2": (2100, 680)}
+    | {f"XC{t}{i}": (760 + 160 * (i - 1), y) for t, y in (("I", 320), ("J", 440)) for i in (1, 2, 3, 4)},
+    reach=240, reaches={"vbn": 400, "vcn": 400, "vcp": 400, "ibias": 60, "f1": 120, "f2": 120, "inp": 0, "inn": 0,
+                        "gp": 60, "gn": 60, "cha": 0, "chb": 0, "chab": 0, "chbb": 0},
+    notes=[(0, 520, "bias input and legs: vbn, vcn, vcp"), (760, 200, "tail and input pair"),
+           (720, 520, "input chopper (parked: gp = inp, gn = inn)"),
+           (1460, 780, "folded cascode, a chopper between the sources and the cascodes")])
+
 CMFB = dict(
     place={f"CC{k}": (320, y + 270, 3) for k, y in (("p", 0), ("n", 480))}
     | {f"CS{k}": (320, y + 90, 3) for k, y in (("p", 0), ("n", 480))}
@@ -154,7 +181,8 @@ BUF_EN = {"XIEP": (0, 0), "XIEN": (0, 300), "XSB": (200, 0), "XSU": (400, 0), "X
           "XNB": (780, 300), "XSN": (940, 300), "XPL2": (1120, 0), "XNVC": (1120, 300)}
 
 PLACE = {
-    "ota_fc": OTA, "ota_fc2": OTA, "sc_cmfb": CMFB, "sc_cmfb2": CMFB,
+    "ota_fc": OTA_CHOP, "ota_fc2": OTA, "sc_cmfb": CMFB, "sc_cmfb2": CMFB,
+    "tg_s": dict(place=pair("XN", "XP", 0, 0, True), ports={"a": (-200, -30), "b": (200, 30)}),
     "tg": dict(place=pair("XN", "XP", 0, 0, True), ports={"a": (-200, -30), "b": (200, 30)}),
     "cmp": dict(
         place={"XMR2": (-120, 0), "XMR0": (60, 0), "XM5": (260, 0), "XM6": (520, 0, 0, 1), "XMR1": (720, 0, 0, 1),
@@ -184,6 +212,10 @@ PLACE = {
                (1060, -40, "drivers"),
                (1660, -60, "cross-coupled pairs"),
                (-580, 260, "input delay: away from the clk edge")]),
+    "chopgen": dict(
+        place={"Xff": (0, 0), "Xiq": (0, 140), "Xna": (220, 0), "Xnb": (220, 200), "Xba": (380, 0), "Xbb": (380, 200),
+               "Xia": (540, 60), "Xib": (540, 260)},
+        reach=200, notes=[(-60, 260, "p2b / 2"), (160, 320, "cha and chb never overlap")]),
     "bias": dict(
         place={"XS1": (-240, 0), "XS2": (-240, 300), "XS3": (-40, 160), "XP1": (200, 0, 0, 1), "XP2": (400, 0),
                "XN1": (200, 300, 0, 1), "XN2": (400, 300), "XR": (420, 380), "XRP": (420, 460), "XP3": (640, 0),
@@ -200,7 +232,7 @@ PLACE = {
         reach=60, notes=[(-60, -100, "ladder 3:8:8:3"), (560, -100, "VCM divider"), (900, 0, "MOS decoupling")]),
     "inbuf": dict(
         place={**BUF_EN, "XRV": (1320, 0), "XPVC": (1300, 80), "XNL3": (1300, 300), "XPDF": (1500, 0), "XSF": (1680, 0),
-               "XNL5": (1500, 300), "XPL4": (1860, 0), "XNVS": (1860, 300),
+               "XNL5": (1500, 300), "XPL4": (1860, 0), "XNVS": (1860, 300), "XRVS": (1880, 390),
                "XN1": (20, 850), "XN2": (240, 850, 0, 1), "XNT": (110, 980),
                "XPT": (530, 620), "XP1": (440, 750), "XP2": (660, 750, 0, 1), "XPS": (840, 750),
                "XPF1": (1100, 620), "XPF2": (1320, 620), "XPC1": (1100, 730), "XPC2": (1320, 730),
@@ -242,7 +274,7 @@ def dsm_place():
         out[f"XSsh{k}"] = (ox - 200, 450, 1)
         out[f"XO{k}"] = (ox + 620, 450)
         out[f"XC{k}"] = (ox + 620, 1030)
-    return {**out, "XG": (0, 1180), "XQ": (2020, 450), "Cqb": (2160, 540), "XDS": (2020, 800)}
+    return {**out, "XG": (0, 1180), "XH": (420, 1180), "XQ": (2020, 450), "Cqb": (2160, 540), "XDS": (2020, 800)}
 
 
 PLACE["dsm"] = dict(
@@ -251,12 +283,13 @@ PLACE["dsm"] = dict(
              "bit": 0, "fb": 0, "ibias": 0, "ibias2": 0, "ctl1": 0, "ctl2": 0, "cmp_clk": 0,
              **{n: 0 for n in "p1 p2 p1d p2d p1b p2b p1db p2db selp selpb seln selnb vrefp vrefn vinp vinn".split()}},
     notes=[(0, -110, "integrator 1 (gain 1/4)"), (1060, -110, "integrator 2"), (1960, 300, "1-bit quantizer"),
-           (1920, 720, "DAC select"), (-100, 1330, "clock phases")])
+           (1920, 720, "DAC select"), (-100, 1330, "clock phases"), (360, 1330, "chopper clock of OTA1")])
 
 TITLES = {
-    "ota_fc": "OTA1: folded cascode", "ota_fc2": "OTA2: OTA1 x 0.25", "sc_cmfb": "switched-capacitor CMFB of OTA1",
-    "sc_cmfb2": "switched-capacitor CMFB of OTA2", "cmp": "comparator", "tg": "transmission gate",
-    "dacsel": "feedback DAC select logic", "clkgen": "non-overlapping clock phases", "dsm": "delta-sigma modulator",
+    "ota_fc": "OTA1: folded cascode, chopped", "ota_fc2": "OTA2: OTA1 x 0.25", "sc_cmfb": "switched-capacitor CMFB of OTA1",
+    "sc_cmfb2": "switched-capacitor CMFB of OTA2", "cmp": "comparator", "tg": "transmission gate", "tg_s": "transmission gate, half size (Sbv1)",
+    "dacsel": "feedback DAC select logic", "clkgen": "non-overlapping clock phases",
+    "chopgen": "chopper clock of OTA1", "dsm": "delta-sigma modulator",
     "refs_cdiff": "VREFP-VREFN decoupling", "refs_cvcm": "VCM decoupling", "refs": "reference ladder",
     "bias": "bias generator", "inbuf": "guitar input buffer", "inmux": "input bypass mux",
     "probebuf": "probe buffer"}

@@ -71,10 +71,10 @@ def test_lvs(cell, tmp_path):
 def test_banks_hold_every_loop_switch():
     """The banks' TGs are exactly the modulator's (same nets and phases)."""
     want = sorted(" ".join(ln.split()[1:]) for ln in modulator.netlist().splitlines()
-                  if ln.startswith("XS") and ln.endswith(" tg"))
+                  if ln.startswith("XS") and ln.endswith((" tg", " tg_s")))
     got = sorted(" ".join(ln.split()[1:]) for k in (1, 2)
                  for ln in switches_layout.netlist(k).splitlines()
-                 if ln.startswith("X") and ln.endswith(" tg"))
+                 if ln.startswith("X") and ln.endswith((" tg", " tg_s")))
     assert len(want) == 26 and got == want
 
 

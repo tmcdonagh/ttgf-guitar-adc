@@ -24,12 +24,25 @@ import test_ota as T  # noqa: E402
 
 S = specs.load()
 SCALES = {"ota1": 1.0, "ota2": S["ota2.scale"]}
+CHOP = {1.0: True, S["ota2.scale"]: False}         # only OTA1 is chopped
 WHICH = pytest.mark.parametrize("which", list(SCALES))
 
 
 @pytest.fixture(scope="module")
 def gds():
     return {k: ota_layout.generate(v) for k, v in SCALES.items()}
+
+
+def drawn(scale):
+    """The schematic netlist of what ota_layout.py draws."""
+    return ota.netlist(scale, chop=CHOP[scale])
+
+
+def pex(which, files):
+    """The extracted netlist as test_ota.py calls it: OTA1 with its choppers parked."""
+    if not CHOP[SCALES[which]]:
+        return ota_layout.pex_netlist(*files)
+    return ota.still(ota_layout.pex_netlist(*files, ports=ota.PORTS + ota.CHOP_PORTS))
 
 
 def script(name, *args):
@@ -40,7 +53,7 @@ def script(name, *args):
 def units(scale):
     """Device -> (w, l, m) from the schematic netlist."""
     out = {}
-    for ln in ota.netlist(scale).splitlines():
+    for ln in drawn(scale).splitlines():
         if ln.startswith("X"):
             f = dict(t.split("=") for t in ln.split() if "=" in t)
             out[ln.split()[0]] = int(f["m"])
@@ -50,11 +63,11 @@ def units(scale):
 def places(scale):
     """Device -> [(block, row, column)]."""
     at = defaultdict(list)
-    for block, rows in ota_layout.placement(scale).items():
-        for r, row in enumerate(rows):
+    for block, b in ota_layout._blocks(scale, CHOP[scale]).items():
+        for r, row in enumerate(b.rows):
             for c, dev in enumerate(row):
                 if dev:
-                    at[dev].append((block, r, c))
+                    at[dev.rstrip("~")].append((block, r, c))
     return at
 
 
@@ -92,14 +105,15 @@ def test_drc(which, gds):
 @WHICH
 def test_lvs(which, gds, tmp_path):
     ref = tmp_path / "ref.spice"
-    ref.write_text(ota.netlist(SCALES[which]))
+    ref.write_text(drawn(SCALES[which]))
     r = script("lvs_block.sh", *gds[which], ref)
     assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-1000:]
 
 
-@pytest.mark.parametrize("old,new", [("m=48", "m=46"), ("XN3 outn vcn f1", "XN3 outn vcn f2")])
+@pytest.mark.parametrize("old,new", [("m=48", "m=46"), ("XN3 outn vcn e1", "XN3 outn vcn e2"),
+                                     ("XCF1 e1 cha", "XCF1 e1 chb")])
 def test_lvs_rejects_a_wrong_size_or_wire(old, new, gds, tmp_path):
-    txt = ota.netlist(1.0)
+    txt = drawn(1.0)
     assert txt.count(old) == 1
     (tmp_path / "bad.spice").write_text(txt.replace(old, new))
     r = script("lvs_block.sh", *gds["ota1"], tmp_path / "bad.spice")
@@ -152,10 +166,9 @@ def test_replica_bench_agrees_with_task_6(monkeypatch):
 @pytest.fixture(scope="module")
 def postlayout(gds):
     """Task 6's testbenches with ota.netlist() replaced by the extracted netlist."""
-    pex = {k: ota_layout.pex_netlist(*g) for k, g in gds.items()}
-    by_scale = {SCALES[k]: v for k, v in pex.items()}
+    by_scale = {SCALES[k]: pex(k, g) for k, g in gds.items()}
     mp = pytest.MonkeyPatch()
-    mp.setattr(ota, "netlist", lambda scale=1.0: by_scale[scale])
+    mp.setattr(ota, "netlist", lambda scale=1.0, chop=False: by_scale[scale])
     mp.setattr(T, "_tb_open", tb_open)
     yield
     mp.undo()
@@ -243,9 +256,9 @@ CI_STRAY_FF = 182      # analog/results/momcap.txt: the Ci array's stray on each
 
 def report():
     """Write analog/results/ota_layout.txt: schematic vs extracted layout."""
-    sch = {k: ota.netlist(k) for k in SCALES.values()}
+    sch = {k: ota.still(drawn(k)) if CHOP[k] else drawn(k) for k in SCALES.values()}
     g = {k: ota_layout.generate(k) for k in SCALES.values()}
-    pex = {k: ota_layout.pex_netlist(*v) for k, v in g.items()}
+    lay = {SCALES[w]: pex(w, g[SCALES[w]]) for w in SCALES}
     L = ["# OTA1 / OTA2 layout (analog/layout/ota_layout.py): schematic vs Magic RC extraction,",
          "# not silicon. Same testbenches and limits as analog/results/ota1.txt. half = bias at",
          "# the R21 low limit. '+Ci': OTA1 input load = own Cin + the Ci array's stray "
@@ -256,10 +269,10 @@ def report():
              "Cin[fF]  Cout[fF]  noise[uVrms]")
     T._tb_open = tb_open
     for which, s in SCALES.items():
-        for tag, net in (("schematic", sch), ("layout", pex), ("layout+Ci", pex)):
+        for tag, net in (("schematic", sch), ("layout", lay), ("layout+Ci", lay)):
             if tag == "layout+Ci" and which != "ota1":
                 continue
-            ota.netlist = lambda scale=1.0: net[scale]
+            ota.netlist = lambda scale=1.0, chop=False: net[scale]
             for pt in (("typical", 27), ("ss", 125)):
                 cfg = T._cfg(which)
                 if tag == "layout+Ci":

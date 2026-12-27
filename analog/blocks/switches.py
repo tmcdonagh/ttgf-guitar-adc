@@ -12,6 +12,13 @@ The worst Ron over 0.3-3.0 V at VDD 3.0 V is ~1.4 kohm (ss 125 C, near 2 V). Tha
 below the 1714 ohm = switches.rc_ns_max / (Cs + Cdac) that the OTA1 settling test assumes.
 Drive en / enb from a clkgen phase and its complement (p1 / p1b, ...).
 
+tg_s: half the size, for the switch that takes the sampling cap's charge node to VCM (Sbv1).
+It opens first and throws its channel charge out. Part of it lands on Cs, and how much depends
+on the resistance on Cs's other side: the input switch, whose Ron follows the input voltage.
+That made HD2 -83 dBc at ff -40 C (0.9 V peak, single-ended input); it vanishes with an ideal
+input switch, and half the size gives 8 to 12 dB less over the corners. Smaller still settles
+too slowly at ss 125 C.
+
 dacsel (ports fb ph selp selpb seln selnb vdd vss): gf180mcu 7-track std cells (include
 clockgen.INCLUDE once per deck). It gates the phi2 DAC switches by the bit:
     selp = ph AND fb       selpb = NOT selp      (VREFP-side TGs: en = selp, enb = selpb)
@@ -33,6 +40,8 @@ import clockgen  # noqa: E402
 TG_PORTS = ("a", "b", "en", "enb", "vdd", "vss")
 DACSEL_PORTS = ("fb", "ph", "selp", "selpb", "seln", "selnb", "vdd", "vss")
 TG = dict(wn=4.0, wp=8.0, l=0.28)          # um
+TG_S = dict(wn=2.0, wp=4.0, l=0.28)
+SIZES = {"tg": TG, "tg_s": TG_S}
 
 # fb -> fbi / fbb, then NAND2 + inverter per side; drive cells sized for ~4 TGs + wiring
 DACSEL_CELLS = (("Xbf", "buf_2", ("fb", "fbi")),
@@ -49,14 +58,17 @@ N_TG = 40
 GUARD_RING_UM2 = 400.0
 
 
+def tg_netlist(cell) -> str:
+    n, p, l = (SIZES[cell][k] for k in ("wn", "wp", "l"))
+    return "\n".join([f".subckt {cell} " + " ".join(TG_PORTS),
+                      f"XN a en b vss nfet_03v3 w={n}u l={l}u",
+                      f"XP a enb b vdd pfet_03v3 w={p}u l={l}u",
+                      f".ends {cell}"])
+
+
 def netlist() -> str:
-    """`.subckt tg` and `.subckt dacsel`."""
-    n, p, l = TG["wn"], TG["wp"], TG["l"]
-    L = [".subckt tg " + " ".join(TG_PORTS),
-         f"XN a en b vss nfet_03v3 w={n}u l={l}u",
-         f"XP a enb b vdd pfet_03v3 w={p}u l={l}u",
-         ".ends tg",
-         ".subckt dacsel " + " ".join(DACSEL_PORTS)]
+    """`.subckt tg`, `.subckt tg_s` and `.subckt dacsel`."""
+    L = [tg_netlist(c) for c in SIZES] + [".subckt dacsel " + " ".join(DACSEL_PORTS)]
     L += [clockgen.cell(name, c, *pins) for name, c, pins in DACSEL_CELLS]
     L.append(".ends dacsel")
     return "\n".join(L) + "\n"

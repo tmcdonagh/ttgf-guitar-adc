@@ -18,6 +18,10 @@ L 4 60 -40 80 -40 {}
 L 4 60 40 80 40 {}
 L 4 40 60 40 80 {}
 L 4 0 60 0 80 {}
+L 4 -10 -80 -10 -60 {}
+L 4 10 -80 10 -60 {}
+L 4 30 -80 30 -60 {}
+L 4 50 -80 50 -60 {}
 B 5 -32.5 -82.5 -27.5 -77.5 {name=vdd dir=inout}
 T {vdd} -30 -50 0 0 0.2 0.2 {hcenter=true vcenter=true}
 B 5 -32.5 77.5 -27.5 82.5 {name=vss dir=inout}
@@ -34,5 +38,13 @@ B 5 37.5 77.5 42.5 82.5 {name=cmfb_ctl dir=in}
 T {ctl} 40 50 0 0 0.2 0.2 {hcenter=true vcenter=true}
 B 5 -2.5 77.5 2.5 82.5 {name=ibias dir=in}
 T {ibias} 0 50 0 0 0.2 0.2 {hcenter=true vcenter=true}
+B 5 -12.5 -82.5 -7.5 -77.5 {name=cha dir=in}
+T {cha} -10 -50 0 0 0.2 0.2 {hcenter=true vcenter=true}
+B 5 7.5 -82.5 12.5 -77.5 {name=chab dir=in}
+T {chab} 10 -50 0 0 0.2 0.2 {hcenter=true vcenter=true}
+B 5 27.5 -82.5 32.5 -77.5 {name=chb dir=in}
+T {chb} 30 -50 0 0 0.2 0.2 {hcenter=true vcenter=true}
+B 5 47.5 -82.5 52.5 -77.5 {name=chbb dir=in}
+T {chbb} 50 -50 0 0 0.2 0.2 {hcenter=true vcenter=true}
 T {@name} 0.0 -8.0 0 0 0.2 0.2 {hcenter=true vcenter=true}
 T {ota_fc} 0.0 6.0 0 0 0.17 0.17 {hcenter=true vcenter=true}

@@ -71,11 +71,12 @@ def test_summing_node_capacitance(caps):
 
 def test_sides_are_alike(caps):
     """Total capacitance of each p node against its n twin: 5 fF where charge is kept (s, b),
-    10 fF or 5 % where the node is driven. a1 / a2 get 10 %: their pair is shorted in phase 2,
-    so a mismatch there moves the common mode only."""
+    8 fF there in the second integrator (its errors are divided by the first one's gain), 10 fF
+    or 5 % where the node is driven. a1 / a2 get 10 %: their pair is shorted in phase 2, so a
+    mismatch there moves the common mode only."""
     for n in ("s1", "b1", "s2", "b2", "a1", "d1", "o1", "a2", "d2", "o2"):
         p, q = (sum(caps[n + x].values()) for x in "pn")
-        limit = 5 if n[0] in "sb" else max(10, (0.1 if n[0] == "a" else 0.05) * p)
+        limit = (5 if n[1] == "1" else 8) if n[0] in "sb" else max(10, (0.1 if n[0] == "a" else 0.05) * p)
         assert abs(p - q) <= limit, (n, p, q)
 
 

@@ -27,7 +27,7 @@ loop:                    # 2nd-order 1-bit FD SC modulator, separate Cdac
   cs2_ff: 125            # per side, int2: cs/4
   ci2_ff: 500            # per side, int2 input gain 1/4
   cdac2_ff: 46.875       # per side, int2 feedback 1/8: ci2 x FS / (8 spread)
-  cp_ff: 200             # ASSUMED parasitic at each OTA1 summing node
+  cp_ff: 225             # (200 before OTA1 got its input chopper) ASSUMED parasitic at each OTA1 summing node
   sndr_db_typ_min: 84    # Task 8: -6 dBFS 1 kHz, typical 27 C, incl. kT/C
   sndr_db_corner_min: 80 # Task 8: every corner x -40/27/125 C
   clkgen_delta_db_max: 1 # Task 8: real clkgen vs ideal phases at typical (SNDR delta)
@@ -100,8 +100,9 @@ ota1:                    # FD folded cascode + SC CMFB, int1
                          # FD folded cascode slews each output at only I_tail/2 / CL, and
                          # test_settle_half_bias missed the 71 ns window (~88 ns)
   tail_mirror_ratio: 1.5 # Task 6: I_tail / bias.i_ota1_ua (OTA2 the same, x ota2.scale)
-  cin_ff_max: 120        # Task 6: OTA1's own input cap per side (pair Cgs + Miller Cgd),
-                         # at ff, all temps: its share of loop.cp_ff (200, ASSUMED); the
+  cin_ff_max: 145        # Task 6: OTA1's own input cap per side (pair Cgs + Miller Cgd; was
+                         # 120 before the input chopper, measured 141 with it), at ff, all
+                         # temps: its share of loop.cp_ff (225, ASSUMED); the
                          # rest (80 fF) is the summing-node switches, MOM top-plate
                          # parasitics and wiring (Tasks 10/11 extraction checks the total)
   cout_ff_max: 120       # Task 6: OTA1's own output cap per side (cascode drains + Cgd,
@@ -286,7 +287,7 @@ inbuf:                   # guitar input buffer, ua[0] -> modulator +input
   loop_delta_db_max: 1   # Task 9 loop run with inbuf in front vs the direct run (typical,
                          # loop.rec_short_samples): |delta SNDR| <= this + 2 loop.cm_sigma_diff_db
   cl_ff: 700             # Cs1 + bypass mux + routing
-  area_um2_max: 7000
+  area_um2_max: 7300     # 2026-12-27: was 7000; the longer native pair and its vs leg (7181 estimated)
 
 probebuf:                # ua[3]: first-integrator output (one side)
   load_pf: 5             # pad estimate

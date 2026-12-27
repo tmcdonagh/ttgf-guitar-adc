@@ -1,0 +1,35 @@
+v {xschem version=3.4.5 file_version=1.2}
+G {}
+K {type=subcircuit
+format="@name @pinlist @symname"
+template="name=x1"}
+V {}
+S {}
+E {}
+L 4 -60 -50 60 -50 {}
+L 4 60 -50 60 50 {}
+L 4 -60 50 60 50 {}
+L 4 -60 -50 -60 50 {}
+L 4 0 -70 0 -50 {}
+L 4 0 50 0 70 {}
+L 4 -80 0 -60 0 {}
+L 4 60 -30 80 -30 {}
+L 4 60 -10 80 -10 {}
+L 4 60 10 80 10 {}
+L 4 60 30 80 30 {}
+B 5 -2.5 -72.5 2.5 -67.5 {name=vdd dir=inout}
+T {vdd} 0 -40 0 0 0.2 0.2 {hcenter=true vcenter=true}
+B 5 -2.5 67.5 2.5 72.5 {name=vss dir=inout}
+T {vss} 0 40 0 0 0.2 0.2 {hcenter=true vcenter=true}
+B 5 -82.5 -2.5 -77.5 2.5 {name=p2b dir=in}
+T {p2b} -55 -6 0 0 0.2 0.2 {}
+B 5 77.5 -32.5 82.5 -27.5 {name=cha dir=out}
+T {cha} 55 -36 0 1 0.2 0.2 {}
+B 5 77.5 -12.5 82.5 -7.5 {name=chab dir=out}
+T {chab} 55 -16 0 1 0.2 0.2 {}
+B 5 77.5 7.5 82.5 12.5 {name=chb dir=out}
+T {chb} 55 4 0 1 0.2 0.2 {}
+B 5 77.5 27.5 82.5 32.5 {name=chbb dir=out}
+T {chbb} 55 24 0 1 0.2 0.2 {}
+T {@name} 0.0 -8.0 0 0 0.2 0.2 {hcenter=true vcenter=true}
+T {chopgen} 0.0 6.0 0 0 0.17 0.17 {hcenter=true vcenter=true}

@@ -57,7 +57,7 @@ VDD, VSS = "VDPWR", "VGND"
 INT1, INT2, CDAC2 = "momcap_int1", "momcap_int2", "momcap_cdac2"
 
 _S = specs.load()
-DECAPS = ((14, 1), (21, 1), (5, 2), (2, 2))    # (columns, rows): the supply
+DECAPS = ((21, 1), (21, 1), (5, 2), (2, 2))    # (columns, rows): the supply
                                  # decap in pieces that fill the floorplan's gaps
 
 

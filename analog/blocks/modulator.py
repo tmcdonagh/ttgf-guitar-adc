@@ -109,8 +109,8 @@ def blocks() -> str:
                     comparator.netlist(), switches.netlist(), clockgen.netlist()])
 
 
-def _tg(name, a, b, ph):
-    return f"X{name} {a} {b} {ph} {ph}b vdd vss tg"
+def _tg(name, a, b, ph, cell="tg"):
+    return f"X{name} {a} {b} {ph} {ph}b vdd vss {cell}"
 
 
 def _integrator(k, inp, inn, osum, ota_name, cmfb_name, ibias, c):
@@ -125,7 +125,7 @@ def _integrator(k, inp, inn, osum, ota_name, cmfb_name, ibias, c):
               f"Cp{k}{x} {s} vss {cp:.6g}f",
               _tg(f"Sin{k}{x}", a, vin, "p1d"),
               _tg(f"Sdr{k}{x}", d, "vcm", "p1d"),
-              _tg(f"Sbv{k}{x}", b, "vcm", "p1"),
+              _tg(f"Sbv{k}{x}", b, "vcm", "p1", "tg_s" if k == 1 else "tg"),
               _tg(f"Sbs{k}{x}", b, s, "p2"),
               f"XSdp{k}{x} {d} {ref_on_selp} selp selpb vdd vss tg",
               f"XSdn{k}{x} {d} {ref_on_seln} seln selnb vdd vss tg"]
