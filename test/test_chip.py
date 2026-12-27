@@ -45,7 +45,7 @@ async def test_i2s_matches_decimator_bit_exact(dut):
     m.start()
     await ClockCycles(dut.clk, FRAME)
     # Release reset at m.cnt == 100 so LRCLK fall (m.cnt == 0 -> l_fall ~415 clk
-    # after reset) lands well clear of decim sample_valid (~338 clk mod 512).
+    # after reset) lands well clear of decim sample_valid (~305 clk mod 512).
     while m.cnt != 100:
         await RisingEdge(dut.clk)
 
@@ -74,6 +74,7 @@ async def test_i2s_matches_decimator_bit_exact(dut):
         await ClockCycles(dut.clk, FRAME)
     cap_task.cancel()
 
+    del raw_bits[0]          # the bit register's reset value: the decimator starts at the first real bit
     n_blocks = len(raw_bits) // OSR
     want = V.golden_decim(np.array(raw_bits[: n_blocks * OSR], dtype=np.uint8))
 

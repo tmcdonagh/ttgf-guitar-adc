@@ -33,7 +33,6 @@ STD = "gf180mcu_fd_sc_mcu7t5v0__"
 def subckts():
     """{cell: .subckt text} of every block, sub-blocks first"""
     text = "\n".join([modulator.netlist(), clockgen.netlist(), refs.netlist(), bias.netlist(), inbuf.netlist(),
-                      inbuf.filter_netlist(),
                       probebuf.netlist()])
     out = {}
     for m in re.finditer(r"^\.subckt (\S+).*?^\.ends[^\n]*\n", text, re.M | re.S):
@@ -46,7 +45,7 @@ def subckts():
 OUTPUTS = {  # vdd and vss are inout, every other port is an input
     "ota_fc": "outp outn", "ota_fc2": "outp outn", "sc_cmfb": "ctl", "sc_cmfb2": "ctl", "cmp": "q qb", "tg": "b",
     "dacsel": "selp selpb seln selnb", "clkgen": "p1 p1d p2 p2d p1b p1db p2b p2db cmp_clk", "dsm": "bit",
-    "refs_cdiff": "", "refs_cvcm": "", "refs": "vrefp vcm vrefn", "inbuf": "out", "inmux": "out", "probebuf": "out", "infilt": "out",
+    "refs_cdiff": "", "refs_cvcm": "", "refs": "vrefp vcm vrefn", "inbuf": "out", "inmux": "out", "probebuf": "out",
     "bias": "ibn_ota1 ibn_ota2 ibn_inbuf ibn_probebuf"}
 
 
@@ -214,9 +213,6 @@ PLACE = {
                (0, 1100, "native NMOS input pair"), (420, 860, "PMOS input pair (bottom of the range)"),
                (1080, 1150, "folded cascode, x1 = diode side"), (1800, 1100, "output stage, Miller cap"),
                (2100, 1100, "snubber")]),
-    "infilt": dict(
-        place={"XR1": (0, 0), "XR2": (0, 100), "XC": (200, 160)}, reach=120,
-        notes=[(-60, -100, "20 kohm, 1.2 pF: holds the input to the chip's ground through a supply kick")]),
     "inmux": dict(
         place={"XIP": (0, 0), "XIN": (0, 160), **pair("XBN", "XBP", 420, 80, False), **pair("XEN", "XEP", 940, 80, False)},
         reach=300, reaches={"sel": 200, "selb": 180},
@@ -263,7 +259,7 @@ TITLES = {
     "dacsel": "feedback DAC select logic", "clkgen": "non-overlapping clock phases", "dsm": "delta-sigma modulator",
     "refs_cdiff": "VREFP-VREFN decoupling", "refs_cvcm": "VCM decoupling", "refs": "reference ladder",
     "bias": "bias generator", "inbuf": "guitar input buffer", "inmux": "input bypass mux",
-    "infilt": "input filter", "probebuf": "probe buffer"}
+    "probebuf": "probe buffer"}
 
 
 def generate():

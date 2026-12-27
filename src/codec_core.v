@@ -14,9 +14,11 @@
 //   I2S: transmit only. The slave's receive side has no data input (sdin
 //        tied 0) and its outputs are unused, so synthesis removes it.
 //
-// Clocking: a free-running clk/4 divider (reset by rst_n) makes mod_ce
-// (one clk wide, EXACTLY every 4 clk, as decim requires) and mod_clk (50 %
-// duty, same period; Plan 2's analog loop clock).
+// Clocking: a free-running clk/4 divider (reset by rst_n) makes mod_clk (50 %
+// duty; the analog loop's clock) and the clock gate. Everything except the
+// divider, mod_clk and the modulator bit register runs on gclk, which is clk
+// with one cycle in four skipped: the one in which the analog loop takes its
+// input sample (below). gclk has 384 cycles per output frame.
 //
 // clip: any decimator clip (R17: per sample) loads a counter of 1920 output
 // frames (= 40 ms at 48 kHz, counted in frames not clk to stay small);
@@ -28,12 +30,17 @@
 // Analog-facing timing contract (Plans 2/3 design the loop against this;
 // edges are clk rising edges, div = the clk/4 counter):
 //   - adc_bit_int / adc_bit_ext are sampled on the clk edge half a clk
-//     BEFORE mod_clk falls (div 3 -> 0, the mod_ce cycle); adc_fb and adc_raw
+//     BEFORE mod_clk falls (div 3 -> 0); adc_fb and adc_raw
 //     change on that same edge. The comparator must be settled before it, i.e.
 //     1.5 clk after mod_clk rises.
-//   - mod_clk itself changes on FALLING clk edges: almost everything in this
-//     core switches on the rising edge and shakes the supplies, and the loop
-//     takes its input sample where mod_clk falls. Half a clk lets that settle.
+//   - The quiet cycle. The loop takes its input sample where mod_clk falls,
+//     and every edge of the core's clock shakes the supplies. gclk has no
+//     pulse in the clk cycle that starts at div 3 -> 0: neither at that rising
+//     edge nor at the falling edge, half a clk later, that launches mod_clk's
+//     fall. The last gclk edge is then one clk before mod_clk falls and the
+//     next one half a clk after. Only the few flops on clk itself switch.
+//   - mod_clk changes on FALLING clk edges (it also hands the phase to gclk
+//     with half a clk of margin on both sides, see `mod_ce`).
 //   - mod_clk is held low in reset (div = 0).
 //   - Polarity everywhere: 1 = +full-scale feedback, 0 = -full-scale.
 //   - The comparator inputs are deliberately NOT synchronized: a 2-FF
@@ -42,10 +49,26 @@
 //     The analog side must instead meet setup/hold to the sampling edge.
 //   - uo[5] = mod_clk in the stub is needed by the FPGA/bench to decimate
 //     the raw stream on uo[3] (FR-8); keep a mod_clk tap in the real top.
-//   - The decimator rings (24 x 16 non-reset flops) rotate on every clk,
-//     even at idle: a continuous MCLK-rate substrate/supply aggressor next
+//   - The decimator rings (24 x 16 non-reset flops) rotate on every gclk,
+//     even at idle: a continuous substrate/supply aggressor next
 //     to the loop (plan guard rings / separate straps / differential loop).
 `default_nettype none
+
+// Glitch-free clock gate: gclk = clk while en, sampled before clk rises.
+// CODEC_ICG (set by the macro's harden config) uses the library's cell.
+module codec_clkgate (
+    input  wire clk,
+    input  wire en,
+    output wire gclk
+);
+`ifdef CODEC_ICG
+  gf180mcu_fd_sc_mcu7t5v0__icgtp_4 u_icg (.CLK(clk), .E(en), .TE(1'b0), .Q(gclk));
+`else
+  reg en_q;                         // changes only while clk is low
+  always @(negedge clk) en_q <= en;
+  assign gclk = clk & en_q;
+`endif
+endmodule
 
 module codec_core (
     input  wire clk,
@@ -61,41 +84,52 @@ module codec_core (
     output reg  mod_clk,        // clk/4, 50 % duty, on falling clk edges
     output reg  clip            // clip LED (stretched, registered)
 );
-  // ---------------- clk/4 ----------------
+  // ---------------- on clk: clk/4, mod_clk, modulator bit, clock gate ----------------
   reg [1:0] div;
+  reg       mbit;
+  reg [1:0] cfg_s;                  // on gclk
   always @(posedge clk or negedge rst_n)
-    if (!rst_n) div <= 2'd0;
-    else        div <= div + 2'd1;
-  wire mod_ce = (div == 2'd3);
-  // launched on the falling clk edge, away from the core's own switching noise
+    if (!rst_n) begin
+      div  <= 2'd0;
+      mbit <= 1'b0;
+    end else begin
+      div <= div + 2'd1;
+      if (div == 2'd3) mbit <= cfg_s[1] ? adc_bit_ext : adc_bit_int;
+    end
   always @(negedge clk or negedge rst_n)
     if (!rst_n) mod_clk <= 1'b0;
     else        mod_clk <= div[1];
-
-  // ---------------- comparator select + modulator bit ----------------
-  reg [1:0] cfg_s;
-  reg       mbit;
-  always @(posedge clk or negedge rst_n)
-    if (!rst_n) begin
-      cfg_s <= 2'b00;
-      mbit  <= 1'b0;
-    end else begin
-      cfg_s <= {cfg_s[0], cfg_adc_ext};
-      if (mod_ce) mbit <= cfg_s[1] ? adc_bit_ext : adc_bit_int;
-    end
   assign adc_fb  = mbit;
   assign adc_raw = mbit;
+
+  wire gclk;
+  codec_clkgate u_gate (.clk(clk), .en(div != 2'd3), .gclk(gclk));
+
+  // ---------------- on gclk from here ----------------
+  // mod_ce: the first gclk edge after mbit changed. mod_clk is high at the
+  // last gclk edge of a period and low at the first; it moves on falling clk
+  // edges, so neither setup nor hold depends on the skew between the clocks.
+  reg mod_d;
+  always @(posedge gclk or negedge rst_n)
+    if (!rst_n) begin
+      cfg_s <= 2'b00;
+      mod_d <= 1'b0;
+    end else begin
+      cfg_s <= {cfg_s[0], cfg_adc_ext};
+      mod_d <= mod_clk;
+    end
+  wire mod_ce = mod_d & ~mod_clk;
 
   // ---------------- ADC decimator ----------------
   wire [15:0] adc_sample;
   wire        adc_valid, adc_clip;
-  decim u_decim (.clk(clk), .rst_n(rst_n), .mod_ce(mod_ce), .bit_in(mbit),
+  decim u_decim (.clk(gclk), .rst_n(rst_n), .mod_ce(mod_ce), .bit_in(mbit),
                  .sample(adc_sample), .sample_valid(adc_valid), .clip(adc_clip));
 
   // ---------------- I2S ----------------
   wire [15:0] rx_sample;
   wire        rx_valid, frame_start, locked;
-  i2s_slave u_i2s (.clk(clk), .rst_n(rst_n), .bclk(bclk), .lrclk(lrclk),
+  i2s_slave u_i2s (.clk(gclk), .rst_n(rst_n), .bclk(bclk), .lrclk(lrclk),
                    .sdin(1'b0), .sdout(adc_sd), .tx_sample(adc_sample),
                    .rx_sample(rx_sample), .rx_valid(rx_valid),
                    .frame_start(frame_start), .locked(locked));
@@ -104,7 +138,7 @@ module codec_core (
   // clip is registered (1 clk after the counter) so the output pad path
   // starts at a flop
   reg [10:0] clip_cnt;
-  always @(posedge clk or negedge rst_n)
+  always @(posedge gclk or negedge rst_n)
     if (!rst_n) begin
       clip_cnt <= 11'd0;
       clip     <= 1'b0;

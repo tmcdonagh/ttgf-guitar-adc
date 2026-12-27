@@ -31,7 +31,6 @@ import clockgen_layout  # noqa: E402
 import cmfb_layout  # noqa: E402
 import comparator_layout  # noqa: E402
 import decap_layout  # noqa: E402
-import filter_layout  # noqa: E402
 import modulator  # noqa: E402
 import momcap  # noqa: E402
 import ota_layout  # noqa: E402
@@ -48,7 +47,6 @@ _K2 = analog_top._S["ota2.scale"]
 PLACE = {                              # instance: (x, y of the lower left corner, orientation)
     "XMX": (10.0, 13.0, "R0"),
     "XIN": (28.6, 11.5, "MY"),
-    "XFLT": (166.7, 44.5, "R0"),
     "XDEC0": (14.0, 46.0, "R0"),
     "XA1p": (14.0, 62.0, "R0"),
     "XA1n": (80.0, 62.0, "MY"),
@@ -77,7 +75,7 @@ PLACE = {                              # instance: (x, y of the lower left corne
 
 def _drawn():
     """Drawn cell -> function that writes its GDS and returns (path, name of its top cell)."""
-    out = {"infilt": filter_layout.generate, "refs": refs_layout.generate, "bias": bias_layout.generate,
+    out = {"refs": refs_layout.generate, "bias": bias_layout.generate,
            "cmp": comparator_layout.generate,
            "ota_fc": ota_layout.generate, modulator.OTA2: lambda: ota_layout.generate(_K2),
            "sc_cmfb": cmfb_layout.generate,

@@ -267,8 +267,6 @@ inbuf:                   # guitar input buffer, ua[0] -> modulator +input
   leak_na_max: 1         # input leakage at 125 C (1 Mohm external bias)
   peaking_db_max: 3      # closed-loop gain above 0 dB, any corner: the digital core's supply kick
                          # makes a buffer that peaks more (10 dB before the snubber) ring for > 20 ns
-  flt_tau_ns_min: 15     # infilt R x C: holds the input to the chip's ground through a kick (~3 ns)
-  flt_r_ohm_max: 35000   # infilt R: its noise (3.0 uV in 20 Hz-15 kHz) stays small beside noise_uvrms_max
   settle_pct: 0.1        # Cs kick in the sampling phase
   settle_ns_max: 66.9    # Task 9 (R21 method): the sampling window is p1 AND p1d both
                          # conducting (input TG on p1d, bottom plate on p1; the sample is taken

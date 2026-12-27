@@ -243,8 +243,10 @@ Analog-facing timing contract of `codec_core` (also in the
   (d = 0.36, docs/bench-fallback.md) and the SC phase plan.
 - `uo[5]` = `mod_clk` is needed for FPGA decimation of `uo[3]` (FR-8); the
   real top must keep a `mod_clk` tap.
-- The decimator rings (24 x 16 non-reset flops) rotate every clk even at
-  idle: a continuous MCLK-rate substrate/supply aggressor next to the loop.
+- The decimator rings (24 x 16 non-reset flops) rotate even at idle: a
+  continuous substrate/supply aggressor next to the loop. Everything but four flops runs on `gclk`,
+  which skips the clk cycle around each input sample (`codec_clkgate`; the harden config's
+  `CODEC_ICG` selects the library's clock-gate cell).
 - Plan 2 Task 2 (spec Revision 1): `codec_core` is ADC only. The DAC
   (`src/dac_dsm.v`, `model/dac_dsm.py`, its `test_dsp` tests) stays in the
   repo for the later DAC project but is not instantiated; `dac_sd` /

@@ -34,7 +34,7 @@ PORTS = {"ua0": (2, 251.5, 3.3), "ua1": (2, 251.5, 6.6), "ua2": (4, 239.98, 0.5)
          "mod_clk": (2, 251.5, 281.6), "adc_bit": (2, 251.5, 260.0), "adc_fb": (2, 251.5, 209.0)}
 
 QUIET = ("s1", "s2", "b1", "b2", "a1", "a2", "d1", "d2", "o1", "o2", "ctl", "vref", "vcm", "ibn",
-         "ua0", "uaf", "ua2", "buf", "vinp")
+         "ua0", "ua2", "buf", "vinp")
 NOISY = ("p1", "p2", "cmp_clk", "mod_clk", "adc_", "sel")
 
 
@@ -172,7 +172,7 @@ def nets():
 def regions():
     """Clocks and data stay off the quiet blocks; nothing needs to cross the MOM arrays."""
     out = []
-    for inst in ("XA1p", "XA1n", "XO1", "XIN", "XFLT", "XREF", "XA2p", "XA2n", "XO2", "XB"):
+    for inst in ("XA1p", "XA1n", "XO1", "XIN", "XREF", "XA2p", "XA2n", "XO2", "XB"):
         x0, y0, x1, y1 = (round(v * 1e3) for v in F.box(inst))
         out.append((x0, y0, x1, y1, 0.0, 4.0))
     return out

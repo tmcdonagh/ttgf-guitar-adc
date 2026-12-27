@@ -6,11 +6,10 @@
 
 Guitar pad to bitstream: input buffer, bypass mux, references, bias, real clock generator and
 the modulator, as schematic transistors with every extracted capacitance between nets
-(analog_top.wired). -6 dBFS at 1-2 kHz, kT/C noise on. kick=1 adds the digital macro: its simulated supply current (core_current.csv: 78 pC at every
-rising and 45 pC at every falling clk edge, about 1 ns wide, 10 % rms at random) out of the
-tile's supply. Tile and
-analog macro hang on the quiet outside supply through RAIL_OHM + RAIL_NH in each rail (ASSUMED:
-TT's power switch, grid, bond wire), while the guitar and the 1 uF capacitor sit on the outside
+(analog_top.wired). -6 dBFS at 1-2 kHz, kT/C noise on. kick=1 adds the digital macro: its
+simulated supply current (core_current.csv, 10 % rms at random) out of the tile's supply. The
+tile hangs on the board's quiet supply through the network of supply_net(), derived from Tiny
+Tapeout's published chip and board, while the guitar and the 1 uF capacitor sit on the board's
 ground. The runs go in parallel with one thread
 each, are cached in .cache/loop/top-*.npz, and are summed up in analog/results/top_loop.txt."""
 import argparse
@@ -34,13 +33,18 @@ import spice  # noqa: E402
 import test_analog_top as bench  # noqa: E402
 
 RESULTS = os.path.join(ANALOG, "results", "top_loop.txt")
-RUNS = (("typical", 27, 3.3, 0, 128), ("ss", 125, 3.0, 0, 128),
-        ("typical", 27, 3.3, 0, 64), ("typical", 27, 3.3, 1, 64))
+RUNS = (("typical", 27, 3.3, 1, 64), ("ff", -40, 3.3, 1, 64), ("ss", 125, 3.0, 1, 64))
 TB.F0_CYCLES[64] = 3                   # 2250 Hz
 LEAD = 12                              # output samples dropped: decimator 7, start-up 2, spare
-RAIL_OHM, RAIL_NH = 1.0, 1.0           # ASSUMED
+# Supply path of a 2x2 tile (docs/supply-model.md): derived from public layouts, not measured.
+BOND_NH = (1.9, 1.7)                   # VDPWR, VGND: two bond wires each + the board's capacitors
+BOND_OHM = 0.15
+GRID_OHM = (1.7, 1.5)                  # the chip's supply grid, one of the worse tile positions
+CHIP_PF, CHIP_OHM = 500, 0.3           # decoupling cells of the always-on multiplexers
+SWITCH_OHM = {("typical", 27): 1.32, ("ff", -40): 0.98, ("ff", 27): 1.15, ("ff", 125): 1.41,
+              ("ss", 125): 1.93, ("ss", -40): 1.45}      # TT's power switch tt_pg_3v3_hp_2
 CORE_OHM, CORE_PF = 1.0, 70            # codec_core's own capacitance between its rails
-CORE_CK2Q_NS = {"typical": 3.3, "ff": 1.9, "ss": 6.8}    # clk edge at the pin -> mod_clk edge
+CORE_CK2Q_NS = {"typical": 3.5, "ff": 2.0, "ss": 7.2}    # clk edge at the pin -> mod_clk edge
 KICK_SCALE = {"typical": 1.0, "ff": 1.1, "ss": 1.0}      # charge against the typical waveform
 KICK_SPREAD = 0.1                      # sigma of the charge from clk to clk: the data differs
 HOLD = 8                               # clock periods in reset before the first bit
@@ -59,12 +63,23 @@ def core_current():
                 for t, i in (ln.split(",") for ln in f if not ln.startswith("#"))]
 
 
-def with_kick(txt, corner, vdd):
+def supply_net(corner, temp):
+    """Board supply (vdd, 0) -> bond wires -> half the grid -> chip decoupling -> half the grid,
+    and the power switch in VDPWR -> the tile's rails (vti, gti)."""
+    (lv, lg), (rv, rg) = BOND_NH, GRID_OHM
+    return "\n".join([
+        f"Lvt vdd vt1 {lv}n\nRvt1 vt1 vt2 {BOND_OHM + rv / 2:.4g}",
+        f"Rvt2 vt2 vti {rv / 2 + SWITCH_OHM[corner, int(temp)]:.4g}",
+        f"Lgt 0 gt1 {lg}n\nRgt1 gt1 gt2 {BOND_OHM + rg / 2:.4g}\nRgt2 gt2 gti {rg / 2:.4g}",
+        f"Rchip vt2 vt3 {CHIP_OHM}\nCchip vt3 gt2 {CHIP_PF}p"])
+
+
+def with_kick(txt, corner, temp, vdd):
     """The deck with the macro on the tile's own rails vti / gti, and the digital current there.
     The core's bit register and drivers are transistors: ngspice's event-driven flop next to a
     bouncing supply ends in "timestep too small"."""
-    # 0.23 ns: keeps the current's breakpoints off those of the clock sources
-    t0 = (HOLD * TB.T + TB.T + TB.T_S - 0.23e-9) % TB.T
+    # 0.235 ns: the current's breakpoints lie on a 0.01 ns grid, those of the clocks stay between
+    t0 = (HOLD * TB.T + TB.T + TB.T_S - 0.235e-9) % TB.T
     pts = core_current()
     pts.append((TB.T, pts[0][1]))
     pwl = "\n+ ".join(" ".join(f"{t:.11g} {i:.4g}" for t, i in pts[k:k + 6])
@@ -83,8 +98,7 @@ def with_kick(txt, corner, vdd):
     cell, rails = clockgen.PREFIX, "vti vti gti gti"
     return flop + txt + "\n".join([
         f"Xffb bit sclk fbq {rails} {cell}dffq_1", f"Xfbb fbq fbt {rails} {cell}buf_2",
-        f"Lvt vdd vti1 {RAIL_NH}n\nRvt vti1 vti {RAIL_OHM}",
-        f"Lgt 0 gti1 {RAIL_NH}n\nRgt gti1 gti {RAIL_OHM}",
+        supply_net(corner, temp),
         f"Rdig vti cdg {CORE_OHM}\nCdig cdg gti {CORE_PF}p",
         f"Vshape shape 0 dc 0 pwl({pwl}) r=0 td={t0:.11g}",
         f"Vrnd rnd 0 dc 0 trrandom(1 {TB.T / 4:.9g} {t0 + 0.6 * TB.T / 4:.9g} {KICK_SPREAD} 0)",
@@ -100,7 +114,7 @@ def deck(macro, n_bits, n_out, corner, temp, vdd, kick=0):
     txt = _swap(txt, "Vg ua0 g 0\n", f"Vg gs g dc 0 {tone}\nVkt ua0 gs dc 0 "
                 f"trnoise({TB.ktc_sigma_v(temp):.6g} {TB.T:.9g} 0 0)\n")
     if kick:
-        txt = _swap(with_kick(txt, corner, vdd), "Eg g 0 xa.vcm 0 1", "Eg g 0 ua2 0 1")
+        txt = _swap(with_kick(txt, corner, temp, vdd), "Eg g 0 xa.vcm 0 1", "Eg g 0 ua2 0 1")
     return txt.replace("reltol=1e-3", "reltol=1e-4 seed=1")
 
 
@@ -146,6 +160,7 @@ def main():
     text = "\n".join([
         "# The whole analog macro with its drawn wiring: -6 dBFS tone at ua[0]",
         "# (analog/sim/top_loop.py; simulation, not silicon). kT/C noise on, transistor noise off.",
+        "# kick: the digital core's supply current, through the supply path of docs/supply-model.md.",
         "# One record scatters by 0.7 dB (1 sigma) at 128 samples and 0.9 dB at 64.",
         "corner   degC   VDD  kick  samples   SNDR dB  |x1| max V  CM1 err mV  sim h",
         *(line(*d) for d in done), ""])

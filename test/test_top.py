@@ -8,7 +8,8 @@ import cocotb
 import numpy as np
 from cocotb.clock import Clock
 from cocotb.handle import Force, Release
-from cocotb.triggers import ClockCycles, RisingEdge
+from cocotb.triggers import ClockCycles, FallingEdge, RisingEdge, Timer
+from cocotb.utils import get_sim_time
 
 from i2s_master import I2SMaster
 
@@ -207,3 +208,54 @@ async def test_cfg_mux(dut):
                     assert int(dut.fb.value) == want
     finally:
         core.adc_bit_int.value = Release()
+
+
+@cocotb.test()
+async def test_quiet_cycle(dut):
+    """codec_core.v's timing contract: no edge of the core's gated clock from one clk before
+    mod_clk falls until half a clk after, three pulses per period, none of them shortened."""
+    await setup(dut)
+    core = dut.u_top.u_core
+    await ClockCycles(dut.clk, 40)
+    falls = []
+
+    async def rec(sig, edge, out):
+        while True:
+            await edge(sig)
+            out.append(get_sim_time("ns"))
+
+    tasks = [cocotb.start_soon(rec(core.gclk, RisingEdge, up := [])),
+             cocotb.start_soon(rec(core.gclk, FallingEdge, dn := [])),
+             cocotb.start_soon(rec(dut.mod_clk, FallingEdge, falls))]
+    await ClockCycles(dut.clk, 400)
+    for t in tasks:
+        t.cancel()
+    edges = np.sort(np.array(up + dn))
+    T = 40.69
+    for f in falls[1:-1]:
+        d = edges - f
+        assert not ((d > -T + 0.1) & (d < T / 2 - 0.1)).any(), d[np.abs(d) < 2 * T]
+        assert ((np.array(up) > f) & (np.array(up) < f + 4 * T)).sum() == 3
+    dn = np.array(dn)
+    w = np.array([dn[dn > u][0] - u for u in up[:-1]])
+    assert np.allclose(w, T / 2, atol=0.01), w
+
+
+@cocotb.test()
+async def test_reset_any_phase(dut):
+    """The gated clock's phase locks to mod_clk whenever reset ends: 384 gclk per frame, and
+    the decimator sees every bit once (its bit register follows uo[1])."""
+    m, loop = await setup(dut)
+    core = dut.u_top.u_core
+    for k in range(9):
+        dut.rst_n.value = 0
+        await ClockCycles(dut.clk, 3 + k)
+        await Timer(1000 + 4400 * k, "ps")               # anywhere in the clk period
+        dut.rst_n.value = 1
+        await ClockCycles(dut.clk, 24)
+        await FallingEdge(dut.mod_clk)
+        for _ in range(40):
+            bit = int(dut.fb.value)
+            await RisingEdge(dut.mod_clk)
+            assert int(core.u_decim.b_r.value) == bit, f"release {k}: bit missed"
+            await FallingEdge(dut.mod_clk)
