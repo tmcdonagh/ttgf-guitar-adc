@@ -48,7 +48,7 @@ VERILOG_SOURCES += $(SRC_DIR)/mult.v $(SRC_DIR)/decim.v \
 VERILOG_SOURCES += $(PWD)/tb_chip.v
 TOPLEVEL = tb_chip
 else
-VERILOG_SOURCES += $(SRC_DIR)/i2s_slave.v
+VERILOG_SOURCES += $(SRC_DIR)/i2s_slave.v $(SRC_DIR)/decim.v $(SRC_DIR)/codec_core.v
 VERILOG_SOURCES += $(B7_SRC)/tt_um_tmcdonagh_guitar_pedal.v $(B7_SRC)/mult.v \
                    $(B7_SRC)/knob_rc4.v $(B7_SRC)/psram_spi.v
 VERILOG_SOURCES += $(PWD)/tb_i2s.v

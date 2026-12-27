@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""I2S slave tests. Timing is B7's: BCLK = clk/8, LRCLK = clk/512."""
+"""I2S slave tests, on codec_core's gated clock. Timing is B7's: BCLK = clk/8, LRCLK = clk/512."""
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, RisingEdge, Timer
@@ -37,7 +37,7 @@ def monitor(dut):
                 mon["lock_clk"] = mon["n"]
             if not lk and int(dut.sdout.value):
                 mon["bad_sdout"] += 1
-            if int(dut.rx_valid.value):
+            if int(dut.rx_valid.value) and int(dut.gate.value):
                 if not lk:
                     mon["valid_while_unlocked"] += 1
                 mon["words"].append(int(dut.rx_sample.value))
@@ -145,6 +145,8 @@ async def test_against_b7_rtl(dut):
     async def run():
         while True:
             await RisingEdge(dut.clk)
+            if not int(dut.gate.value):
+                continue
             if int(dut.cs_frame_start.value):
                 fs["n"] += 1
             if int(dut.cs_rx_valid.value):
@@ -181,16 +183,20 @@ async def check_link(dut, tag, **dly):
 @cocotb.test()
 async def test_round_trip_delay(dut):
     """Pad/wire delays on BCLK, LRCLK, SDIN and the SDOUT return path:
-    1 clk each, then 2 clk each; words stay exact."""
-    for d in (1, 2):
-        await check_link(dut, f"dly {d}", bclk_dly=d, lrclk_dly=d,
-                         sdin_dly=d, sdout_dly=d)
+    3 clk (122 ns) of round trip at every phase of the gated clock; words stay exact."""
+    for phase in range(4):
+        dut.phase.value = phase
+        for there, back in ((1, 1), (1, 2), (2, 1)):
+            await check_link(dut, f"phase {phase}, dly {there} + {back}", bclk_dly=there,
+                             lrclk_dly=there, sdin_dly=there, sdout_dly=back)
 
 
 @cocotb.test()
 async def test_lrclk_skew(dut):
     """LRCLK -2..+2 clk away from its BCLK edge (both directions), with a
     1 clk return path."""
-    for skew in (-2, -1, 1, 2):
-        await check_link(dut, f"skew {skew}", bclk_dly=2, lrclk_dly=2 + skew,
-                         sdin_dly=2, sdout_dly=1)
+    for phase in range(4):
+        dut.phase.value = phase
+        for skew in (-2, -1, 1, 2):
+            await check_link(dut, f"phase {phase}, skew {skew}", bclk_dly=2, lrclk_dly=2 + skew,
+                             sdin_dly=2, sdout_dly=1)

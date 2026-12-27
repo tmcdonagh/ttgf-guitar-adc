@@ -9,12 +9,19 @@ module tb_i2s ();
   reg         clk = 1'b0;
   reg         rst_n = 1'b0;
 
+  // codec_core's gated clock: one cycle in four is skipped. phase: which one
+  reg  [1:0]  phase = 2'd0, div = 2'd0;
+  wire        gclk;
+  wire        gate = u_gate.en_q;     // this clk edge is a gclk edge too
+  always @(posedge clk) div <= div + 2'd1;
+  codec_clkgate u_gate (.clk(clk), .en(div != phase), .gclk(gclk));
+
   // ---- directly driven slave ----
   reg         bclk = 1'b0, lrclk = 1'b0, sdin = 1'b0;
   reg  [15:0] tx_sample = 16'd0;
   wire        sdout, rx_valid, frame_start, locked;
   wire [15:0] rx_sample;
-  i2s_slave u_dut (.clk(clk), .rst_n(rst_n), .bclk(bclk), .lrclk(lrclk),
+  i2s_slave u_dut (.clk(gclk), .rst_n(rst_n), .bclk(bclk), .lrclk(lrclk),
                    .sdin(sdin), .sdout(sdout), .tx_sample(tx_sample),
                    .rx_sample(rx_sample), .rx_valid(rx_valid),
                    .frame_start(frame_start), .locked(locked));
@@ -33,9 +40,9 @@ module tb_i2s ();
       .ui_in(8'd0), .uo_out(b7_uo),
       .uio_in({6'd0, b7_sdout, 1'b0}), .uio_out(b7_uio_out),
       .uio_oe(b7_uio_oe), .ena(1'b1), .clk(clk), .rst_n(b7_rst_n));
-  i2s_slave u_cs (.clk(clk), .rst_n(b7_rst_n), .bclk(b7_bclk), .lrclk(b7_lrclk),
+  i2s_slave u_cs (.clk(gclk), .rst_n(b7_rst_n), .bclk(b7_bclk), .lrclk(b7_lrclk),
                   .sdin(b7_dac), .sdout(b7_sdout), .tx_sample(cs_cnt),
                   .rx_sample(cs_rx), .rx_valid(cs_rx_valid),
                   .frame_start(cs_frame_start), .locked(cs_locked));
-  always @(posedge clk) if (cs_frame_start) cs_cnt <= cs_cnt + 16'd1;
+  always @(posedge gclk) if (cs_frame_start) cs_cnt <= cs_cnt + 16'd1;
 endmodule
