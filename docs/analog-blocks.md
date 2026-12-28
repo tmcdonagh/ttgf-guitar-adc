@@ -17,14 +17,15 @@ simulated after layout. Values are the worst of the simulated corners unless not
   next to the digital core ([floorplan](../analog/results/floorplan.png)).
 - The complete modulator loop meets its limit in all nine simulated corners, on schematic
   netlists with ideal clocks, not extracted ones.
-- With the drawn wiring, the real clock generator and the digital core's noise, the previous version
-  missed its limits. It is fixed ([below](#noise-from-the-digital-core)): short tests put all seven
-  simulated corners above the limit, and full-length runs of three of them agree. **The margin is
-  thin**: with amplifier noise added, about 0.5 dB at typical and 0.7 dB at ff, -40 °C, less than
-  the 0.9 dB scatter of one run.
-- An earlier version of this page gave whole-macro results that were 4 to 12 dB too good: the score
-  of these short records left out the 2nd and 3rd harmonic. Corrected 2026-12-23.
-- **The design is frozen** (2026-12-21): only fixes for real failures. The change of 2026-12-23 is one.
+- With the drawn wiring, the real clock generator and the digital core's noise, short tests put
+  all seven simulated corners above their limit ([below](#noise-from-the-digital-core)).
+  Full-length runs of this version are still going.
+- **Reopened on 2026-12-27** for four changes, against effects that the earlier simulations left out
+  (transistor mismatch, worst-case flicker noise) or did not explain (2nd harmonic):
+  - the input buffer hands over between its two transistor pairs below the signal, not inside it;
+  - OTA1 is chopped, which removes its flicker noise and offset;
+  - one sampling switch at Cs is half as large, because its charge caused most of the 2nd harmonic;
+  - the digital core was hardened again, with a faster `mod_clk`.
 - **Not submitted.** The supply wiring outside the tile is derived from Tiny Tapeout's public files, not measured ([supply model](supply-model.md)).
 
 ## Modulator loop (`dsm`)
@@ -79,7 +80,7 @@ short runs that include the wiring's load on the clocks:
 
 ### Noise from the digital core
 
-The digital core draws its supply current in pulses of about 1 ns: 82 pC at a rising and 48 pC at
+The digital core draws its supply current in pulses of about 1 ns: 65-69 pC at a rising and 46 pC at
 a falling clock edge, from a transistor-level simulation of the whole core
 (`analog/sim/core_current.csv`). Through the [supply path](supply-model.md) each pulse shakes the
 tile's supply and its ground, and the input buffer needs 10-20 ns to calm down.
@@ -87,8 +88,8 @@ tile's supply and its ground, and the input buffer needs 10-20 ns to calm down.
 What keeps this out of the signal:
 
 - **A quiet cycle.** The core's clock skips one cycle in four, the one around each input sample
-  (`src/codec_core.v`). 2.7 and 2.2 pC are left of the two pulses there, from four flip-flops and
-  the clock buffers in front of the gate.
+  (`src/codec_core.v`). 4.2 and 1.8 pC are left of the two pulses there: four flip-flops, the clock
+  buffers in front of the gate, and the logic behind the sampled bit.
 - **A damped input buffer.** It used to ring at 150-220 MHz with up to 18 dB of peaking. A snubber
   at its output, a larger Miller capacitor and shorter cascodes hold it under
   `inbuf.peaking_db_max`.
@@ -101,33 +102,28 @@ against -91 dBc without it (typical, core's noise off). How it did that is not k
 Staircase test: the wired macro with the real clock generator, nine input levels over the range of a
 -6 dBFS tone, 18 bits each. "All-in" adds the noise of the modulator loop above:
 
-| Corner | Harmonics 2-5 | All-in | Limit |
-|---|---|---|---|
-| typical, 27 °C, 3.3 V | -94.0 dBc | 84.6 dB | 84 dB |
-| ff, 27 °C, 3.6 V | -85.2 dBc | 82.0 dB | 80 dB |
-| ff, -40 °C, 3.3 V | -86.3 dBc | 82.5 dB | 80 dB |
-| ff, -40 °C, 3.6 V | -83.8 dBc | 81.3 dB | 80 dB |
-| ff, 125 °C, 3.6 V | -87.6 dBc | 82.6 dB | 80 dB |
-| ss, -40 °C, 3.0 V | -87.6 dBc | 83.7 dB | 80 dB |
-| ss, 125 °C, 3.0 V | -90.2 dBc | 83.2 dB | 80 dB |
+| Corner | Harmonics 2-5 | Before 2026-12-27 | All-in | Limit |
+|---|---|---|---|---|
+| typical, 27 °C, 3.3 V | -95.0 dBc | -94.0 dBc | 84.7 dB | 84 dB |
+| ff, 27 °C, 3.6 V | -88.2 dBc | -85.2 dBc | 83.2 dB | 80 dB |
+| ff, -40 °C, 3.3 V | -87.9 dBc | -86.3 dBc | 83.1 dB | 80 dB |
+| ff, -40 °C, 3.6 V | -86.7 dBc | -83.8 dBc | 82.7 dB | 80 dB |
+| ff, 125 °C, 3.6 V | -92.1 dBc | -87.6 dBc | 83.5 dB | 80 dB |
+| ss, -40 °C, 3.0 V | -93.1 dBc | -87.6 dBc | 85.2 dB | 80 dB |
+| ss, 125 °C, 3.0 V | -94.4 dBc | -90.2 dBc | 83.8 dB | 80 dB |
 
-With the same supply path the previous version gives -72 dBc (typical) and -68 dBc (ff, -40 °C), and
-without its input filter -63 and -59 dBc.
+The amplifier noise in "All-in" is that of the unchopped OTA1 with average flicker noise. With
+chopping, a separate estimate from the noise budget, without distortion, gives 86.4 dB typical, and
+85.5 dB with the PDK's worst-case flicker noise. Without chopping that worst case is about 79 dB.
 
-Full-length runs of the same macro: a -6 dBFS tone, 64 output samples, the core's noise on
-([top_loop.txt](../analog/results/top_loop.txt)). The simulation leaves amplifier noise out;
-"all-in" is an estimate that adds it from the modulator loop above. One run scatters by 0.9 dB
-(1 sigma):
+**Mismatch.** The same test at typical, 3.3 V, on eight copies of the macro in which every analog
+transistor and large capacitor has a random error (sizes from the PDK; the native transistor's is
+assumed): harmonics 2-5 lie between -94.5 and -87.6 dBc, against -95.0 dBc without mismatch. With
+the noise estimate above that is 84.0 dB for the worst copy and 85.8 dB without mismatch, or
+83.4 and 85.0 dB with worst-case flicker noise.
 
-| Corner | SNDR | All-in | Limit |
-|---|---|---|---|
-| typical, 27 °C, 3.3 V | 86.9 dB | 84.5 dB | 84 dB |
-| ff, -40 °C, 3.3 V | 81.4 dB | 80.7 dB | 80 dB |
-| ss, 125 °C, 3.0 V | 83.8 dB | 82.1 dB | 80 dB |
-
-The worst corner of the staircase test, ff, -40 °C at 3.6 V, has no full-length run. The previous
-version gave 76.0 dB (typical) and 75.3 dB (ff, -40 °C, 3.6 V) before amplifier noise, with an
-assumed supply path of 1 Ω + 1 nH per rail.
+Full-length runs exist only for the previous version: 84.5 dB typical, 80.7 dB at ff, -40 °C and
+82.1 dB at ss, 125 °C ([top_loop.txt](../analog/results/top_loop.txt)).
 
 Schematic: [dsm](../analog/xschem/png/dsm.png). `Cp` is the wiring
 capacitance assumed at the amplifier inputs, `Rdc` only helps the simulator start;
@@ -137,12 +133,12 @@ neither is a drawn component.
 
 | Block | What is checked | Limit | Schematic | Layout |
 |---|---|---|---|---|
-| **OTA1** [ota_fc](../analog/xschem/png/ota_fc.png) | DC gain over the full swing | ≥ 60 dB | 63.0 dB | - |
-| | unity-gain frequency | ≥ 55 MHz | 65.2 MHz | 65.1 MHz ¹ |
-| | phase margin | ≥ 60° | 80.8° | 79.4° ¹ |
-| | settling to 0.1 % | ≤ 62 ns | 49.1 ns | 41.0 ns ¹ |
-| | settling at the lowest bias current | ≤ 66.9 ns ⁶ | 64.4 ns | 65.7 ns ¹ |
-| | input noise, 20 Hz-15 kHz | ≤ 11 µV | 10.2 µV | 10.2 µV ¹ |
+| **OTA1** [ota_fc](../analog/xschem/png/ota_fc.png) | DC gain over the full swing | ≥ 60 dB | 61.7 dB | - |
+| | unity-gain frequency | ≥ 55 MHz | 64.3 MHz | 63.4 MHz ¹ |
+| | phase margin | ≥ 60° | 72.8° | 69.6° ¹ |
+| | settling to 0.1 % | ≤ 62 ns | 48.2 ns | 39.6 ns ¹ |
+| | settling at the lowest bias current | ≤ 66.9 ns ⁶ | 63.2 ns | 64.4 ns ¹ |
+| | input noise, 20 Hz-15 kHz, not chopping | ≤ 11 µV | 10.2 µV | 10.2 µV ¹ |
 | **OTA2** [ota_fc2](../analog/xschem/png/ota_fc2.png) | unity-gain frequency | ≥ 30 MHz | 70.7 MHz | 63.9 MHz ¹ |
 | | settling to 1 % | ≤ 62 ns | 35.0 ns | 26.1 ns ¹ |
 | **CMFB** [sc_cmfb](../analog/xschem/png/sc_cmfb.png), [sc_cmfb2](../analog/xschem/png/sc_cmfb2.png) | output common-mode error | ≤ 20 mV | 3.9 mV | - |
@@ -157,11 +153,11 @@ neither is a drawn component.
 | | bit-dependent error | ≤ 0.5 LSB | 0.32 LSB | passes |
 | | supply rejection of VCM, 1 kHz | ≥ 30 dB | 43.2 dB | - |
 | | noise on VCM | ≤ 3 µV | 0.87 µV | - |
-| **Input buffer** [inbuf](../analog/xschem/png/inbuf.png), [inmux](../analog/xschem/png/inmux.png) | distortion, ± 1.2 V | ≤ -80 dB | -92.5 dB | -92.8 dB ³ |
-| | peaking of the closed loop | ≤ 3 dB | 1.4 dB | 1.9 dB ⁴ |
-| | distortion, ± 0.6 V | ≤ -90 dB | -99.5 dB | -96.3 dB ³ |
-| | settling | ≤ 66.9 ns ⁶ | 42.1 ns | 46.2 ns ³ |
-| | input noise, 20 Hz-15 kHz | ≤ 12 µV | 8.4 µV | - |
+| **Input buffer** [inbuf](../analog/xschem/png/inbuf.png), [inmux](../analog/xschem/png/inmux.png) | distortion, ± 1.2 V | ≤ -80 dB | -88.3 dB | -103.1 dB ³ |
+| | peaking of the closed loop | ≤ 3 dB | 1.0 dB | 1.3 dB ⁴ |
+| | distortion, ± 0.6 V | ≤ -90 dB | -133.4 dB | -135.9 dB ³ |
+| | settling | ≤ 66.9 ns ⁶ | 41.9 ns | 44.7 ns ³ |
+| | input noise, 20 Hz-15 kHz | ≤ 12 µV | 7.3 µV | - |
 | **Probe buffer** [probebuf](../analog/xschem/png/probebuf.png) | gain error, 0.8-2.4 V | ≤ 2 % | 0.26 % | - |
 | | bandwidth into the load | ≥ 1 MHz | 1.33 MHz | - |
 | | load on OTA1, on / off | ≤ 20 / 5 fF | 8.2 / 1.5 fF | 18.9 / 4.9 fF ³ |
@@ -175,7 +171,7 @@ table in `analog/results/clockgen.txt`.
 ³ typical 27 °C, ss 125 °C and ff -40 °C.
 ⁴ as ³, plus ff 125 °C.
 
-⁶ ss 125 °C 3.0 V, the sampling phase. The wiring inside the clock block costs about 1.2 ns. OTA1 itself needs 65.7 ns after layout (+ 0.5 ns guard), so the loop still settles. Ruling R28 (Thomas, 2026-12-21): the limit was 68.3 ns and is now 67.4 ns, and the settling limits that sit 0.5 ns below it went from 67.8 to 66.9 ns. Reworking the clock generator for 0.8 ns was not worth it; the ADC design is frozen.
+⁶ ss 125 °C 3.0 V, the sampling phase. The wiring inside the clock block costs about 1.2 ns. OTA1 itself needs 64.4 ns after layout (+ 0.5 ns guard), so the loop still settles. Ruling R28 (Thomas, 2026-12-21): the limit was 68.3 ns and is now 67.4 ns, and the settling limits that sit 0.5 ns below it went from 67.8 to 66.9 ns. Reworking the clock generator for 0.8 ns was not worth it.
 
 ⁵ The limit is for one 20 pF block; the pieces fill gaps in the floorplan and each has its own ring.
 
@@ -187,19 +183,20 @@ Drawn area of each block on its own, in µm².
 |---|---|---|
 | loop capacitors | 16,707 | 21,000 |
 | references | 7,668 | 8,500 |
-| supply decoupling, 20.1 pF in pieces | 7,319 | 6,500 ⁵ |
-| input buffer + mux | 6,957 | 7,000 |
-| OTA1 | 4,608 | 6,000 |
+| supply decoupling, 21.3 pF in pieces | 7,803 | 6,500 ⁵ |
+| input buffer + mux | 7,037 | 7,300 |
+| OTA1 with choppers | 5,165 | 6,000 |
 | probe buffer | 2,871 | 3,000 |
 | bias | 2,559 | 3,000 |
 | CMFB, both | 1,971 | 2,500 |
 | OTA2 | 1,917 | 2,000 |
 | clock generator | 2,126 | 2,500 |
+| chopper clock | 232 | |
 | switch banks + DAC select | 1,146 | 3,000 |
 | comparator | 552 | 1,500 |
-| **sum of the blocks** | **57,610** | 66,500 |
+| **sum of the blocks** | **57,754** | 66,500 |
 | routing and guard rings (allowance, not drawn) | | 12,000 |
-| **total** | **about 69,600** | 85,000 budget |
+| **total** | **about 69,800** | 85,000 budget |
 
 ## Open risks for Plan 3
 
@@ -207,28 +204,31 @@ In rough order of importance.
 
 1. **Extra capacitance at OTA1's inputs.** The drawn integrating capacitors add
    about 182 fF per input, and the loop simulation allows 80 fF. The estimate
-   is -0.4 dB at typical. Rerun the loop with the extracted value, ss 125 °C first.
+   is -0.4 dB at typical. The whole-macro runs above include the extracted value.
 2. **The clock window has little margin**: 67.47 ns drawn against 67.4 ns at ss
    125 °C (R28), and the gap between phases 1.58 ns against 1.5 ns at ff -40 °C. The load on each
    phase must stay under the assumed 200 fF.
-3. **Noise from the digital core.** Fixed in simulation, see [above](#noise-from-the-digital-core),
-   with little margin. The supply path outside the tile is derived from public files, not
+3. **Noise from the digital core.** Fixed in simulation, see [above](#noise-from-the-digital-core).
+   The supply path outside the tile is derived from public files, not
    measured ([supply model](supply-model.md)). At ff, -40 °C this noise also moves the integrators'
    common mode, by 44 mV (first) and 28 mV (second) at 3.3 V; without it both stay within 3 mV. The
-   offset is steady and its effect is in the results above. How it arises is not known.
+   offset is steady and its effect is in the results above: the common-mode feedback samples just
+   after one of the core's current pulses, while the supply is still low. It adds no measurable distortion.
 4. **Voltage drops in shared wires.** The input buffer lost 13 dB of distortion
    margin until its output got a separate sense wire. Supplies, references and
    outputs need the same care at the top level.
-5. **Input buffer mismatch.** At full guitar level, random mismatch between its two
-   input pairs can raise distortion to -65 dB (3 sigma). Accepted for the first chip.
+5. **Input buffer mismatch.** Up to 0.9 V peak at 3.3 V the signal no longer reaches the hand-over
+   between the two input pairs. Only ± 1.2 V peaks do: with 3 sigma mismatch the distortion there is
+   -88.6 dB at worst at 3.3 V, and -67.5 dB at 3.0 V and ss, -40 °C. The mismatch of the native
+   transistors is assumed; the PDK gives none.
 6. **The reference level error** is close to its limit (14.2 of 15 mV) before any
    top-level wiring resistance.
 7. **The VCM pin needs its external 1 µF capacitor.** Without it the VCM noise and
    supply-rejection numbers do not hold.
 8. **Long input wire.** The wire from pin `ua[0]` to the input gates needs the
    antenna check.
-9. **Whole-macro tone runs cover three corners only** (`analog/sim/top_loop.py`; a run takes about
-   a day). The tile passes the Tiny
+9. **Full-length runs of the whole macro cover a few corners only** (`analog/sim/top_loop.py`; a
+   run takes many hours), and none has mismatch. The tile passes the Tiny
    Tapeout precheck and top-level LVS.
 
 ## Schematics

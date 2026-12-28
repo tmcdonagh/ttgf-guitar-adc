@@ -21,11 +21,10 @@ The project began as a full codec (`ttgf-codec`). The DAC modulator
   (`analog/xschem/`). With perfectly matched transistors and the PDK's average
   flicker noise, the modulator simulates at 85 dB SNDR at the typical corner and
   84 dB or better in the eight others (−6 dBFS, 0.9 V peak).
-- **A real chip of this version would do worse.** Two effects were outside those
-  simulations: the ordinary mismatch between the input buffer's two transistor pairs
-  distorts loud signals (about −72 to −75 dB at 0.9 V peak; below −92 dB at 0.6 V), and with
-  the PDK's worst-case flicker noise the SNDR would be about 79 dB. A revision that
-  fixes both is in progress.
+- **Mismatch and flicker noise:** earlier versions would have done worse on silicon than in those
+  simulations. The input buffer now hands over between its two transistor pairs below a 0.9 V peak
+  signal, so that their mismatch does not distort it, and the first amplifier is chopped, which
+  removes its flicker noise.
 - **Analog layout:** every block is drawn and passes DRC and LVS on its own
   (`analog/layout/`). Results per block, area and open risks:
   `docs/analog-blocks.md`.
@@ -33,8 +32,8 @@ The project began as a full codec (`ttgf-codec`). The DAC modulator
   together (`gds/`). The tile passes the Tiny Tapeout precheck, DRC in two
   tools, the antenna check and LVS.
 - **Digital noise:** switching noise from the digital core used to distort the signal. The core now
-  pauses its clock around each sample; simulations of the rebuilt tile pass at every corner
-  tested, with little margin (`docs/analog-blocks.md`).
+  pauses its clock around each sample; short simulations of the complete analog
+  part pass at every corner tested (`docs/analog-blocks.md`).
 - **Not done:** a simulation with the drawn wiring and amplifier noise together
   (the noise is added by estimate), and the submission to a shuttle. No silicon exists yet.
 
