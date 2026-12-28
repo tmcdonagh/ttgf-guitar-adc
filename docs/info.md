@@ -21,7 +21,8 @@ and one resistor, and read 16-bit samples at 48 kHz from a digital pin.
    and a half-band filter down to 48 kHz and sends them as I2S.
 
 **All performance figures are simulations.** At the time of writing the target is
-80 dB SNDR or better at -6 dBFS in every process corner. The results and the open
+80 dB SNDR or better at -6 dBFS in every process corner; mismatch in the input buffer can
+make loud signals (above about 0.6 V peak) worse than that. The results and the open
 risks are in `docs/analog-blocks.md` of the repository.
 
 | | |
