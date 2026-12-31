@@ -10,7 +10,7 @@ You can also include images in this folder and reference them in the markdown. E
 ## How it works
 
 A mono guitar ADC with I2S output. You plug in a guitar through one capacitor
-and one resistor, and read 16-bit samples at 48 kHz from a digital pin.
+and two resistors, and read 16-bit samples at 48 kHz from a digital pin.
 
 1. An input buffer (unity gain, high impedance) takes the guitar signal on `ua[0]`.
 2. A 2nd-order, 1-bit, fully differential switched-capacitor delta-sigma
@@ -39,11 +39,19 @@ risks are in `docs/analog-blocks.md` of the repository.
 | Pin | Connect |
 |---|---|
 | `ua[2]` | **1 uF to ground. Required**: without it the supply noise gets into the signal. |
-| `ua[0]` | guitar through a coupling capacitor (for example 100 nF), and 1 MOhm from `ua[0]` to `ua[2]` as bias |
+| `ua[0]` | guitar through a coupling capacitor (for example 100 nF) and 10 kOhm in series; 1 MOhm from `ua[0]` to `ua[2]` as bias |
 | `clk` | 24.576 MHz. A quiet clock matters: jitter becomes noise. |
 | `ui[0]` BCLK | `clk` / 8 = 3.072 MHz |
 | `ui[1]` LRCLK | `clk` / 512 = 48 kHz, low = left |
 | `uo[0]` | I2S data to the receiver |
+
+- **Pull-down resistors.** Remove any on `ua[0]` and `ua[2]`. Even 10 MOhm on both pulls the input
+  0.15 V below its middle.
+- **Supply.** The references follow the 3.3 V supply, so audio-band noise on it modulates the
+  signal: 0.1 mV rms puts noise 90 dB below a loud note, 1 mV 70 dB. Silence stays quiet. Use a
+  low-noise regulator.
+- **Series resistor.** The 10 kOhm limits the current when the plug is pushed in or the guitar is
+  connected to an unpowered chip.
 
 The chip is an I2S slave, but BCLK and LRCLK must be divided from the same
 clock as `clk`. A free-running I2S master will drop or repeat samples.
@@ -71,7 +79,7 @@ at least 40 ms when the filter clips. It works only while the I2S clocks run.
 ## External hardware
 
 - 1 uF capacitor on `ua[2]`
-- coupling capacitor and 1 MOhm resistor on `ua[0]`
+- coupling capacitor, 10 kOhm and 1 MOhm resistors on `ua[0]`
 - 24.576 MHz clock, and an I2S master that runs from it (the
   [tt26d guitar pedal](https://github.com/tmcdonagh/tt26d-guitar-pedal) chip, or an FPGA)
 - optional: LED with resistor on `uo[4]`, quad op-amp for the fallback loop

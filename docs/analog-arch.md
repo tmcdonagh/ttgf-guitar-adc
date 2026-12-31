@@ -440,7 +440,8 @@ ladder supply (a series R plus a few tens of pF, ~10k µm²), or a bandgap
 - Leakage on `ua[2]` (pad ESD, board) moves VCM by 50 mV per µA through
   the 50 kΩ Thevenin. `refs.tol_mv` = 15 allows about 300 nA in total.
 - The pull-down on `ua[0]` must be off too: it would load the 1 MΩ
-  guitar node.
+  guitar node. Some boards have 10 MΩ on every analog pin instead: on both pins that is -15.6 mV at
+  VCM and -149 mV at `ua[0]`. Remove those as well.
 - `ua[3]` (probe) is designed to drive the 10 kΩ.
 
 ### (d) Input range: full scale 1.8 V peak differential, input buffer gain 1
