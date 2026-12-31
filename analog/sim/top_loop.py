@@ -2,7 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Plan 3 Task 6: the complete analog macro converting a tone, with its drawn wiring.
 
-    .venv/bin/python analog/sim/top_loop.py [typical,27,3.3,0,128 ...]   # corner,degC,VDD,kick,samples
+    .venv/bin/python analog/sim/top_loop.py typical,27,3.3,1,64    # corner,degC,VDD,kick,samples
+    .venv/bin/python analog/sim/top_loop.py                        # all RUNS, then the table
+
+One corner takes about a day: put each one on its own line of queue_runs.py's list. Once they are
+done, the call without arguments finds them in the cache and writes the table.
 
 Guitar pad to bitstream: input buffer, bypass mux, references, bias, real clock generator and
 the modulator, as schematic transistors with every extracted capacitance between nets
@@ -11,7 +15,7 @@ simulated supply current (core_current.csv, 10 % rms at random) out of the tile'
 tile hangs on the board's quiet supply through the network of supply_net(), derived from Tiny
 Tapeout's published chip and board, while the guitar and the 1 uF capacitor sit on the board's
 ground. The runs go in parallel with one thread
-each, are cached in .cache/loop/top-*.npz, and are summed up in analog/results/top_loop.txt."""
+each, are cached in .cache/loop/top-*.npz, and RUNS are summed up in analog/results/top_loop.txt."""
 import argparse
 import hashlib
 import os
@@ -33,7 +37,7 @@ import spice  # noqa: E402
 import test_analog_top as bench  # noqa: E402
 
 RESULTS = os.path.join(ANALOG, "results", "top_loop.txt")
-RUNS = (("typical", 27, 3.3, 1, 64), ("ff", -40, 3.3, 1, 64), ("ss", 125, 3.0, 1, 64))
+RUNS = (("typical", 27, 3.3, 1, 64), ("ff", -40, 3.6, 1, 64), ("ss", 125, 3.0, 1, 64))
 TB.F0_CYCLES[64] = 3                   # 2250 Hz
 LEAD = 12                              # output samples dropped: decimator 7, start-up 2, spare
 # Supply path of a 2x2 tile (docs/supply-model.md): derived from public layouts, not measured.
@@ -152,12 +156,12 @@ def line(corner, temp, vdd, kick, n_out, bits, z, seconds):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("runs", nargs="*", default=[",".join(map(str, r)) for r in RUNS])
+    ap.add_argument("runs", nargs="*")
     a = ap.parse_args()
-    import analog_top_layout
-    macro = analog_top.wired(analog_top_layout.net_caps())
+    import staircase                                       # it imports this module
+    macro = staircase.drawn()                              # extracted once, also for parallel runs
     todo = [(c, float(t), float(v), int(k), int(n))
-            for c, t, v, k, n in (r.split(",") for r in a.runs)]
+            for c, t, v, k, n in (r.split(",") for r in a.runs or [",".join(map(str, r)) for r in RUNS])]
     with ThreadPoolExecutor(len(todo)) as ex:
         done = list(ex.map(lambda q: (*q, *run(macro, *q)), todo))
     text = "\n".join([
@@ -167,8 +171,9 @@ def main():
         "# One record scatters by 0.7 dB (1 sigma) at 128 samples and 0.9 dB at 64.",
         "corner   degC   VDD  kick  samples   SNDR dB  |x1| max V  CM1 err mV  sim h",
         *(line(*d) for d in done), ""])
-    with open(RESULTS, "w") as f:
-        f.write(text)
+    if not a.runs:
+        with open(RESULTS, "w") as f:
+            f.write(text)
     print(text)
 
 

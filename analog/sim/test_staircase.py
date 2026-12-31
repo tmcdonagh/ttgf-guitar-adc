@@ -94,6 +94,28 @@ def test_top_loop_makes_its_folder(tmp_path, monkeypatch):
     assert len(bits) == n
 
 
+def test_top_loop_single_run_keeps_the_table(tmp_path, monkeypatch):
+    """The queue starts one corner per command: only the call without arguments writes the table."""
+    T, table = S.T, tmp_path / "top_loop.txt"
+    n = T.TB.n_bits(64, T.LEAD)
+    out = {k: np.zeros(n) for k in T.bench.VECS} | {"time": (T.HOLD + np.arange(n)) * T.TB.T}
+    out["v(bit)"] = 3.3 * np.random.default_rng(0).integers(0, 2, n)
+    calls = []
+    monkeypatch.setattr(T.spice, "run_ctl", lambda *a, **k: calls.append(1) or out)
+    monkeypatch.setattr(S, "drawn", lambda: T.analog_top.netlist("sim"))
+    monkeypatch.setattr(T.TB, "CACHE_DIR", str(tmp_path / "not" / "there"))
+    monkeypatch.setattr(T, "RESULTS", str(table))
+    for run in T.RUNS:
+        monkeypatch.setattr(sys, "argv", ["top_loop.py", ",".join(map(str, run))])
+        T.main()
+    assert not table.exists()
+    monkeypatch.setattr(sys, "argv", ["top_loop.py"])
+    T.main()                                                 # everything from the cache
+    assert len(calls) == len(T.RUNS)
+    rows = [ln for ln in table.read_text().splitlines() if ln.startswith(("typical", "ff", "ss"))]
+    assert len(rows) == len(T.RUNS)
+
+
 def test_powerup_reports(tmp_path, monkeypatch):
     import powerup as P
     monkeypatch.setattr(P.staircase, "drawn", lambda: S.T.analog_top.netlist("sim"))
