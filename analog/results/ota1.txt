@@ -29,7 +29,7 @@ sf         125         64.9    77.4      81.3     72.8        32.0      65.9    
 # noise 20 Hz-15 kHz input-referred: 7.71 .. 10.24 uV rms (ota1.noise_uvrms_max 11, ruling R11)
 # CMFB +-200 mV: settle 2110 .. 2110 ns, overshoot 0.00 .. 0.00 %, CM error 0.2 .. 4.0 mV
 # own caps at ff: Cin 141 .. 141 fF (ota1.cin_ff_max 145), Cout 104 .. 113 fF (ota1.cout_ff_max 120)
-# input pair gm (real bias, full cross x temps x VDD 3.0-3.6): +nan% .. +nan% (bias.spread_pct_max 30)
+# input pair gm (real bias, full cross x temps x VDD 3.0-3.6): -19.2% .. +27.4% (bias.spread_pct_max 30)
 
 ## OTA2 (scale 0.25, 20 uA bias)
 # gain 58.7 .. 75.3 dB (>= 50); GBW 70.7 .. 108.9 MHz (>= 30), PM 80.1 .. 81.4 deg; settle 1.0 %: 15.5 .. 34.8 ns (<= 62)

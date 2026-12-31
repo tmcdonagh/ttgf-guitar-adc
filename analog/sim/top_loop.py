@@ -42,10 +42,12 @@ BOND_OHM = 0.15
 GRID_OHM = (1.7, 1.5)                  # the chip's supply grid, one of the worse tile positions
 CHIP_PF, CHIP_OHM = 500, 0.3           # decoupling cells of the always-on multiplexers
 SWITCH_OHM = {("typical", 27): 1.32, ("ff", -40): 0.98, ("ff", 27): 1.15, ("ff", 125): 1.41,
-              ("ss", 125): 1.93, ("ss", -40): 1.45}      # TT's power switch tt_pg_3v3_hp_2
+              ("ss", 125): 1.93, ("ss", -40): 1.45,      # TT's power switch tt_pg_3v3_hp_2
+              ("fs", 27): 1.55, ("sf", 27): 1.15}        # estimated: a slow / a fast PMOS
 CORE_OHM, CORE_PF = 1.0, 70            # codec_core's own capacitance between its rails
-CORE_CK2Q_NS = {"typical": 3.1, "ff": 1.8, "ss": 6.1}    # clk edge at the pin -> mod_clk falls
-KICK_SCALE = {"typical": 1.0, "ff": 1.1, "ss": 1.0}      # charge against the typical waveform
+# clk edge at the pin -> mod_clk falls; fs and sf: not simulated, as typical (both lines)
+CORE_CK2Q_NS = {"typical": 3.1, "ff": 1.8, "ss": 6.1, "fs": 3.1, "sf": 3.1}
+KICK_SCALE = {"typical": 1.0, "ff": 1.1, "ss": 1.0, "fs": 1.0, "sf": 1.0}      # charge against the typical waveform
 KICK_SPREAD = 0.1                      # sigma of the charge from clk to clk: the data differs
 HOLD = 8                               # clock periods in reset before the first bit
 
@@ -93,8 +95,8 @@ def with_kick(txt, corner, temp, vdd):
     with open(os.path.join(HERE, "core_flop.spice")) as f:
         flop = f.read()
     # the antenna diodes hang on two static pins; with them ss 125 C finds no starting point
-    txt, n = re.subn(r"^XANT .*\n", "", txt, flags=re.M)
-    assert n == 1
+    txt, n = re.subn(r"^(XANT |D\d+ .*_06v0 ).*\n", "", txt, flags=re.M)
+    assert n in (1, 4)                                     # schematic / extracted transistors
     cell, rails = clockgen.PREFIX, "vti vti gti gti"
     return flop + txt + "\n".join([
         f"Xffb bit sclk fbq {rails} {cell}dffq_1", f"Xfbb fbq fbt {rails} {cell}buf_2",
@@ -125,6 +127,7 @@ def run(macro, corner, temp, vdd, kick, n_out):
     key = hashlib.sha256(f"{spice.PDK_VERSION} {corner} {temp} {vdd}\n{txt}".encode()).hexdigest()
     path = os.path.join(TB.CACHE_DIR, f"top-{key[:24]}.npz")
     if not os.path.exists(path):
+        os.makedirs(TB.CACHE_DIR, exist_ok=True)       # before the hours of simulation, not after
         t0 = time.time()
         d = spice.run_ctl(txt, bench.VECS, corner=corner, temp=temp, vdd=vdd, timeout=48 * 3600)
         if d["time"][-1] < (HOLD + n - 1) * TB.T:          # ngspice gave up on the way

@@ -1,0 +1,8 @@
+# Start of the whole analog macro from 0 V (analog/sim/powerup.py; simulation).
+# input -> mean of the bit stream [V], after the start
+typical    27  3.3 together  starts          -0.45->-0.450 +0.00->+0.000 +0.45->+0.450  VCM 1.683 V, |x1| 0.87 V, CM 8 mV, 18 min
+typical    27  3.3 vcm late  starts          -0.45->-0.450 +0.00->+0.000 +0.45->+0.450  VCM 1.683 V, |x1| 0.87 V, CM 8 mV, 24 min
+ss        -40  3.0 together  starts          -0.45->-0.477 +0.00->+0.000 +0.45->+0.409  VCM 1.539 V, |x1| 0.85 V, CM 7 mV, 19 min
+ss        -40  3.0 vcm late  starts          -0.45->-0.409 +0.00->+0.000 +0.45->+0.409  VCM 1.538 V, |x1| 0.82 V, CM 8 mV, 26 min
+ff        125  3.6 together  starts          -0.45->-0.491 +0.00->+0.000 +0.45->+0.491  VCM 1.827 V, |x1| 0.92 V, CM 9 mV, 30 min
+ff        125  3.6 vcm late  starts          -0.45->-0.409 +0.00->-0.082 +0.45->+0.491  VCM 1.827 V, |x1| 0.95 V, CM 9 mV, 32 min
