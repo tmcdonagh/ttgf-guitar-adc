@@ -16,7 +16,8 @@ Options:
   mc=N        copy N with random errors in every analog transistor and large capacitor (mismatch())
   late=NS     mod_clk leaves the core NS after its clk edge instead of top_loop.CORE_CK2Q_NS
   load=PF     wires and multiplexer input on each of uo[1] (= adc_fb), uo[3] and uo[5] (= mod_clk),
-              driven out of the tile's supply. About 0.25: estimated from the wire lengths
+              driven out of the tile's supply. About 0.25: estimated from the wire lengths. Since
+              2026-12-31 uo[1] and uo[3] switch only with ui[2] = 1, so this is the debug mode
   fix=NS      with load=: uo[1] stands still, and uo[3] is a copy clocked NS after the bit register
   pins=PF     with load=: the pads of uo[1] and uo[3] switch PF each to the board's ground
   rs=OHM      resistance in series with the guitar input
@@ -224,7 +225,8 @@ def line(label, z):
 
 HEAD = ["# Staircase test of the whole analog macro (analog/sim/staircase.py; simulation, not silicon).",
         "# Harmonics of a -6 dBFS sine in dBc; floor: what the fit gives for a perfect macro; gain:",
-        "# input over feedback; offset at the input.",
+        "# input over feedback; offset at the input. The seven corners without options (typical, ff, ss) use the",
+        "# digital core of 2026-12-31, all other rows the one before it.",
         f"{'run':34s}     HD2     HD3     HD4     HD5  HD2-5 sum  floor     gain  off [mV]    min"]
 
 

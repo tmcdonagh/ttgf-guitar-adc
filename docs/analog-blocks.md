@@ -85,7 +85,7 @@ short runs that include the wiring's load on the clocks:
 
 ### Noise from the digital core
 
-The digital core draws its supply current in pulses of about 1 ns: 65-69 pC at a rising and 46 pC at
+The digital core draws its supply current in pulses of about 1 ns: 62-65 pC at a rising and 44 pC at
 a falling clock edge, from a transistor-level simulation of the whole core
 (`analog/sim/core_current.csv`). Through the [supply path](supply-model.md) each pulse shakes the
 tile's supply and its ground, and the input buffer needs 10-20 ns to calm down.
@@ -93,7 +93,7 @@ tile's supply and its ground, and the input buffer needs 10-20 ns to calm down.
 What keeps this out of the signal:
 
 - **A quiet cycle.** The core's clock skips one cycle in four, the one around each input sample
-  (`src/codec_core.v`). 4.2 and 1.8 pC are left of the two pulses there: four flip-flops, the clock
+  (`src/codec_core.v`). 2.5 and 1.7 pC are left of the two pulses there: four flip-flops, the clock
   buffers in front of the gate, and the logic behind the sampled bit.
 - **A damped input buffer.** It used to ring at 150-220 MHz with up to 18 dB of peaking. A snubber
   at its output, a larger Miller capacitor and shorter cascodes hold it under
@@ -107,17 +107,22 @@ against -91 dBc without it (typical, core's noise off). How it did that is not k
 Staircase test: the wired macro with the real clock generator, nine input levels over the range of a
 -6 dBFS tone, 18 bits each. "All-in" adds the noise of the modulator loop above:
 
-| Corner | Harmonics 2-5 | Before 2026-12-30 | All-in | Limit |
+| Corner | Harmonics 2-5 | Core before 2026-12-31 | All-in | Limit |
 |---|---|---|---|---|
-| typical, 27 °C, 3.3 V | -92.1 dBc | -95.0 dBc | 84.3 dB | 84 dB |
-| ff, 27 °C, 3.6 V | -86.5 dBc | -88.2 dBc | 82.6 dB | 80 dB |
-| ff, -40 °C, 3.3 V | -89.2 dBc | -87.9 dBc | 83.5 dB | 80 dB |
-| ff, -40 °C, 3.6 V | -87.0 dBc | -86.7 dBc | 82.8 dB | 80 dB |
-| ff, 125 °C, 3.6 V | -90.7 dBc | -92.1 dBc | 83.3 dB | 80 dB |
-| ss, -40 °C, 3.0 V | -92.0 dBc | -93.1 dBc | 85.0 dB | 80 dB |
-| ss, 125 °C, 3.0 V | -95.0 dBc | -94.4 dBc | 83.8 dB | 80 dB |
-| fs, 27 °C, 3.3 V | -88.9 dBc | - | - | - |
-| sf, 27 °C, 3.3 V | -93.6 dBc | - | - | - |
+| typical, 27 °C, 3.3 V | -93.8 dBc | -92.1 dBc | 84.6 dB | 84 dB |
+| ff, 27 °C, 3.6 V | -88.5 dBc | -86.5 dBc | 83.3 dB | 80 dB |
+| ff, -40 °C, 3.3 V | -91.1 dBc | -89.2 dBc | 84.0 dB | 80 dB |
+| ff, -40 °C, 3.6 V | -88.6 dBc | -87.0 dBc | 83.4 dB | 80 dB |
+| ff, 125 °C, 3.6 V | -90.6 dBc | -90.7 dBc | 83.3 dB | 80 dB |
+| ss, -40 °C, 3.0 V | -90.4 dBc | -92.0 dBc | 84.6 dB | 80 dB |
+| ss, 125 °C, 3.0 V | -103.3 dBc | -95.0 dBc | 84.1 dB | 80 dB |
+| fs, 27 °C, 3.3 V | - | -88.9 dBc | - | - |
+| sf, 27 °C, 3.3 V | - | -93.6 dBc | - | - |
+
+For a macro without any distortion the test itself gives -90 to -97 dBc, depending on the corner:
+values below that, and differences of 1 to 2 dB near it, mean little. The core of 2026-12-31 keeps
+the two debug outputs still (below); the analog macro is the same. All further staircase results
+on this page are from the core before.
 
 The amplifier noise in "All-in" is that of the unchopped OTA1 with average flicker noise. With
 chopping, a separate estimate from the noise budget, without distortion, gives 86.4 dB typical, and
@@ -144,8 +149,9 @@ and -85.2 dBc.
 
 The gain follows the supply one to one: the references are fractions of it.
 
-**Debug outputs.** `uo[1]` and `uo[3]` carry the modulator bit and change about 20 ns before the
-input sample. Their wires and the multiplexer behind them are estimated at 0.25 pF each. "Pads" adds
+**Debug outputs.** Since 2026-12-31 `uo[1]` and `uo[3]` stay at 0 unless `ui[2]` = 1. With `ui[2]` = 1
+they carry the modulator bit and change about 20 ns before the input sample. The table is for that
+mode. Their wires and the multiplexer behind them are estimated at 0.25 pF each. "Pads" adds
 two pad drivers with 15 pF each on the core's supply. That is pessimistic: on the TTBOAT26 die the
 pads have four supply and eight ground pads of their own
 ([pad list](https://github.com/TinyTapeout/ttboat26-3d-viewer)). Coupling through the substrate and
@@ -163,6 +169,12 @@ keep switching. The design does not have that change.
 With 0.5 and 1 pF each it is -91.6 and -91.8 dBc at typical. The ranges come from other delays.
 **Open:** an earlier version of the pad model gave -68.5 dBc at typical. Its known fault, 2 pF too
 much on the tile's supply, does not explain that.
+
+**Current that follows the signal.** The simulations repeat one period of the core's current, so they miss a part that follows the signal.
+Estimated from the netlist at nine input levels: the switched charge changes by up to about 5 % with
+the level, and its harmonics are about 0.6 % of it. 10 % more current moves the input by less than the
+35 µV the test can resolve (typical), so this part stays around -110 dBc or below. `uo[0]`, even with
+its pad on the core's supply, adds about 1 µV.
 
 **Start from 0 V.** At typical, ss -40 °C 3.0 V and ff 125 °C 3.6 V the macro starts and converts
 three input levels, with VCM rising together with the supply or later
