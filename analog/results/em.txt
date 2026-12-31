@@ -1,0 +1,50 @@
+# DC current per Metal3 trunk (analog/layout/em.py), from the simulated operating point.
+# Limits of the PDK's tech LEF: 180 uA per via, 255 uA per minimum wire.
+# n = wires (and vias) side by side; load = share of the via limit at 125 C (probebuf: 27 C).
+cell      block  net     27 C  125 C  125 C, res_ff [uA]   n  load
+bias      mirror vss      526    702            963         4   98%
+probebuf  pu     vdd      330    441            604         4   46%
+bias      mirror ibn_probebuf   309    413            567         2  115%
+probebuf  sb     pb       309    413            565         1  172%
+probebuf  sb     ibias    309    413            565         1  172%
+probebuf  pu     pb       309    413            565         4   43%
+ota1      sinks  vss      293    392            537         3   73%
+inbuf     pu     vdd      237    316            432         3   59%
+ota1      psrc   vdd      227    303            415         3   56%
+ota1      top    vdd      148    199            272         2   55%
+ota1      sinks  f1       136    182            249         2   50%
+ota1      sinks  f2       136    182            249         2   50%
+ota1      psrc   tail     123    165            226         2   46%
+ota1      pair   tail     123    165            226         2   46%
+inbuf     no     out      106    142            194         1   79%
+inbuf     no     vss      106    142            194         1   79%
+inbuf     pu     out      106    142            194         2   39%
+bias      mirror ibn_inbuf   103    138            189         1   77%
+inbuf     sb     pb       103    138            189         1   77%
+inbuf     sb     ibias    103    138            189         1   77%
+inbuf     pu     pb       103    138            189         2   38%
+ota1      psrc   ibias     83    110            151         1   61%
+bias      mirror ibn_ota1    82    110            151         1   61%
+probebuf  nvb    vss       76    102            138         1   42%
+ota1      ncas   outn      74     99            136         1   55%
+ota1      ncas   e1        74     99            136         1   55%
+ota1      ncas   outp      74     99            136         1   55%
+ota1      ncas   e2        74     99            136         1   55%
+ota1      pcas   outn      74     99            136         1   55%
+ota1      pcas   h1        74     99            136         1   55%
+ota1      pcas   outp      74     99            136         1   55%
+ota1      pcas   h2        74     99            136         1   55%
+ota1      chf    e1        74     99            136         1   55%
+ota1      chf    f1        74     99            136         1   55%
+ota1      chf    f2        74     99            136         1   55%
+ota1      chf    e2        74     99            136         1   55%
+ota1      cht    h1        74     99            136         1   55%
+ota1      cht    c1        74     99            136         1   55%
+ota1      cht    h2        74     99            136         1   55%
+ota1      cht    c2        74     99            136         1   55%
+ota1      top    c2        74     99            136         1   55%
+ota1      top    c1        74     99            136         1   55%
+ota2      sinks  vss       73     98            134         1   54%
+ota1      pair   f2        62     82            113         1   46%
+ota1      pair   f1        62     82            113         1   46%
+ota2      psrc   vdd       57     76            104         1   42%

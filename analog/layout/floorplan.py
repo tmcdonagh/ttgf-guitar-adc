@@ -6,7 +6,7 @@
     pins("XO1")       # {pin: [(metal, polygon), ...]}: the labelled shapes, same coordinates
 
 The macro is the strip of the tile left of the digital macro. Bottom to top: the guitar
-buffer next to the analog pads; the first integrator's capacitors with the references and bias
+buffer next to the analog pads, its ESD protection on the way to it; the first integrator's capacitors with the references and bias
 beside them; its switches; OTA1; the second integrator with the comparator; the clocks. So the
 signal climbs away from the pads and the clocks stay away from the input. Blocks are flipped
 so that nets that must be short face each other: OTA1's inputs look down at its switches and
@@ -31,6 +31,7 @@ import clockgen_layout  # noqa: E402
 import cmfb_layout  # noqa: E402
 import comparator_layout  # noqa: E402
 import decap_layout  # noqa: E402
+import esd_layout  # noqa: E402
 import modulator  # noqa: E402
 import momcap  # noqa: E402
 import ota_layout  # noqa: E402
@@ -45,6 +46,7 @@ METAL = {34: 1, 36: 2, 42: 3, 46: 4}   # GDS layer -> metal
 _K2 = analog_top._S["ota2.scale"]
 
 PLACE = {                              # instance: (x, y of the lower left corner, orientation)
+    "XESD": (159.5, 1.5, "R0"),
     "XMX": (10.0, 13.0, "R0"),
     "XIN": (28.6, 11.5, "MY"),
     "XDEC0": (14.0, 46.0, "R0"),
@@ -77,6 +79,7 @@ PLACE = {                              # instance: (x, y of the lower left corne
 def _drawn():
     """Drawn cell -> function that writes its GDS and returns (path, name of its top cell)."""
     out = {"refs": refs_layout.generate, "bias": bias_layout.generate,
+           "esdin": esd_layout.generate,
            "cmp": comparator_layout.generate,
            "ota_fc": ota_layout.generate, modulator.OTA2: lambda: ota_layout.generate(_K2),
            "sc_cmfb": cmfb_layout.generate,

@@ -21,7 +21,7 @@ import gdstk
 
 LAYER = dict(nwell=21, comp=22, poly=30, pplus=31, nplus=32, cont=33,
              m1=34, v1=35, m2=36, v2=38, m3=42, v3=40, m4=46,
-             sab=49, hres=62, nat=5, dualgate=55, res_mk=(110, 5))
+             sab=49, hres=62, nat=5, dualgate=55, res_mk=(110, 5), diode_mk=(115, 5))
 METALS = ("m1", "m2", "m3", "m4")
 VIAS = ("v1", "v2", "v3")
 CO, CO_SP, CO_EN, CO_GATE = 220, 250, 70, 150
@@ -63,9 +63,14 @@ class Layout:
     def hwire(self, layer, x0, x1, y, w=WIRE):
         self.rect(layer, min(x0, x1) - WIRE // 2, y - w // 2, max(x0, x1) + WIRE // 2, y + w // 2)
 
-    def vwire(self, layer, x, y0, y1):
-        self.rect(layer, x - WIRE // 2, min(y0, y1) - WIRE // 2, x + WIRE // 2,
-                  max(y0, y1) + WIRE // 2)
+    def vwire(self, layer, x, y0, y1, n=1):
+        h = (WIRE + (n - 1) * PITCH) // 2
+        self.rect(layer, x - h, min(y0, y1) - WIRE // 2, x + h, max(y0, y1) + WIRE // 2)
+
+    def vias(self, layer, x, y, n=1):
+        """n vias side by side in x, one PITCH apart."""
+        for i in range(n):
+            self.square(layer, x - (n - 1) * PITCH // 2 + i * PITCH, y, VIA)
 
     def stack(self, lo, hi, x, y):
         """Vias from metal lo to metal hi with a pad on each metal."""
@@ -237,8 +242,9 @@ class Block:
         d, _, s, *_ = self.dev[self.rows[row][c]]
         return (s, d) if c % 2 == 0 else (d, s)
 
-    def draw(self, lay, x0, y0, trunk):
-        """trunk: net -> x (absolute). Returns net -> [y] where its trunk is tapped."""
+    def draw(self, lay, x0, y0, trunk, wide={}):
+        """trunk: net -> x (absolute). wide: net -> vias side by side in its trunk. Returns
+        net -> [y] where its trunk is tapped."""
         taps = {n: [] for n in self.nets}
         for r, row in enumerate(self.rows):
             yb, w = self.y[r][0] + y0, self.y[r][1]
@@ -274,8 +280,10 @@ class Block:
                     lay.contacts(x - CO // 2 - CO_EN, yb - d, x + CO // 2 + CO_EN, yb + w + d)
                     lay.rect("m1", x - STRIP // 2, yb + 10, x + STRIP // 2, top)
                     lay.square("v1", x, tr[net], VIA)
-                lay.hwire("m2", min({*xs, trunk[net]}), max({*xs, trunk[net]}), tr[net])
-                lay.square("v2", trunk[net], tr[net], VIA)
+                k = wide.get(net, 1)
+                d = (k - 1) * PITCH // 2
+                lay.hwire("m2", min({*xs, trunk[net] - d}), max({*xs, trunk[net] + d}), tr[net])
+                lay.vias("v2", trunk[net], tr[net], k)
                 taps[net].append(tr[net])
         for c, g in enumerate(self.gate):
             gl, gr = x0 + self.gx[c], x0 + self.gx[c] + self.l
@@ -325,14 +333,16 @@ class Block:
         return taps
 
 
-def band(lay, regions, blocks, buses, pins, rails):
+def band(lay, regions, blocks, buses, pins, rails, wide={}):
     """One row of blocks in tap rings, wired by Metal4 buses (bottom to top as listed).
 
     regions: [(ring net, "n" / "p", [block names], space to the next ring)]. pins: net ->
     (block, "top" / "bottom"), a Metal3 pin at that edge. rails: supply nets labelled on
-    their bus. Each net gets one Metal3 trunk per block, evenly spread over the block. A region
+    their bus. Each net gets one Metal3 trunk per block, evenly spread over the block; wide:
+    (block, net) -> that many vias, and the trunk as wide as as many wires on neighbouring tracks. A region
     of kind None has no ring (poly resistors). Returns the bus y positions, the ring bounds and
     the Metal4 extent of every net."""
+    slots = {k: {n: wide.get((k, n), 1) for n in b.nets} for k, b in blocks.items()}
     lo = min(b.lo for b in blocks.values())
     hi = max(max(b.hi for b in blocks.values()), snap(lo + 1000 + (len(buses) - 1) * PITCH))
     x, at, box = 0, {}, []
@@ -343,7 +353,7 @@ def band(lay, regions, blocks, buses, pins, rails):
         for i, k in enumerate(names):
             b = blocks[k]
             x += (700 if kind else 900) if i else 0     # HRES.1 between resistor markers
-            slot = max(b.w + 2 * b.pad, len(b.nets) * PITCH)
+            slot = max(b.w + 2 * b.pad, sum(slots[k].values()) * PITCH)
             at[k] = (snap(x + (slot - b.w) / 2), snap(lo + (hi - lo - (b.hi - b.lo)) / 2 - b.lo))
             x = snap(x + slot)
         y0, y1 = lo, hi
@@ -362,21 +372,25 @@ def band(lay, regions, blocks, buses, pins, rails):
     lay.trunks = {}                                     # (block, net) -> (x, y from, y to)
     for k, b in blocks.items():
         x0, y0 = at[k]
-        n = len(b.nets)
-        space = max(PITCH, min(snap((b.w - 400) / max(1, n - 1)), 2500))
-        trunk = {net: snap(x0 + b.w / 2 + (i - (n - 1) / 2) * space)
-                 for i, net in enumerate(b.nets)}
-        for net, ys in b.draw(lay, x0, y0, trunk).items():
-            tx = trunk[net]
+        n, extra = len(b.nets), (sum(slots[k].values()) - len(b.nets)) * PITCH
+        space = max(PITCH, min(snap((b.w - 400 - extra) / max(1, n - 1)), 2500))
+        trunk, at_x = {}, x0 + b.w / 2 - ((n - 1) * space + extra) / 2
+        for net in b.nets:
+            half = (slots[k][net] - 1) * PITCH / 2
+            trunk[net] = snap(at_x + half)
+            at_x += 2 * half + space
+        for net, ys in b.draw(lay, x0, y0, trunk, *([slots[k]] if any(
+                m > 1 for m in slots[k].values()) else [])).items():
+            tx, m = trunk[net], slots[k][net]
             if net in bus:
-                lay.square("v3", tx, bus[net], VIA)
-                lay.square("m4", tx, bus[net], WIRE)
-                ends[net].append(tx)
+                lay.vias("v3", tx, bus[net], m)
+                lay.hwire("m4", tx - (m - 1) * PITCH // 2, tx + (m - 1) * PITCH // 2, bus[net])
+                ends[net] += [tx - (m - 1) * PITCH // 2, tx + (m - 1) * PITCH // 2]
                 ys = ys + [bus[net]]
             if pins.get(net, ("",))[0] == k:
                 ys = ys + [edge[pins[net][1]]]
                 lay.label(net, "m3", tx, ys[-1])
-            lay.vwire("m3", tx, min(ys), max(ys))
+            lay.vwire("m3", tx, min(ys), max(ys), m)
             lay.trunks[k, net] = (tx, min(ys), max(ys))
     for net, _, xs in rings:
         for rx in xs:

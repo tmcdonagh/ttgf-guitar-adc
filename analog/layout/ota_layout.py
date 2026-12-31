@@ -34,6 +34,11 @@ BUSES = ("vss", "outn", "vcn", "outp", "vbn", "f1", "vcp", "f2", "tail", "c1", "
          "vdd")                              # Metal4, bottom to top: DC nets between signals
 
 
+# (block, net): Metal3 wires side by side, where one via would carry too much (em.py)
+WIDE = {1.0: {("sinks", "vss"): 3, ("sinks", "f1"): 2, ("sinks", "f2"): 2, ("psrc", "vdd"): 3,
+              ("psrc", "tail"): 2, ("pair", "tail"): 2, ("top", "vdd"): 2}}
+
+
 def devices(scale, chop=False):
     """name -> (d, g, s, w, l) in nm, from the schematic netlist."""
     out = {}
@@ -124,7 +129,7 @@ def generate(scale=1.0, chop=None):
               "chbb": ("cht", "bottom")} if chop else {}),
           "cmfb_ctl": ("top", "top"),
           "ibias": ("top", "top"), "outp": ("pcas", "bottom"), "outn": ("pcas", "bottom")},
-         ("vss", "vdd"))
+         ("vss", "vdd"), WIDE.get(scale, {}))
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, f"{ota.NAME}_{round(scale * 100)}.gds")
     lay.write(path)

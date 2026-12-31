@@ -11,7 +11,7 @@ router read it. Its cells are the drawn ones, so the loop appears as capacitor a
 switch banks, not as modulator.py's `dsm`; the net names are modulator.py's (a1p, b1p, d1p,
 s1p, o1p, ctl1, p1 ... with k = 1 / 2 and the side p / n).
 
-Signal path: ua0 (guitar) -> inbuf -> inmux -> vinp. The modulator's other input is vcm.
+Signal path: ua0 (guitar) -> esdin (protection) -> ua0i -> inbuf -> inmux -> vinp. The modulator's other input is vcm.
 ua1 replaces the buffer when sel_ext = 1. ua2 is the 1 uF pad of the mid-rail reference.
 ua3 shows o1p while probe_en = 1. The input buffer is always on; its gain_sel pin does
 nothing (ruling R26) and is grounded.
@@ -38,6 +38,7 @@ import cmfb  # noqa: E402
 import cmfb_layout  # noqa: E402
 import comparator  # noqa: E402
 import decap_layout  # noqa: E402
+import esd  # noqa: E402
 import inbuf  # noqa: E402
 import modulator  # noqa: E402
 import momcap  # noqa: E402
@@ -71,7 +72,8 @@ def instances() -> dict[str, tuple[str, dict[str, str]]]:
 
     put("XREF", refs.NAME, refs.PORTS, vcm_pad="ua2")
     put("XB", bias.NAME, bias.PORTS)
-    put("XIN", inbuf.NAME, inbuf.PORTS, **{"in": "ua0"}, out="buf", en=VDD, gain_sel=VSS,
+    put("XESD", esd.NAME, esd.PORTS, pad="ua0", **{"in": "ua0i"})
+    put("XIN", inbuf.NAME, inbuf.PORTS, **{"in": "ua0i"}, out="buf", en=VDD, gain_sel=VSS,
         ibias="ibn_inbuf")
     put("XMX", inbuf.MUX, inbuf.MUX_PORTS, ext="ua1", sel="sel_ext", out="vinp")
     put("XP", probebuf.NAME, probebuf.PORTS, **{"in": "o1p"}, out="ua3", en="probe_en",
@@ -137,7 +139,7 @@ def _array(cell, caps):
 def _blocks(view):
     c, k = modulator.caps_ff(), _S["ota2.scale"]
     rename = modulator._rename
-    txt = [refs.netlist(), bias.netlist(), comparator.netlist(),
+    txt = [refs.netlist(), bias.netlist(), esd.netlist(), comparator.netlist(),
            switches_layout.netlist(1), switches_layout.netlist(2), 
            *(decap_layout.tile_netlist(*d) for d in DECAPS),
            ota.netlist(chop=True), rename(ota.netlist(k), ota.NAME, modulator.OTA2)]

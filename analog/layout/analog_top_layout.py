@@ -46,7 +46,7 @@ def kind(net):
 
 # Metal4 rails (um): net, y from, y to, x where it ends. VGND starts at the left stripe, VDPWR at
 # the right one. Tabs (net, x0, y0, x1, y1) join them to blocks.
-RAILS = ((VSS, 7.4, 11.6, 230.0), (VDD, 43.4, 46.6, 18.5), (VSS, 48.6, 52.0, 126.0),
+RAILS = ((VDD, 2.5, 6.6, 174.6), (VSS, 7.4, 11.6, 230.0), (VDD, 43.4, 46.6, 18.5), (VSS, 48.6, 52.0, 126.0),
          (VDD, 55.2, 59.0, 126.2), (VSS, 59.8, 61.8, 206.0), (VDD, 141.2, 144.2, 146.5),
          (VSS, 174.0, 177.4, 221.0), (VDD, 207.0, 210.6, 9.8), (VSS, 240.4, 244.0, 222.0),
          (VDD, 277.0, 281.0, 99.0), (VDD, 305.0, 308.6, 126.2), (VSS, 309.6, 312.8, 242.0))
@@ -237,14 +237,15 @@ def net_caps():
     return out
 
 
-def pex_netlist():
+def pex_netlist(resistance=False):
     """`.subckt adc_analog <analog_top.PORTS>` of the drawn macro: transistors, resistors and
-    every wiring capacitance, MOM arrays included, but no wire resistance. Every net between
-    blocks keeps its name inside, as in analog_top.netlist("sim")."""
+    every wiring capacitance, MOM arrays included, and on request every wire's resistance (6,000
+    resistors, two thirds of them in the supplies). Every net between blocks keeps its name inside,
+    as in analog_top.netlist("sim")."""
     gds, cell = generate(probe=True)
     r = subprocess.run([os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts",
                                      "pex_block.sh"), gds, cell],
-                       capture_output=True, text=True, env={**os.environ, "PEX_R": "0"})
+                       capture_output=True, text=True, env={**os.environ, "PEX_R": str(int(resistance))})
     if r.returncode:
         raise RuntimeError(r.stdout + r.stderr)
     with open(r.stdout.strip()) as f:

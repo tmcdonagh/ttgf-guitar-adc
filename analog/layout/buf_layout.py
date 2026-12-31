@@ -12,10 +12,10 @@ join `out` only at the output PMOS, where the pin is. With one wire for both, th
 100 uA put ~1 mV between the two pairs' gates: an offset between the pairs, and 15 dB of THD at
 ss 125 C. probebuf's input TG halves are neighbours, which keeps the `in` wire short.
 
-Pads: inbuf `in` goes to ua[0], inmux `ext` to ua[1], probebuf `out` to ua[3]. ESD protection is
-in the Tiny Tapeout pads. Antenna: `in` reaches only gates, so at the top level its wire needs a
-diode or must stay below the antenna ratio of the metal it runs on (docs/flow-notes.md); `ext`
-and `out` end on source / drain diffusion, which protects them."""
+Pads: inbuf `in` goes to ua[0] through esdin (esd.py), inmux `ext` to ua[1], probebuf `out` to
+ua[3]. The first ESD stage is in the Tiny Tapeout pads. `in` reaches only gates: esdin's diodes also
+drain what the etching plasma leaves on its wire. `ext` and `out` end on source / drain diffusion,
+which protects them."""
 import os
 import sys
 
@@ -50,6 +50,8 @@ CELLS = {
         sense=("nat", "pp"), join="pu",
         source=lambda: inbuf.netlist(nf_pc=4, nf_vc=2).split(".subckt inmux")[0],
         ports=inbuf.PORTS, cap_nf=58,
+        # Metal3 wires side by side, where one via would carry too much (em.py)
+        wide={("pu", "vdd"): 3, ("pu", "out"): 2, ("pu", "pb"): 2},
         blocks={
             "nvb": _b("NT NT / NT NT / NB NL3 / NL5 -", [0]),
             "nf": _b("NF1 NF2 / NF2 NF1 / NF1 NF2 / NF2 NF1 / NF1 NF2", [0]),
@@ -83,6 +85,7 @@ CELLS = {
     "probebuf": dict(
         order={"tn": ["g", "en", "in"], "tp": ["in", "enb", "g"]},
         source=lambda: probebuf.netlist(nf_po=5), ports=probebuf.PORTS, cap_nf=50,
+        wide={("pu", "vdd"): 4, ("pu", "pb"): 4},
         blocks={
             "nvb": _b("NO NO / NO NL3 / NB NS1 / NS2 -", [0]), "nt": _b("NT"),
             "nc": _b("NC1 NC2~", [0]), "nvc": _b("NVC"), "ien": _b("IEN"), "noff": _b("SN"),
@@ -172,7 +175,7 @@ def generate(name):
     inner = sorted({n for b in blocks.values() for n in b.nets} - {"vss", "vdd"})
     lay = Layout(name)
     bus, ring, span = band(lay, c["regions"], blocks, ("vss", *inner, "vdd"), c["pins"],
-                           ("vss", "vdd"))
+                           ("vss", "vdd"), c.get("wide", {}))
     if "join" in c:
         x, lo, hi = lay.trunks[c["join"], "out"]
         y = bus[SENSE]

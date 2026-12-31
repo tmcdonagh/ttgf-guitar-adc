@@ -43,7 +43,9 @@ def test_spacing():
 
 
 def test_inside_the_strip():
-    for i in F.PLACE:
+    """All but the ESD protection, which belongs below, between the pad and the buffer."""
+    assert F.box("XESD")[1] >= 1.4
+    for i in set(F.PLACE) - {"XESD"}:
         x0, y0, x1, y1 = F.box(i)
         assert x0 >= F.CORE[0] and y0 >= F.CORE[1] and x1 <= F.CORE[2] and y1 <= F.CORE[3], i
 

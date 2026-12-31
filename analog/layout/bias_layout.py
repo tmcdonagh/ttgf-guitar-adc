@@ -42,10 +42,13 @@ def _devices():
     return dev
 
 
-def generate():
-    """Write the GDS; returns (path, "bias")."""
+# (block, net): Metal3 wires side by side, where one via would carry too much (em.py)
+WIDE = {("mirror", "vss"): 4, ("mirror", "ibn_probebuf"): 2}
+
+
+def _blocks():
     dev = _devices()
-    blocks = {
+    return {
         "mirror": Block(MIRROR, dev, [11], {"nb": "b"}),   # cut beside the unused 52nd place
         "core": Block([["XN2", "XN2", "XN1", "XN2", "XN2"]], dev, [1, 2], {"n1": "b"}),
         "sense": Block([["XS2"]], dev, dummies=False),
@@ -54,11 +57,17 @@ def generate():
         "pmos": Block([["XP1~", "XP2~", "XP3"]], dev, [1], {"pg": "b"}),
         "rp": Strip("pplus_u", ("rm", "vss"), snap(P["rp_w"] * 1e3), snap(P["rp_l"] * 1e3)),
     }
+
+
+def generate():
+    """Write the GDS; returns (path, "bias")."""
+    dev, blocks = _devices(), _blocks()
     lay = Layout(bias.NAME)
     bus, ring, span = band(
         lay, [("vss", "n", ["mirror", "core", "sense", "inject"], 2200),
               ("res", None, ["r"], 2200), ("vdd", "p", ["rp", "pmos"], 0)],
-        blocks, BUSES, {o[0]: ("mirror", "bottom") for o in bias.OUTPUTS}, ("vss", "vdd"))
+        blocks, BUSES, {o[0]: ("mirror", "bottom") for o in bias.OUTPUTS}, ("vss", "vdd"),
+        WIDE)
 
     # startup pull-up above the row; its trunks come down in the gaps around the resistor
     s1 = Block([["XS1"]], dev, dummies=False)

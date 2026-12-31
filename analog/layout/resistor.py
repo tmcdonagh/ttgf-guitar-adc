@@ -11,7 +11,8 @@ k-1 and strip k (nodes[0], nodes[n] = the two ends): the place for a via."""
 from lay import CO, CO_SP, WIRE, snap
 
 # body to: end of the strip, contact near edge; pitch = w + gap
-KIND = {"ppolyf_u_1k": dict(head=610, co=320, gap=400), "pplus_u": dict(head=630, co=340, gap=800)}
+KIND = {"ppolyf_u_1k": dict(head=610, co=320, gap=400),
+        "ppolyf_u": dict(head=510, co=220, gap=800), "pplus_u": dict(head=630, co=340, gap=800)}
 
 
 def string(lay, kind, x, y, n, w, l, horizontal=False):
@@ -33,10 +34,14 @@ def string(lay, kind, x, y, n, w, l, horizontal=False):
             rect("sab", a - 220, head, a + w + 220, head + l)
         else:
             rect("poly", a, 0, a + w, end)
-            rect("pplus", a - 200, -200, a + w + 200, head)
-            rect("pplus", a - 200, head + l, a + w + 200, end + 200)
-            rect("sab", a - 280, head - 100, a + w + 280, head + l + 100)
-            rect("hres", a - 400, -400, a + w + 400, end + 400)
+            more = 0 if kind == "ppolyf_u" else 100
+            rect("sab", a - 280, head - more, a + w + 280, head + l + more)
+            if kind == "ppolyf_u":                   # doped all along
+                rect("pplus", a - 300, -300, a + w + 300, end + 300)
+            else:
+                rect("pplus", a - 200, -200, a + w + 200, head)
+                rect("pplus", a - 200, head + l, a + w + 200, end + 200)
+                rect("hres", a - 400, -400, a + w + 400, end + 400)
         rect("res_mk", a, head, a + w, head + l)
         m = (w - 140 - CO) // (CO + CO_SP) + 1
         s = snap((w - m * CO - (m - 1) * CO_SP) / 2)

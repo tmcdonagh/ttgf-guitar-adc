@@ -10,6 +10,8 @@ macros to full-height power ports. Positions come from the macro LEF and the tem
 a re-hardened macro with moved pins still lines up. Magic only writes the LEF.
 
 The analog and digital supplies stay separate inside the tile: TT's Metal5 grid joins them.
+Between the macros a strip of substrate taps with its own VGND port catches part of the noise the
+digital macro's cells put into the substrate (guard()).
 
 Usage: .venv/bin/python scripts/assemble_top.py
 Env:   MAGIC (default scripts/tooling/bin-precheck/magic),
@@ -40,6 +42,7 @@ MAGIC = os.environ.get("MAGIC", os.path.join(REPO, "scripts/tooling/bin-precheck
 
 X0, Y0 = 256.48, 14.0                  # um: lower left corner of the digital macro
 STRIPE_Y = (5.0, 320.36)               # power ports (TT: within 10 um of both edges)
+GUARD = (252.6, 254.6)                 # x of the tap strip's Metal4 port, between the macros
 STRAPS_FROM = 365.0                    # digital straps right of this become power ports; the
                                        # signals use the space above the macro left of it
 
@@ -155,6 +158,25 @@ def digital_metal(pins, size):
     return out
 
 
+def guard():
+    """The tap strip: ([(GDS layer, box in um)], [(metal, box in nm)], [(via, box in nm)])."""
+    (a, b), (y0, y1) = GUARD, STRIPE_Y
+    mid, y0, y1 = (a + b) / 2, y0 + 0.5, y1 - 0.5
+    comp = (mid - 0.6, y0, mid + 0.6, y1)
+    drawn = [(22, comp), (31, (comp[0] - 0.2, y0 - 0.2, comp[2] + 0.2, y1 + 0.2)),
+             (34, (comp[0] + 0.01, y0 + 0.01, comp[2] - 0.01, y1 - 0.01))]
+    for i in range(int((y1 - y0 - 0.4) / 0.5)):
+        drawn += [(33, (x - 0.11, y0 + 0.2 + i / 2, x + 0.11, y0 + 0.42 + i / 2))
+                  for x in (mid - 0.25, mid + 0.25)]
+    metal, vias = [(4, nm((a, STRIPE_Y[0], b, STRIPE_Y[1])))], []
+    for i in range(int((y1 - y0) // 9.9)):             # stacks up to Metal4, wires pass between
+        y = round((y0 + 3 + 9.9 * i) * 200) / 200
+        metal += [(m, nm((mid - 0.52, y - 0.19, mid + 0.52, y + 0.19))) for m in (2, 3)]
+        vias += [(v, nm((x - 0.13, y - 0.13, x + 0.13, y + 0.13))) for v in ("v1", "v2", "v3")
+                 for x in (mid - 0.33, mid + 0.33)]
+    return drawn, metal, vias
+
+
 def straps(pins, left):
     """The Metal4 straps of the digital macro on one side of STRAPS_FROM, as (net, x0, x1)."""
     return [(net, X0 + s[1], X0 + s[3]) for net in ("VDPWR", "VGND") for s in pins[net]
@@ -172,6 +194,9 @@ def plan():
     shapes += digital_metal(d_pins, size)
     shapes += [(4, R._poly(nm((x0, STRIPE_Y[0], x1, STRIPE_Y[1]))))
                for _, x0, x1 in straps(d_pins, left=False)]
+    _, strip, strip_vias = guard()
+    shapes += [(m, R._poly(b)) for m, b in strip]
+    vias += strip_vias
     nets, seen = {}, set()
     for net, ends in NETS.items():
         pins, metal = [], []
@@ -216,6 +241,9 @@ def build():
     for net, drawn in wires.items():
         A._draw(top, drawn)
         A._notches(top, drawn, list(nets[net].metal) + [s for pin in nets[net].pins for s in pin])
+    drawn, strip, strip_vias = guard()
+    top.add(*(gdstk.rectangle(b[:2], b[2:], layer=k) for k, b in drawn))
+    A._draw(top, strip + strip_vias)
     layer, text = A.LAYER[4], dict(layer=A.LAYER[4], texttype=10)
     ports = {}
     for p, (direction, b) in t_pins.items():
@@ -225,7 +253,7 @@ def build():
                 gdstk.rectangle(b[:2], b[2:], layer=layer, datatype=10),     # the pin's extent
                 gdstk.Label(p, ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2), **text))
         ports[p] = (direction, [b])
-    stripes = [(A.VSS, A.X0, A.X0 + A.STRIPE), (A.VDD, A.X1 - A.STRIPE, A.X1),
+    stripes = [(A.VSS, A.X0, A.X0 + A.STRIPE), (A.VDD, A.X1 - A.STRIPE, A.X1), (A.VSS, *GUARD),
                *straps(d_pins, left=False)]
     for net, x0, x1 in stripes:
         b = (x0, STRIPE_Y[0], x1, STRIPE_Y[1])
