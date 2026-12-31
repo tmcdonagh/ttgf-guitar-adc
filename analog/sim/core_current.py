@@ -5,7 +5,8 @@
     .venv/bin/python analog/sim/core_current.py        # after every harden; ~20 min, ~3 GB
 
 1. Icarus runs the macro's netlist with the SDF delays of the last harden for 27 audio frames, on
-   a sigma-delta modulated sine, and checks its outputs against the RTL on every clk.
+   a sigma-delta modulated sine, and checks its outputs against the RTL on every clk. Normal use:
+   cfg_dbg = 0, so adc_fb_pin and adc_raw stay 0.
 2. The state of every net becomes the start of an ngspice run of the whole core: every standard cell
    extracted by Magic (stdcell_pex.py), every net's capacitance from the SPEF, ideal supply,
    typical 27 C 3.3 V.
@@ -43,12 +44,12 @@ module tb;
   reg clk=0, rst_n=0; always #20.345 clk=~clk;
   reg [2:0] bdiv=0; reg [5:0] bcnt=0; reg bclk=0, lrclk=0;
   integer n=0; reg sdb=0; wire vdd=1, vss=0;
-  wire sd,fb,raw,mck,clip, sdr,fbr,rawr,mckr,clipr;
-  codec_core dut(.adc_bit_ext(1'b0),.adc_bit_int(sdb),.adc_fb(fb),.adc_raw(raw),.adc_sd(sd),
-    .bclk(bclk),.cfg_adc_ext(1'b0),.clip(clip),.clk(clk),.lrclk(lrclk),.mod_clk(mck),.rst_n(rst_n),
+  wire sd,fb,fbp,raw,mck,clip, sdr,fbr,fbpr,rawr,mckr,clipr;
+  codec_core dut(.adc_bit_ext(1'b0),.adc_bit_int(sdb),.adc_fb(fb),.adc_fb_pin(fbp),.adc_raw(raw),.adc_sd(sd),
+    .bclk(bclk),.cfg_adc_ext(1'b0),.cfg_dbg(1'b0),.clip(clip),.clk(clk),.lrclk(lrclk),.mod_clk(mck),.rst_n(rst_n),
     .VDPWR(vdd),.VGND(vss));
-  codec_rtl gold(.adc_bit_ext(1'b0),.adc_bit_int(sdb),.adc_fb(fbr),.adc_raw(rawr),.adc_sd(sdr),
-    .bclk(bclk),.cfg_adc_ext(1'b0),.clip(clipr),.clk(clk),.lrclk(lrclk),.mod_clk(mckr),.rst_n(rst_n));
+  codec_rtl gold(.adc_bit_ext(1'b0),.adc_bit_int(sdb),.adc_fb(fbr),.adc_fb_pin(fbpr),.adc_raw(rawr),.adc_sd(sdr),
+    .bclk(bclk),.cfg_adc_ext(1'b0),.cfg_dbg(1'b0),.clip(clipr),.clk(clk),.lrclk(lrclk),.mod_clk(mckr),.rst_n(rst_n));
   // I2S clocks: clk/8 and clk/512, 3 ns after a falling clk edge
   always @(negedge clk) begin
     bdiv<=bdiv+1;
@@ -65,7 +66,7 @@ module tb;
   end
   integer bad=0, chk=0;
   always @(negedge clk) if (n>9000) begin
-    chk=chk+1; if ({fb,raw,sd,clip}!=={fbr,rawr,sdr,clipr}) bad=bad+1;
+    chk=chk+1; if ({fb,fbp,raw,sd,clip}!=={fbr,2'b00,sdr,clipr}) bad=bad+1;
   end
   always @(posedge clk) n<=n+1;
   initial begin $sdf_annotate("core.sdf",dut); #500 rst_n=1; end
@@ -215,9 +216,9 @@ def transistor_level(periods=5.6):
             if m == n:
                 pts += [((t - t0) * 1e-12, pts[-1][1]), ((t - t0) * 1e-12 + 0.4e-9, 3.3 * int(x))]
         deck.append(f"Vin_{n} in_{n} 0 pwl(" + " ".join(f"{a:.6g} {b:g}" for a, b in pts) + f")\nRin_{n} in_{n} {node[n]} 50")
-    deck += [f"Vin_{n} {nd(n)} 0 {3.3 * (n == 'rst_n')}" for n in ("rst_n", "adc_bit_ext", "cfg_adc_ext")]
+    deck += [f"Vin_{n} {nd(n)} 0 {3.3 * (n == 'rst_n')}" for n in ("rst_n", "adc_bit_ext", "cfg_adc_ext", "cfg_dbg")]
     deck += [f"Cl_{n} {nd(n)} 0 {100 if n in ('adc_fb', 'mod_clk') else 500}f"
-             for n in ("adc_fb", "adc_raw", "adc_sd", "clip", "mod_clk")]
+             for n in ("adc_fb", "adc_fb_pin", "adc_raw", "adc_sd", "clip", "mod_clk")]
     deck += [".ic " + " ".join(ic[i:i + 12]) for i in range(0, len(ic), 12)]
     want = {"i(vs)": "i", f"v({node['clk']})": "clk", f"v({node['mod_clk']})": "mod_clk"}
     deck += [".options reltol=2e-3 method=gear klu", f".tran 0.05n {periods * T:.6g} uic", ".save " + " ".join(want)]

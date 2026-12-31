@@ -48,17 +48,17 @@ STRAPS_FROM = 365.0                    # digital straps right of this become pow
 
 # tile pin -> macro pins on the same net ("a." analog, "d." digital)
 NETS = {"clk": ["d.clk"], "rst_n": ["d.rst_n"], "ui_in[0]": ["d.bclk"], "ui_in[1]": ["d.lrclk"],
-        "ui_in[3]": ["d.adc_bit_ext"], "ui_in[4]": ["d.cfg_adc_ext"],
+        "ui_in[2]": ["d.cfg_dbg"], "ui_in[3]": ["d.adc_bit_ext"], "ui_in[4]": ["d.cfg_adc_ext"],
         "ui_in[5]": ["a.sel_ext"], "ui_in[6]": ["a.probe_en"],
-        "uo_out[0]": ["d.adc_sd"], "uo_out[1]": ["d.adc_fb", "a.adc_fb"],
+        "uo_out[0]": ["d.adc_sd"], "uo_out[1]": ["d.adc_fb_pin"],
         "uo_out[3]": ["d.adc_raw"], "uo_out[4]": ["d.clip"],
         "uo_out[5]": ["d.mod_clk", "a.mod_clk"],
         "ua[0]": ["a.ua0"], "ua[1]": ["a.ua1"], "ua[2]": ["a.ua2"], "ua[3]": ["a.ua3"],
-        "adc_bit": ["a.adc_bit", "d.adc_bit_int"]}
+        "adc_bit": ["a.adc_bit", "d.adc_bit_int"], "adc_fb": ["d.adc_fb", "a.adc_fb"]}
 GROUNDED = ["uo_out[2]", "uo_out[6]", "uo_out[7]", *(f"uio_out[{i}]" for i in range(8)),
             *(f"uio_oe[{i}]" for i in range(8))]
 KIND = {"clk": "noisy", "ui_in[0]": "noisy", "ui_in[1]": "noisy", "uo_out[0]": "noisy",
-        "uo_out[1]": "noisy", "uo_out[3]": "noisy", "uo_out[5]": "noisy", "adc_bit": "noisy",
+        "uo_out[1]": "noisy", "uo_out[3]": "noisy", "uo_out[5]": "noisy", "adc_bit": "noisy", "adc_fb": "noisy",
         "ua[0]": "quiet", "ua[1]": "quiet", "ua[2]": "quiet"}
 
 

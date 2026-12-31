@@ -279,3 +279,39 @@ async def test_every_sample_is_sent_once(dut):
     dut._log.info(f"slips at phases {bad}; closest sample to a pick-up: {near:.0f} clk")
     assert not bad, bad
     assert near > 100, near
+
+
+@cocotb.test()
+async def test_debug_pins_are_quiet(dut):
+    """Normal use, ui[2] = 0: no edge at all on uo[1] and uo[3], while the loop runs and the I2S
+    output carries the signal. The two pins would switch just before the input sample."""
+    cocotb.start_soon(Clock(dut.clk, 40.69, unit="ns").start())
+    dut.rst_n.value = 0
+    dut.dbg.value = 0
+    dut.cfg_ext.value = 0
+    m = I2SMaster(dut)
+    m.start()
+    await ClockCycles(dut.clk, FRAME)
+    dut.rst_n.value = 1
+    await ClockCycles(dut.clk, 16)
+    edges = {"fb": 0, "raw": 0}
+
+    async def count(name):
+        while True:
+            await getattr(dut, name).value_change
+            edges[name] += 1
+
+    tasks = [cocotb.start_soon(count(n)) for n in edges]
+    bits, n = [], 400
+    for k in range(n * OSR):
+        await RisingEdge(dut.mod_clk)
+        dut.u_top.u_analog.vin.value = float(0.5 * np.sin(2 * np.pi * 11 / 256 * k / OSR))
+        bits.append(int(dut.u_top.u_core.adc_fb.value))
+        assert int(dut.fb.value) == 0 and int(dut.raw.value) == 0
+    for t in tasks:
+        t.cancel()
+    assert edges == {"fb": 0, "raw": 0}
+    assert 0.3 < np.mean(bits) < 0.7 and np.abs(np.diff(bits)).sum() > n
+    got = to_int16(left_words(m, len(m.rx_frames) - 257, 256)).astype(float)
+    assert snr_db_pcm(got, FS * 11 / 256, FS) > 60
+    dut.dbg.value = 1

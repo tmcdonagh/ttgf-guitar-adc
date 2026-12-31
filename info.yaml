@@ -32,18 +32,18 @@ pinout:
   # Inputs
   ui[0]: "I2S BCLK (clk/8)"
   ui[1]: "I2S LRCLK (clk/512)"
-  ui[2]: ""
+  ui[2]: "debug outputs: 1 = modulator bit on uo[1] and uo[3], 0 = both off (normal use)"
   ui[3]: "external loop output (ADC fallback, pin threshold = comparator)"
-  ui[4]: "cfg: ADC loop 0 = on-chip, 1 = external"
+  ui[4]: "cfg: ADC loop 0 = on-chip, 1 = external (needs ui[2]=1)"
   ui[5]: "cfg: input buffer 0 = on-chip, 1 = bypass (modulator takes ua[1])"
   ui[6]: "cfg: probe buffer 0 = off, 1 = on"
   ui[7]: ""
 
   # Outputs
   uo[0]: "I2S data out"
-  uo[1]: "ADC feedback bit to the external loop"
+  uo[1]: "ADC feedback bit to the external loop, 0 unless ui[2]=1"
   uo[2]: ""
-  uo[3]: "raw modulator bitstream (debug)"
+  uo[3]: "raw modulator bitstream (debug), 0 unless ui[2]=1"
   uo[4]: "clip LED"
   uo[5]: "mod_clk (bench decimation of uo[3])"
   uo[6]: ""

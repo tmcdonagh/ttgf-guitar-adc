@@ -5,17 +5,18 @@ with `~/tools/tt/fpga/tt_fpga_fabricfoxv2.pcf`, `icepack`). Seed defaults to 10 
 Output `build/tt_um_tmcdonagh_guitar_adc.bin` (untracked; `build/` is gitignored).
 The FPGA build uses the digital-only wrapper `src/fpga_stub.v`; `src/project.v` (the mixed-signal ASIC top) defines the same top module name and is excluded from the build.
 
-## Result (2026-11-29, seed 10; Plan 2 Task 2: ADC-only codec_core, pipelined decimator)
+## Result (2026-12-31, seed 10; debug outputs off unless ui[2] = 1)
 
 | Item | Value |
 |---|---|
-| nextpnr Max frequency (clk) | 46.35 MHz post-route (PASS at 12.50 MHz) |
-| LUTs (ICESTORM_LC) | 1031 / 5280 (19%) |
+| nextpnr Max frequency (clk) | 49.16 MHz post-route (PASS at 12.50 MHz) |
+| LUTs (ICESTORM_LC) | 1047 / 5280 (19%) |
 | BRAM (ICESTORM_RAM) | 0 / 30 |
 | DSP (ICESTORM_DSP) | 0 / 8 (multiplier is fabric) |
-| sha256 of bin | `c299d13a1099ba388c44d1bc6daaff8d9da582e65df01ff843fbd411abb3acfe` |
+| sha256 of bin | `e3fa80dd79c7f07555a53c7e16c5c21eee1bc022215c6f2a19b2a76714cc6fe4` |
 
-Previous image (Plan 1, with the DAC): 33.05 MHz, 1384 LCs, sha256 `d7d45b3fef9aaea91b7dfb00eae329c28f2ea41a77b405c3e049e073b9328056`.
+Earlier images: 2026-11-29 (ADC only, debug outputs always on): 46.35 MHz, 1031 LCs, sha256
+`c299d13a1099ba388c44d1bc6daaff8d9da582e65df01ff843fbd411abb3acfe`. Plan 1, with the DAC: 33.05 MHz, 1384 LCs, sha256 `d7d45b3fef9aaea91b7dfb00eae329c28f2ea41a77b405c3e049e073b9328056`.
 
 At 12.5 MHz clk: fs ~ 24.4 kHz, mod_clk 3.125 MHz. All timing derives from clk, nothing rescaled.
 The bin is not committed; rebuild and compare the sha256 (yosys/nextpnr are deterministic for a fixed seed).
@@ -29,14 +30,14 @@ uio[0..7] = 2,4,3,6,9,10,11,12; uo_out[0..7] = 38,42,43,44,45,46,47,48).
 |---|---|---|
 | ui[0] | in | BCLK |
 | ui[1] | in | LRCLK |
-| ui[2] | in | spare (unused) |
+| ui[2] | in | debug outputs: 1 = modulator bit on uo[1] and uo[3], 0 = both stay 0 |
 | ui[3] | in | external loop bit (adc_bit_int = adc_bit_ext) |
-| ui[4] | in | cfg ADC loop: 0 on-chip, 1 external |
+| ui[4] | in | cfg ADC loop: 0 on-chip, 1 external (set ui[2] = 1 too) |
 | ui[5..7] | in | unused in the digital stub (analog cfg pins in the real top, Plan 3) |
 | uo[0] | out | ADC data |
-| uo[1] | out | ADC feedback bit |
+| uo[1] | out | ADC feedback bit, 0 unless ui[2] = 1 |
 | uo[2] | out | spare, driven 0 |
-| uo[3] | out | raw modulator bits |
+| uo[3] | out | raw modulator bits, 0 unless ui[2] = 1 |
 | uo[4] | out | clip LED |
 | uo[5] | out | mod_clk (clk/4, debug tap) |
 | uo[6..7], uio[*] | out | driven 0 (uio_oe = 0, all inputs) |

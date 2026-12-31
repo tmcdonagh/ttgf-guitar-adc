@@ -6,8 +6,8 @@ filter, FR-10), with the
 codec's digital logic on one TT FPGA kit and the B7 pedal on the other.
 B7 is the I2S master, as it will be on the real pedal.
 
-> **Spec Revision 1 (Plan 2 Task 2): the codec is ADC only.** `ui[2]` and
-> `uo[2]` are spares (`uo[2]` driven 0), there is no `dac_bit`, and the
+> **Spec Revision 1 (Plan 2 Task 2): the codec is ADC only.** `uo[2]` is
+> a spare (driven 0), `ui[2]` switches the debug outputs, there is no `dac_bit`, and the
 > current FPGA image has no DAC. Build and measure the **ADC fallback loop
 > only**. The DAC parts of this bench (U2's second flip-flop D2/Q2, JP1, the
 > DAC filter U1D/R0/C0/R1/R2/C1f/C2f/C_out, measurement steps 4 and the DAC
@@ -15,8 +15,8 @@ B7 is the I2S master, as it will be on the real pedal.
 > kept below, marked, for that project. The ADC loop, clock, power, wiring
 > of the I2S/ADC signals and measurement steps 1-3 are unchanged.
 
-- Codec image: `build/tt_um_tmcdonagh_codec.bin` (the top's name then; now `tt_um_tmcdonagh_guitar_adc`), sha256 `c299d13a…acfe`
-  (ADC-only; the earlier image with the DAC was `d7d45b3f…8056`)
+- Codec image: `build/tt_um_tmcdonagh_codec.bin` (the top's name then; now `tt_um_tmcdonagh_guitar_adc`), sha256 `e3fa80dd…6fe4`
+  (since 2026-12-31, needs `ui[2]` = 1; the image before it was `c299d13a…acfe`)
   (rebuild with `fpga/build.sh`; pins in [docs/fpga.md](fpga.md)).
 - B7 image: `rev-b7a2.bin` (sha `92cdae61…`) on the existing B7 board, set up
   as in the sister bench doc
@@ -157,7 +157,7 @@ ADC only (Revision 1):
 
   +-------------+  BCLK uio[6], LRCLK uo[4]  +--------------+
   |  B7 kit     |--------------------------->| codec kit    |
-  |  rev-b7a2   |                            | ui[0..1]     |  (ui[2], uo[2]: spares)
+  |  rev-b7a2   |                            | ui[0..1]     |  (ui[2] = 1; uo[2]: spare)
   |  I2S master |<---------------------------| uo[0]        |
   |             |  ADC data uio[1]           |              |
   +------+------+                            | uo[1] fb ----+--> 74HC74 D1 --> Q1, /Q1 --+
@@ -169,6 +169,10 @@ ADC only (Revision 1):
 
 Later DAC project only: `uo[2]` DAC stream -> 74HC74 D2 -> Q2 -> JP1 ->
 U1D DAC filter -> out, with B7 `uo[3]` (DAC data) -> codec `ui[2]`.
+
+> **Since 2026-12-31 `ui[2]` must be 1 on this bench.** With `ui[2]` = 0 the codec holds `uo[1]` and
+> `uo[3]` at 0, and the external loop gets no feedback. An FPGA image built before that date ignores
+> `ui[2]`.
 
 ## Clock: shared MCLK, and the open question
 
@@ -275,7 +279,7 @@ BIDIR = uio. All logic is 3.3 V and **not 5 V tolerant**.
 | MCLK 12.5 MHz | `uio[0]` (BIDIR 1) | → | `clk` (FPGA pin 20 net) and 74HC74 pin 3 + pin 11 | star from B7 pin, 33 Ω series at B7 end, < 10 cm each; also stays on PCM1808 SCKI. Or the XO, see Clock |
 | BCLK | `uio[6]` (BIDIR 9) | → | `ui[0]` (IN 1) | also stays on PCM5102 BCK (and PCM1808 BCK) |
 | LRCLK | `uo[4]` (OUT 7) | → | `ui[1]` (IN 2) | also stays on PCM5102 LCK (and PCM1808 LRCK) |
-| DAC data | `uo[3]` (OUT 4) | – | not wired (`ui[2]` is a spare) | stays on PCM5102 DIN (B7's output). Later DAC project: → `ui[2]` |
+| DAC data | `uo[3]` (OUT 4) | – | not wired (`ui[2]` switches the debug outputs) | stays on PCM5102 DIN (B7's output). Later DAC project: → `ui[2]` |
 | ADC data | `uio[1]` (BIDIR 2) | ← | `uo[0]` (OUT 1) | **replaces** PCM1808 DOUT (keep that wire to move back for the bench-floor check) |
 | GND | Pmod 5/11 | — | Pmod 5/11 | plus the common ground point |
 
@@ -283,6 +287,7 @@ BIDIR = uio. All logic is 3.3 V and **not 5 V tolerant**.
 
 | Codec pin (Pmod) | Dir | → analog board | notes |
 |---|---|---|---|
+| `ui[2]` (IN 3) | in | 3V3 (DIP 3 on) | **needed**: lets the modulator bit out on `uo[1]` and `uo[3]` |
 | `ui[3]` (IN 4) | in | Vo2 (U1C pin 8) via 100 Ω | the pin threshold is the comparator |
 | `ui[4]` (IN 7) | in | 3V3 (DIP 5 on) | cfg: external loop. On the FPGA stub the on-chip input is also `ui[3]`, so this is cosmetic, but set it as on the chip |
 | `ui[5..7]` (IN 8–10) | in | DIP off | |
@@ -293,7 +298,7 @@ BIDIR = uio. All logic is 3.3 V and **not 5 V tolerant**.
 | `uo[5]` (OUT 8) | out | test point | mod_clk 3.125 MHz, scope trigger |
 
 Demoboard DIP switches: the sister doc ran in `ASIC_MANUAL_INPUTS`, where the
-DIPs drive `ui`. Put DIPs 1–4 **off** so they do not fight the I2S and loop
+DIPs drive `ui`. Put DIPs 1, 2 and 4 **off** (3 and 5 on) so they do not fight the I2S and loop
 signals (the RP2350 keeps only weak ~50 kΩ pull-downs on those pins; a 50 kΩ
 load on Vo2 is fine). **Verify how your demoboard's DIPs couple to `ui`**:
 if "off" is not high-Z, select a mode in which the RP2350 leaves `ui` alone.
@@ -539,6 +544,7 @@ ISI signature.
 
 | Symptom | Likely cause | Try |
 |---|---|---|
+| `uo[1]` and `uo[3]` both stuck at 0 | `ui[2]` is 0 | set `ui[2]` = 1 (DIP 3) |
 | `uo[3]` stuck at 0 or 1, Vo1/Vo2 at a rail | loop sign (Q1 and Q̄1 swapped), missing R3V3 or VMID, U2 /PRE or /CLR floating | check U2 pins 1/4/10/13 high; Q1 (5) → Rf2, Q̄1 (6) → Rf1 |
 | big oscillation on Vo2 (hundreds of mV at kHz), noise floor 20 dB up | loop too slow or under-compensated: MCP6004 fitted, Rz2 missing or wrong, C2 far off | fit MCP6024; check C1/C2/Rz2/Rf2 against the table |
 | SINAD fine at -20 dBFS, bad at -3 dBFS | overload: integrator clipping, input above full scale | lower the input; check the Vo1/Vo2 peaks (expect ±0.2 / ±0.55 V) |

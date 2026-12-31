@@ -55,7 +55,7 @@ risks are in `docs/analog-blocks.md` of the repository.
 
 The chip is an I2S slave, but BCLK and LRCLK must be divided from the same
 clock as `clk`. A free-running I2S master will drop or repeat samples.
-Set `ui[3]` to `ui[6]` low for normal use.
+Set `ui[2]` to `ui[6]` low for normal use.
 
 **Start**
 
@@ -73,8 +73,9 @@ at least 40 ms when the filter clips. It works only while the I2S clocks run.
 |---|---|
 | `ui[5]` = 1 | Bypass the input buffer. The modulator then takes its signal from `ua[1]`, which needs a low-impedance source (an op-amp) centred on `ua[2]`. |
 | `ui[6]` = 1 | Put the first integrator's output on `ua[3]` through a test buffer. Look at it with a x10 probe. |
-| `uo[3]`, `uo[5]` | Raw modulator bits and their clock. Filter them in an FPGA or on a computer to test the analog part without the on-chip filter. |
-| `ui[4]` = 1 | Ignore the on-chip modulator and take the bits from `ui[3]`. An external op-amp loop gets its feedback bit from `uo[1]` (`docs/bench-fallback.md`). |
+| `ui[2]` = 1 | Put the modulator's bit on `uo[1]` and `uo[3]`. With `ui[2]` = 0 both stay low, because pins that switch just before each input sample can disturb it. |
+| `uo[3]`, `uo[5]` | With `ui[2]` = 1: raw modulator bits and their clock. Filter them in an FPGA or on a computer to test the analog part without the on-chip filter. |
+| `ui[4]` = 1 and `ui[2]` = 1 | Ignore the on-chip modulator and take the bits from `ui[3]`. An external op-amp loop gets its feedback bit from `uo[1]` (`docs/bench-fallback.md`). |
 
 ## External hardware
 

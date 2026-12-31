@@ -75,6 +75,7 @@ async def setup(dut, loop_f0=0.0, loop_amp=0.0, mode="loop"):
     cocotb.start_soon(Clock(dut.clk, 40.69, unit="ns").start())   # 24.576 MHz
     dut.rst_n.value = 0
     dut.cfg_ext.value = 1
+    dut.dbg.value = 1                             # an earlier test may have cleared it
     dut.ext.value = 0
     m = I2SMaster(dut)
     m.start()
@@ -167,18 +168,34 @@ async def test_cfg_switch_live(dut):
 @cocotb.test()
 async def test_pin_map(dut):
     """Revision 1 pin map (ADC-only): uo[2] (spare) and uo[6..7] stay 0 and
-    uio is never driven, from reset through a running, locked I2S stream
-    with ui[2] (spare) toggling."""
+    uio is never driven, from reset through a running, locked I2S stream."""
     m, loop = await setup(dut, FS * 43 / 2048, 0.5)
     for i in range(8 * FRAME):
         await RisingEdge(dut.clk)
-        dut.sdin.value = (i >> 3) & 1                 # spare ui[2] toggles
         uo = dut.uo.value
         assert uo.is_resolvable, f"X on uo at clk {i}"
         assert (int(uo) >> 2) & 1 == 0, "uo[2] (spare) not 0"
         assert int(uo) >> 6 == 0, "uo[6..7] not 0"
         assert int(dut.uio_oe.value) == 0 and int(dut.uio_out.value) == 0
     assert len(m.rx_frames) >= 2, "I2S not running"
+
+
+@cocotb.test()
+async def test_debug_pins(dut):
+    """uo[1] and uo[3] switch only while ui[2] = 1; the loop's own feedback always does."""
+    m, loop = await setup(dut, FS * 43 / 2048, 0.5)
+    core = dut.u_top.u_core
+    for dbg in (1, 0, 1, 0):
+        dut.dbg.value = dbg
+        await ClockCycles(dut.clk, 12)                # sync + one mod_clk period
+        bits = []
+        for _ in range(4 * FRAME):
+            await FallingEdge(dut.clk)
+            bit = int(core.adc_fb.value)
+            bits.append(bit)
+            for pin in (dut.fb, dut.raw):
+                assert pin.value.is_resolvable and int(pin.value) == (bit if dbg else 0)
+        assert 0 < sum(bits) < len(bits)              # the modulator runs in both cases
 
 
 @cocotb.test()
@@ -189,6 +206,7 @@ async def test_cfg_mux(dut):
     cocotb.start_soon(Clock(dut.clk, 40.69, unit="ns").start())
     dut.rst_n.value = 0
     dut.cfg_ext.value = 0
+    dut.dbg.value = 1                             # an earlier test may have cleared it
     dut.ext.value = 0
     await ClockCycles(dut.clk, 20)
     dut.rst_n.value = 1

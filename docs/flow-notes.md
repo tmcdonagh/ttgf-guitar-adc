@@ -235,13 +235,13 @@ Analog-facing timing contract of `codec_core` (also in the
 `src/codec_core.v` header; clk = MCLK, rising edges):
 
 - `adc_bit_int` / `adc_bit_ext` are sampled on the clk edge half a clk before
-  `mod_clk` falls (clk/4 divider 3 -> 0); `adc_fb` / `adc_raw` change on that
-  same edge. `mod_clk` changes on falling clk edges.
+  `mod_clk` falls (clk/4 divider 3 -> 0); `adc_fb` changes on that
+  same edge, and with `cfg_dbg` = 1 so do `adc_fb_pin` / `adc_raw`. `mod_clk` changes on falling clk edges.
 - `mod_clk` is held low in reset. Polarity: 1 = +full-scale feedback.
 - The comparator inputs are deliberately unsynchronized: a 2-FF
   synchronizer adds 0.5 T of excess loop delay, breaks the bench loop
   (d = 0.36, docs/bench-fallback.md) and the SC phase plan.
-- `uo[5]` = `mod_clk` is needed for FPGA decimation of `uo[3]` (FR-8); the
+- `uo[5]` = `mod_clk` is needed for FPGA decimation of `uo[3]` (FR-8, with `ui[2]` = 1); the
   real top must keep a `mod_clk` tap.
 - The decimator rings (24 x 16 non-reset flops) rotate even at idle: a
   continuous substrate/supply aggressor next to the loop. Everything but four flops runs on `gclk`,
@@ -250,7 +250,7 @@ Analog-facing timing contract of `codec_core` (also in the
 - Plan 2 Task 2 (spec Revision 1): `codec_core` is ADC only. The DAC
   (`src/dac_dsm.v`, `model/dac_dsm.py`, its `test_dsp` tests) stays in the
   repo for the later DAC project but is not instantiated; `dac_sd` /
-  `dac_bit` are gone, `uo[2]` is a spare tied 0, `ui[2]` is unused.
+  `dac_bit` are gone, `uo[2]` is a spare tied 0. `ui[2]` (`cfg_dbg`) lets the modulator bit out on `uo[1]` and `uo[3]`.
 
 Open rulings and decisions:
 
@@ -357,7 +357,12 @@ After every harden: `analog/sim/core_current.py` (the core's current for the
 analog simulations) and the gate-level test
 `cd test && make -B MODULE=test_chip GATES=1`.
 
-FPGA image of the ADC-only core (`fpga/build.sh`, seed 10): post-route fmax
-46.35 MHz (>= 12.5), 1031 LCs, bin sha256
-`c299d13a1099ba388c44d1bc6daaff8d9da582e65df01ff843fbd411abb3acfe`
-(docs/fpga.md).
+### Re-harden of 2026-12-31
+
+New input `cfg_dbg` (`ui[2]`) and new output `adc_fb_pin` (`uo[1]`); same settings. Worst of the 13
+corners: setup +1.53 ns (`mod_clk` again), hold +0.108 ns; DRC, LVS and antenna 0. Left over: 58
+slew violations, all at ss 125 C (worst 3.8 ns against 3 ns), 1 max-cap and 51 fanout violations.
+The current pulse at the edge that samples the bit fell from 4.2 to 2.5 pC, because the two debug
+outputs stand still.
+
+FPGA image: docs/fpga.md.

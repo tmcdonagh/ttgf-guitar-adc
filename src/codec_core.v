@@ -8,7 +8,9 @@
 //   ADC: comparator bit (adc_bit_int from the on-chip loop, or adc_bit_ext
 //        from the fallback pin, chosen by cfg_adc_ext) is registered on
 //        mod_ce; that register is THE modulator bitstream: it drives
-//        adc_fb (feedback to the loop), adc_raw (debug tap) and `decim`.
+//        adc_fb (feedback to the on-chip loop) and `decim`, and with
+//        cfg_dbg = 1 also the pins adc_fb_pin (feedback to an external
+//        loop) and adc_raw (debug tap).
 //        The decimator's newest sample (it holds until the next one) is
 //        what the I2S slave latches at each LRCLK fall (mono: both slots).
 //   I2S: transmit only. The slave's receive side has no data input (sdin
@@ -26,14 +28,18 @@
 // >= 40 ms on the LED.
 //
 // The decimator, and with it the clip LED, runs only while the I2S slave is locked. The
-// modulator (adc_fb, adc_raw, mod_clk) always runs.
+// modulator (adc_fb, mod_clk) always runs.
 //
-// cfg_adc_ext crosses from a pin: 2-FF synchronizer.
+// cfg_dbg = 0 (normal use) holds adc_fb_pin and adc_raw at 0: they would switch
+// 20 ns before the loop's input sample, and a pin's driver moves far more
+// charge than the gates in here. The external loop needs cfg_dbg = 1.
+//
+// cfg_adc_ext and cfg_dbg cross from pins: 2-FF synchronizers.
 //
 // Analog-facing timing contract (Plans 2/3 design the loop against this;
 // edges are clk rising edges, div = the clk/4 counter):
 //   - adc_bit_int / adc_bit_ext are sampled on the clk edge half a clk
-//     BEFORE mod_clk falls (div 3 -> 0); adc_fb and adc_raw
+//     BEFORE mod_clk falls (div 3 -> 0); adc_fb (and adc_fb_pin, adc_raw)
 //     change on that same edge. The comparator must be settled before it, i.e.
 //     1.5 clk after mod_clk rises.
 //   - The quiet cycle. The loop takes its input sample where mod_clk falls,
@@ -51,7 +57,7 @@
 //     bench loop (d = 0.36, docs/bench-fallback.md) and the SC phase plan.
 //     The analog side must instead meet setup/hold to the sampling edge.
 //   - uo[5] = mod_clk in the stub is needed by the FPGA/bench to decimate
-//     the raw stream on uo[3] (FR-8); keep a mod_clk tap in the real top.
+//     the raw stream on uo[3] (FR-8, with cfg_dbg = 1); keep a mod_clk tap in the real top.
 //   - The decimator rings (24 x 16 non-reset flops) rotate on every gclk,
 //     even at idle: a continuous substrate/supply aggressor next
 //     to the loop (plan guard rings / separate straps / differential loop).
@@ -81,9 +87,11 @@ module codec_core (
     input  wire adc_bit_int,    // comparator, on-chip loop
     input  wire adc_bit_ext,    // comparator, external (pin threshold)
     input  wire cfg_adc_ext,    // 0 = on-chip loop, 1 = external
+    input  wire cfg_dbg,        // 1 = modulator bit on adc_fb_pin and adc_raw
     output wire adc_sd,         // I2S data to the master (ADC)
     output wire adc_fb,         // modulator bit = loop feedback (1 = +FS)
-    output wire adc_raw,        // modulator bitstream (debug)
+    output wire adc_fb_pin,     // the same for an external loop, 0 unless cfg_dbg
+    output wire adc_raw,        // modulator bitstream (debug), 0 unless cfg_dbg
     output reg  mod_clk,        // clk/4, 50 % duty, on falling clk edges
     output reg  clip            // clip LED (stretched, registered)
 );
@@ -100,7 +108,7 @@ module codec_core (
   // ---------------- on clk: clk/4, mod_clk, modulator bit, clock gate ----------------
   reg [1:0] div;
   reg       mbit;
-  reg [1:0] cfg_s;                  // on gclk
+  reg [1:0] cfg_s, dbg_s;           // on gclk
   always @(posedge clk or negedge core_rst_n)
     if (!core_rst_n) begin
       div  <= 2'd0;
@@ -112,8 +120,9 @@ module codec_core (
   always @(negedge clk or negedge core_rst_n)
     if (!core_rst_n) mod_clk <= 1'b0;
     else        mod_clk <= div[1];
-  assign adc_fb  = mbit;
-  assign adc_raw = mbit;
+  assign adc_fb     = mbit;
+  assign adc_fb_pin = mbit & dbg_s[1];
+  assign adc_raw    = mbit & dbg_s[1];
 
   wire gclk;
   codec_clkgate u_gate (.clk(clk), .en(div != 2'd3), .gclk(gclk));
@@ -126,9 +135,11 @@ module codec_core (
   always @(posedge gclk or negedge core_rst_n)
     if (!core_rst_n) begin
       cfg_s <= 2'b00;
+      dbg_s <= 2'b00;
       mod_d <= 1'b0;
     end else begin
       cfg_s <= {cfg_s[0], cfg_adc_ext};
+      dbg_s <= {dbg_s[0], cfg_dbg};
       mod_d <= mod_clk;
     end
   wire mod_ce = mod_d & ~mod_clk;

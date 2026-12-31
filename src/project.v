@@ -45,8 +45,10 @@ module tt_um_tmcdonagh_guitar_adc (
       .adc_bit_int(adc_bit_int),
       .adc_bit_ext(ui_in[3]),
       .cfg_adc_ext(ui_in[4]),
+      .cfg_dbg    (ui_in[2]),
       .adc_sd     (uo_out[0]),
       .adc_fb     (adc_fb),
+      .adc_fb_pin (uo_out[1]),
       .adc_raw    (uo_out[3]),
       .mod_clk    (mod_clk),
       .clip       (uo_out[4])
@@ -66,7 +68,6 @@ module tt_um_tmcdonagh_guitar_adc (
       .adc_bit (adc_bit_int)
   );
 
-  assign uo_out[1] = adc_fb;
   assign uo_out[5] = mod_clk;
 
   // Unused digital outputs shorted to VGND in top-level metal (no tie cells)
